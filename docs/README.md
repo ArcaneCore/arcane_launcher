@@ -1,6 +1,6 @@
 # Arcane Launcher 设计文档
 
-**状态 · P1 至 P4 已实现并通过本地回归。服务采用 Windows 模拟程序，缩放采用 Flutter 模拟。P5 至 P10 为设计草案。**
+**状态 · P1 至 P5 已实现并通过本地回归。服务采用模拟程序，缩放采用 Flutter 模拟。P6 至 P10 为设计草案。**
 
 **基线 · 2026-12-13，启动器提交 `7b97227`，首期目标 Windows x64**
 
@@ -9,6 +9,8 @@ Arcane Launcher 要让玩家在一台 Windows 电脑上安装、运行和维护�
 现有功能见[项目说明](../README.md)。便携存储、迁移和导入见 [P1 验收记录](phase1_validation.md)。Windows 进程归属、重连、启停与日志见 [P2 验收记录](phase2_validation.md)。导航、实例切换、首页、配置和工具见 [P3 验收记录](phase3_validation.md)，其中列出了桌面快捷键的实测范围。
 
 环境检测、便携包安装、任务队列和恢复见 [P4 验收记录](phase4_validation.md)。已用真实下载包和本机 C++ 编译器验证。未触发系统安装。
+
+源码更新、候选构建、部署和故障恢复见 [P5 验收记录](phase5_validation.md)。已用独立 Git 仓库、CMake 样本和临时 MySQL 8.4.4 数据库验证，未操作玩家实例。
 
 ## 从哪里开始
 

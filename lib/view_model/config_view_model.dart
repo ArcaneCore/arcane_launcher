@@ -43,7 +43,25 @@ abstract class ConfigViewModel extends ServiceViewModel {
     if (path.toLowerCase().endsWith('.dist')) {
       throw StateError('Template only. Choose the live configuration first.');
     }
-    servers.repository.paths.checkTarget(server.root, path);
-    await File(path).writeAsString(document.source, flush: true);
+    await manager.maintenance(server, () async {
+      final paths = servers.repository.paths;
+      paths.checkTarget(server.root, path);
+      final file = File(path);
+      final temp = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
+      temp.createSync(exclusive: true);
+      try {
+        await temp.writeAsString(document.source, flush: true);
+        paths.checkTarget(server.root, path);
+        if (ConfigDocument.parseBytes(file.readAsBytesSync()).source !=
+            document.baseline) {
+          throw StateError(
+            'Configuration changed on disk. Draft retained. Review the file before saving.',
+          );
+        }
+        temp.renameSync(path);
+      } finally {
+        if (temp.existsSync()) temp.deleteSync();
+      }
+    });
   }
 }

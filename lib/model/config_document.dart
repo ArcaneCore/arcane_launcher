@@ -86,8 +86,9 @@ class ConfigDocument {
         sections.add(current);
       }
 
-      final match =
-          trimmed.startsWith('#') ? null : _entryPattern.firstMatch(text);
+      final match = trimmed.startsWith('#')
+          ? null
+          : _entryPattern.firstMatch(text);
       if (match == null) {
         lines.add(_ConfigLine.text(text, split.eol));
         continue;
@@ -136,6 +137,14 @@ class ConfigDocument {
 
   /// Full file contents; identical to the input unless an entry was edited.
   String get source => _lines.map((line) => '${line.raw}${line.eol}').join();
+
+  String get baseline => _lines
+      .map(
+        (line) => line.isEntry
+            ? '${line.prefix}${line.originalValue}${line.suffix}${line.eol}'
+            : '${line.raw}${line.eol}',
+      )
+      .join();
 
   bool get hasChanges => entries.any((entry) => entry.isModified);
 

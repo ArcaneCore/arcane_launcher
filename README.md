@@ -26,7 +26,7 @@ Use the top bar to switch or add an instance and open **Activity**. The side nav
 | Shortcut | Destination |
 | --- | --- |
 | Alt+1 | **Home** — Play, service controls, logs and pinned tools |
-| Alt+2 | **Instance info** or **Source & paths** — inspect paths and edit the selected instance |
+| Alt+2 | **Instance info** or **Source & paths** — inspect paths, review source updates and deploy verified candidates |
 | Alt+3 | **Configuration** — filter, edit and save the selected server's files |
 | Alt+4 | **External tools** — launch, pin, edit or remove shortcuts |
 | Alt+5 | **Settings** — instances, appearance, build environment, portable paths and keyboard shortcuts |
@@ -108,7 +108,8 @@ The folder containing `arcane_launcher.exe` is the launcher root, even when a sh
 | --- | --- |
 | `config/settings.yaml` | Theme color and dark mode |
 | `config/environment.yaml` | Preferred build tool folders for each source instance and the shared environment |
-| `storage/tasks/`, `logs/tasks/` | Environment task records and rotating logs |
+| `storage/tasks/`, `logs/tasks/` | Environment, build and deployment task records and rotating logs |
+| `storage/versions/` | Per-instance source approvals, remote observations and candidate receipts |
 | `cache/downloads/`, `tools/`, `libraries/` | Verified archives and versioned shared tools and libraries |
 | `config/instances.yaml` | Stable IDs, roots, profile locations, active ID and migration version |
 | `storage/profiles/<id>/instance.yaml` | Service, client, database and source paths for a registered installation |
@@ -135,6 +136,14 @@ Open **Settings → Environment**. Select an AzerothCore source instance to incl
 For a missing component, use **Review install** or **Local package**. Review the target, source, size and SHA-256. Local files must match the pinned package. For offline Boost extraction, place `innoextract-1.9-windows.zip` beside the Boost installer. Arcane keeps MySQL program files separate from instance databases. Visual Studio uses a separate interactive system installer that may request administrator access and additional downloads.
 
 Use **Activity** to review the current step, cancel at a safe point, inspect logs or retry. Cancel a running Visual Studio installation in its own window. Interrupted work never resumes automatically. Retrying an install requests confirmation again and can reuse a verified archive. See the [Phase 4 validation record](docs/phase4_validation.md) for tested versions, limitations and recovery.
+
+### Source updates and deployment on Windows
+
+For an AzerothCore source instance with a separate `code/` directory, open **Source & paths**. **Inspect local** works offline. **Check updates** also fetches the tracked branch into a private Git repository. **Build local code** includes current edits and local modules. **Prepare remote** uses the checked commit with the reviewed module copies. Only run trusted tools and build scripts. Select individual targets, clean rebuilds and parallelism in **Build options**. A managed instance can opt into automatic preparation after a clean check.
+
+Use **Review deployment** to inspect the actual file, SQL, configuration and service changes. **Confirm deployment** authorizes this plan once. Server updates require matching prior SQL, live configurations and a private, self-contained local MySQL installation. Arcane stops services for a verified cold backup and temporarily starts them for validation. Tools can be deployed separately.
+
+If a migration may have run, stop any remaining services and use **Review recovery**. Restoring the complete database loses later changes in the active instance. The failed data is retained separately. Keep `.arcane/`, the matching `backups/` and launcher receipts together. See the [Phase 5 validation record](docs/phase5_validation.md) for layout requirements, recovery and test coverage.
 
 ### Windows service controls
 

@@ -1,6 +1,7 @@
 import 'package:arcane_launcher/di.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
+import 'package:arcane_launcher/feature/version/version_manager.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
@@ -42,6 +43,7 @@ Future<void> loadPortableState() async {
         'Read-only · ${store.paths.root}\n${errors.join('\n')}';
   }
   await get<EnvironmentManager>().load();
+  get<VersionManager>().start();
 }
 
 class ArcaneLauncher extends StatelessWidget {

@@ -28,6 +28,7 @@ List<String> _folders(String path, {String prefix = ''}) {
 
 class WindowsToolchain {
   WindowsToolchain(this.paths);
+  static void verifyExecutable(File file) => _assertX64(file);
   final PortablePaths paths;
 
   Future<ToolResult> find(

@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_log.dart';
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/emulator/service_plan.dart';
+import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/model/service_activity.dart';
 import 'package:arcane_launcher/model/service_information.dart';
 import 'package:arcane_launcher/schema/server.dart';
@@ -72,6 +74,7 @@ class _Run {
   final subscriptions = <StreamSubscription<List<int>>>[];
   Timer? poll;
   bool marker;
+  bool migrationError = false;
   bool stopRequested = false;
 
   void dispose() {
@@ -99,6 +102,72 @@ class ServiceManager {
   final _states = signal(<ServiceKey, ServiceInformation>{});
   final _operations = signal(<String, _Operation>{});
   final _runs = <ServiceKey, _Run>{};
+  final _maintenance = <String, Object>{};
+
+  void _checkPending(ServerEntity server) {
+    if (server.root.isEmpty || !server.local) return;
+    final path = PortablePaths(server.root).inside(operationFile);
+    if (FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound) {
+      throw StateError(
+        'Unfinished deployment. Review recovery in Source & paths first.',
+      );
+    }
+  }
+
+  void Function() _lock(ServerEntity server) => platform.lock(
+    server.root.isEmpty
+        ? 'instance:${server.id}'
+        : 'instance:${PortablePaths.key(server.root)}',
+  );
+
+  /// Hold the same cross-launcher lock through stop, file and database
+  /// operations, validation starts and resuming the original services.
+  Future<T> maintenance<T>(
+    ServerEntity server,
+    Future<T> Function() body, {
+    bool recovery = false,
+  }) async {
+    final id = server.id!;
+    if (loading(id) || _maintenance.containsKey(id)) {
+      throw StateError('Instance busy.');
+    }
+    final release = _lock(server);
+    try {
+      if (!recovery) _checkPending(server);
+      final owner = _maintenance[id] = Object();
+      return await runZoned(body, zoneValues: {this: owner});
+    } finally {
+      _maintenance.remove(id);
+      release();
+    }
+  }
+
+  /// Unlike refresh, this fails on unknown ownership, bad configs, an
+  /// incomplete shutdown or a listener without a verified process.
+  Future<Map<String, int>> running(
+    ServerEntity server, {
+    bool validating = false,
+  }) async {
+    final plan = await ServicePlan.prepare(paths, server, ServiceKind.values);
+    final result = <String, int>{};
+    for (final spec in plan.services) {
+      final run = await _inspect(spec);
+      if (run != null) {
+        _listening(run, requireListener: true);
+        if (validating && run.migrationError) {
+          throw StateError(
+            'Check ${spec.kind.label} SQL migration errors before recovery.',
+          );
+        }
+        if (!run.marker || run.stopRequested) {
+          throw StateError('Check ${spec.kind.label} readiness.');
+        }
+        result[spec.kind.name] = run.process.pid;
+      }
+    }
+    return result;
+  }
+
   int _serial = 0;
   final _activity = signal(<ServiceActivity>[]);
 
@@ -151,6 +220,9 @@ class ServiceManager {
   void _lines(_Run run, List<String> lines, bool fresh) {
     final key = run.spec.key;
     if (_runs[key] != run) return;
+    if (fresh && lines.any(_migrationFailure.hasMatch)) {
+      run.migrationError = true;
+    }
     if (fresh &&
         !run.marker &&
         lines.any((s) => s.contains(run.spec.kind.marker))) {
@@ -159,6 +231,12 @@ class ServiceManager {
     }
     _append(key, lines);
   }
+
+  static final _migrationFailure = RegExp(
+    r'(?:SQL|database|migration|DBUpdater).{0,80}(?:failed|fatal|error\b)|'
+    r'(?:failed|fatal|error\b).{0,80}(?:SQL|database|migration|DBUpdater)',
+    caseSensitive: false,
+  );
 
   _Run _attach(ServiceSpec spec, ServiceProcess process, LogTail? tail) {
     final key = spec.key;
@@ -335,7 +413,17 @@ class ServiceManager {
   ) async {
     final id = server.id!;
     if (loading(id)) throw StateError('An operation is already in progress.');
-    final release = platform.lock('instance:$id');
+    final owner = _maintenance[id];
+    if (owner != null && Zone.current[this] != owner) {
+      throw StateError('Instance under maintenance.');
+    }
+    final release = owner == null ? _lock(server) : () {};
+    try {
+      if (!op.stopping && owner == null) _checkPending(server);
+    } catch (_) {
+      release();
+      rethrow;
+    }
     final record = op.activity = ServiceActivity(
       ++_serial,
       id,
@@ -535,6 +623,10 @@ class ServiceManager {
   Future<void> stop(ServerEntity server, {ServiceKind? only}) async {
     final id = server.id;
     if (id == null) throw StateError('Choose an instance.');
+    if (_maintenance.containsKey(id) &&
+        Zone.current[this] != _maintenance[id]) {
+      throw StateError('Instance under maintenance.');
+    }
     final pending = _operations.value[id];
     if (pending != null) {
       cancel(id);

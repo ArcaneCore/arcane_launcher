@@ -158,7 +158,12 @@ class _TaskTileState extends State<TaskTile> {
             style: TextStyle(color: theme.colorScheme.error),
           ),
           Text(
-            manager.componentFor(task) == Component.msvc
+            const {
+                  'Deploy candidate',
+                  'Restore deployment',
+                }.contains(task.operation)
+                ? 'Review the operation and recovery status in Source & paths before starting services.'
+                : manager.componentFor(task) == Component.msvc
                 ? 'Review Visual Studio components before retrying.'
                 : 'Service files are unchanged. Check the log and retry.',
           ),

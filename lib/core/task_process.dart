@@ -13,6 +13,11 @@ Future<String> runTool(
   String executable,
   List<String> args, {
   String? directory,
+  Map<String, String>? environment,
+  bool quiet = false,
+  bool allowMissing = false,
+  int captureLimit = 32768,
+  bool streamLog = false,
   Duration timeout = const Duration(seconds: 30),
 }) async {
   context.check();
@@ -23,6 +28,7 @@ Future<String> runTool(
     executable,
     args,
     workingDirectory: directory ?? p.dirname(executable),
+    environment: environment,
   );
   context.abort = () => process.kill();
   if (context.cancelled) process.kill();
@@ -32,9 +38,20 @@ Future<String> runTool(
     process.kill();
   });
   Future<String> consume(Stream<List<int>> stream) async {
+    if (streamLog && !quiet) {
+      await for (final line
+          in stream
+              .transform(const Utf8Decoder(allowMalformed: true))
+              .transform(const LineSplitter())) {
+        if (line.isNotEmpty) context.log(line);
+      }
+      return '';
+    }
     final out = BytesBuilder(copy: false);
     await for (final data in stream) {
-      if (out.length < 32768) out.add(data.take(32768 - out.length).toList());
+      if (out.length < captureLimit) {
+        out.add(data.take(captureLimit - out.length).toList());
+      }
     }
     return utf8.decode(out.takeBytes(), allowMalformed: true).trim();
   }
@@ -49,10 +66,13 @@ Future<String> runTool(
     final (exit, output, errors) = result;
     final name = p.basename(executable);
     context.log('$name · exit $exit');
-    if (output.isNotEmpty) context.log(output);
-    if (errors.isNotEmpty) context.log(errors);
+    if (!quiet && !streamLog) {
+      if (output.isNotEmpty) context.log(output);
+      if (errors.isNotEmpty) context.log(errors);
+    }
     context.check();
     if (timedOut) throw TimeoutException('$name timed out', timeout);
+    if (allowMissing && exit == 1) return '';
     if (exit != 0) throw StateError('$name exited with $exit. See task log.');
     return output;
   } finally {

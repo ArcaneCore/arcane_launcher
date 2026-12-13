@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:arcane_launcher/emulator/azeroth_core.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
+import 'package:arcane_launcher/feature/version/files.dart';
+import 'package:arcane_launcher/feature/version/version_card.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
@@ -73,6 +75,10 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
             label: const Text('Edit instance'),
           ),
         ),
+        if (supportsBuild(server)) ...[
+          VersionCard(key: ValueKey((server.id, server.root)), server: server),
+          const SizedBox(height: 16),
+        ],
         ArcaneCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
