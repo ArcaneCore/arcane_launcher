@@ -1,32 +1,14 @@
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:arcane_launcher/core/service_log.dart';
 import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/view_model/service_view_model.dart';
 
 abstract class ConfigViewModel extends ServiceViewModel {
-  ConfigViewModel(super.servers, super.processes);
+  ConfigViewModel(super.servers, super.manager);
 
-  /// A bounded snapshot for the stopped/unknown state. Never feed historical
-  /// lines to a process's readiness listener.
-  Future<List<String>> history(ServerEntity server) async {
-    final path = log(server);
-    if (path.isEmpty) return [];
-    final file = File(path);
-    try {
-      if (!await file.exists()) return [];
-      final end = await file.length();
-      final lines = await file
-          .openRead(end > 65536 ? end - 65536 : 0, end)
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter())
-          .toList();
-      return lines.length > 500 ? lines.sublist(lines.length - 500) : lines;
-    } on FileSystemException {
-      return ['Cannot read $path'];
-    }
-  }
+  Future<List<String>> history(ServerEntity server) => logHistory(log(server));
 
   Future<ConfigDocument?> fetchConfig(ServerEntity server) async {
     final path = config(server);
@@ -36,6 +18,9 @@ abstract class ConfigViewModel extends ServiceViewModel {
 
   Future<void> storeConfig(ServerEntity server, ConfigDocument document) async {
     final path = config(server);
+    if (manager.loading(server.id)) {
+      throw StateError('Wait for startup or shutdown to finish before saving.');
+    }
     if (server.id != servers.activeServer.id ||
         path != config(servers.activeServer)) {
       throw StateError(

@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:arcane_launcher/core/portable_paths.dart';
+import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/feature/instance/instance_repository.dart';
+import 'package:arcane_launcher/feature/service/service_manager.dart';
+import 'package:arcane_launcher/platform/windows/windows_services.dart';
 import 'package:arcane_launcher/util/process_util.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
 import 'package:arcane_launcher/util/shared_preference_util.dart';
@@ -21,6 +26,7 @@ class Di {
   void ensureInitialized({
     PortablePaths? paths,
     ProcessUtil? processes,
+    ServicePlatform? platform,
     SharedPreferenceUtil? preferences,
   }) {
     final get = GetIt.instance;
@@ -40,12 +46,21 @@ class Di {
         preferences ?? SharedPreferenceUtil(),
       ),
     );
-    final mysql = get.registerSingleton(MysqldViewModel(servers, process));
-    final auth = get.registerSingleton(AuthServerViewModel(servers, process));
-    final world = get.registerSingleton(WorldServerViewModel(servers, process));
+    final manager = get.registerSingleton(
+      ServiceManager(
+        root,
+        platform ??
+            (Platform.isWindows ? WindowsServices(root) : DesktopServices()),
+      ),
+      dispose: (manager) => manager.dispose(),
+    );
+    get.registerSingleton(MysqldViewModel(servers, manager));
+    get.registerSingleton(AuthServerViewModel(servers, manager));
+    get.registerSingleton(WorldServerViewModel(servers, manager));
     final game = get.registerSingleton(
-      GameViewModel(servers, process, mysql, auth, world),
+      GameViewModel(servers, process, manager),
     );
     servers.isBusy = game.isBusy;
+    servers.refreshServices = manager.refresh;
   }
 }

@@ -10,6 +10,7 @@ class ServerViewModel {
   final _servers = signal<List<ServerEntity>>([]);
   final _none = ServerEntity();
   bool Function(String id)? isBusy;
+  Future<void> Function(ServerEntity server)? refreshServices;
 
   List<ServerEntity> get servers => _servers.value;
   ServerEntity get activeServer =>
@@ -17,6 +18,9 @@ class ServerViewModel {
 
   Future<void> fetch() async {
     _servers.value = await repository.load();
+    for (final server in servers) {
+      await refreshServices?.call(server.copyWith());
+    }
   }
 
   void _requireIdle(ServerEntity server) {
@@ -62,6 +66,7 @@ class ServerViewModel {
       await repository.save(next, changed: [record]);
     }
     _servers.value = next;
+    await refreshServices?.call(record.copyWith());
   }
 
   Future<void> destroy(ServerEntity server) async {

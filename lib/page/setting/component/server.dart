@@ -143,6 +143,9 @@ class _ServerFormState extends State<_ServerForm> {
       'realm': draft.realmList,
       'root': draft.root,
       'clientDir': '',
+      'mysqlPort': draft.mysqlPort?.toString() ?? '',
+      'authPort': draft.authPort?.toString() ?? '',
+      'worldPort': draft.worldPort?.toString() ?? '',
       ...draft.paths,
     };
     for (final item in initial.entries) {
@@ -259,7 +262,13 @@ class _ServerFormState extends State<_ServerForm> {
               title: const Text('Advanced'),
               onTap: () => setState(() => expanded = !expanded),
             ),
-            if (expanded)
+            if (expanded) ...[
+              const Text(
+                'Fallback TCP ports · live configuration takes precedence',
+              ),
+              _field('mysqlPort', 'MySQL port'),
+              _field('authPort', 'Auth port'),
+              _field('worldPort', 'World port'),
               for (final key in labels.keys.where((k) => k != 'client_path'))
                 _field(
                   key,
@@ -267,6 +276,7 @@ class _ServerFormState extends State<_ServerForm> {
                   file: key != 'mysql_data',
                   directory: key == 'mysql_data',
                 ),
+            ],
           ],
           _field('realm', 'Realm List'),
           _field('client_path', 'Client Executable', file: true),
@@ -434,6 +444,9 @@ class _ServerFormState extends State<_ServerForm> {
               s.clearCache = false;
             }
             draft = s.copyWith();
+            controllers['mysqlPort']!.text = s.mysqlPort?.toString() ?? '';
+            controllers['authPort']!.text = s.authPort?.toString() ?? '';
+            controllers['worldPort']!.text = s.worldPort?.toString() ?? '';
             if (value('name').isEmpty) controllers['name']!.text = s.name;
             if (mapped != null && widget.server.id == null) {
               controllers['description']!.text = s.description;
@@ -479,6 +492,18 @@ class _ServerFormState extends State<_ServerForm> {
       );
       server.mysqlConfig = value('mysql_config');
       server.mysqlData = value('mysql_data');
+      int? port(String field) {
+        if (value(field).isEmpty) return null;
+        final number = int.tryParse(value(field));
+        if (number == null || number < 1 || number > 65535) {
+          throw StateError('Enter a TCP port between 1 and 65535.');
+        }
+        return number;
+      }
+
+      server.mysqlPort = port('mysqlPort');
+      server.authPort = port('authPort');
+      server.worldPort = port('worldPort');
       var register = widget.server.id == null;
       final existing = vm.servers.where((s) => s.id == server.id).firstOrNull;
       if (register &&

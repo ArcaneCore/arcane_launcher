@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/fake_services.dart';
+
 class _Process implements Process {
   _Process(this.pid);
   final output = StreamController<List<int>>();
@@ -48,6 +50,7 @@ class _Processes extends ProcessUtil {
 void main() {
   late Directory temp;
   late _Processes processes;
+  late FakeServices services;
   late ServerViewModel servers;
   late GameViewModel game;
   late WorldServerViewModel world;
@@ -58,9 +61,11 @@ void main() {
   setUp(() async {
     temp = Directory.systemTemp.createTempSync('Arcane runtime ');
     processes = _Processes();
+    services = FakeServices();
     Di.instance.ensureInitialized(
       paths: PortablePaths(temp.path),
       processes: processes,
+      platform: services,
     );
     servers = get<ServerViewModel>();
     game = get<GameViewModel>();
@@ -71,11 +76,13 @@ void main() {
       File(p.join(root, 'worldserver.conf'))
           .writeAsStringSync('Name = "$name"');
       File(p.join(root, 'Wow.exe')).createSync();
+      File(p.join(root, 'worldserver.exe')).createSync();
       await servers.store(
         ServerEntity(
           name: name,
           root: root,
           worldServerPath: 'worldserver.exe',
+          worldPort: name == 'A' ? 8085 : 8086,
           clientPath: 'Wow.exe',
           worldServerConfig: 'worldserver.conf',
         ),
@@ -85,6 +92,7 @@ void main() {
     b = servers.servers.last;
   });
   tearDown(() async {
+    services.dispose();
     for (final process in processes.started.values) {
       process.kill();
     }
@@ -96,24 +104,30 @@ void main() {
     'switching cannot redirect a pending launch or stop an unrelated service',
     () async {
       final play = game.startGame();
-      await Future<void>.delayed(Duration.zero);
-      final first = processes.started[a.worldServerPath]!;
+      final first = await services.child(0);
+      expect(first.spec.executable, a.worldServerPath);
       expect(game.loading, isTrue);
       await servers.activate(b);
       expect(game.loading, isFalse);
       expect(world.info.status, ServiceStatus.stopped);
       expect(first.done.isCompleted, isFalse);
-      await world.start(b);
-      final second = processes.started[b.worldServerPath]!;
-      second.output.add(utf8.encode('second instance\n'));
-      first.output.add(utf8.encode('A (worldserver-daemon) ready...\n'));
+      final startB = world.start(b);
+      final second = await services.child(1);
+      expect(second.spec.executable, b.worldServerPath);
+      second.stdout.add(utf8.encode('second instance\n'));
+      second.ready();
+      await startB;
+      first.stdout.add(utf8.encode('A (worldserver-daemon) ready...\n'));
       await play.timeout(const Duration(seconds: 2));
       expect(processes.started, contains(a.clientPath));
       expect(processes.started.containsKey(b.clientPath), isFalse);
-      expect(world.info.logs, ['second instance']);
+      expect(world.info.logs, [
+        'second instance',
+        '(worldserver-daemon) ready...',
+      ]);
       expect(world.info.processIds, [second.pid]);
       await expectLater(servers.destroy(b), throwsStateError);
-      game.stopServices();
+      await game.stopServices();
       expect(second.done.isCompleted, isTrue);
       expect(first.done.isCompleted, isFalse);
       await servers.activate(a);
@@ -131,11 +145,9 @@ void main() {
     expect(world.info.status, ServiceStatus.stopped);
     expect(processes.started, isEmpty);
     final play = game.startGame();
-    for (var i = 0; i < 100 && processes.started.isEmpty; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    final child = await services.child(0);
     expect(world.info.status, ServiceStatus.starting);
-    processes.started[a.worldServerPath]!.kill();
+    child.exit(1);
     await expectLater(play, throwsStateError);
     expect(processes.started.containsKey(a.clientPath), isFalse);
   });
@@ -148,4 +160,40 @@ void main() {
     expect(File(a.worldServerConfig).readAsStringSync(), 'Name = "A"');
     expect(File(b.worldServerConfig).readAsStringSync(), 'Name = "B"');
   });
+
+  test('client only preserves other directives, cleans just the chosen cache and skips services', () async {
+    final realm = File(p.join(a.root, 'realmlist.wtf'))
+      ..writeAsStringSync(
+        'SET foo "ok"\r\nset realmlist "old"\r\nSET other "ok"',
+      );
+    final cache = Directory(p.join(a.root, 'Cache'))..createSync();
+    final other = Directory(p.join(b.root, 'Cache'))..createSync();
+    await servers.store(a.copyWith(realmList: 'localhost')..clearCache = true);
+    await game.startClient();
+    expect(
+      realm.readAsStringSync(),
+      'SET foo "ok"\r\nSET realmlist "localhost"\r\nSET other "ok"',
+    );
+    expect(cache.existsSync(), isFalse);
+    expect(other.existsSync(), isTrue);
+    expect(services.children, isEmpty);
+    expect(processes.started.keys, [a.clientPath]);
+  });
+
+  test(
+    'a failed world launch never writes client files, retry launches once',
+    () async {
+      final realm = File(p.join(a.root, 'realmlist.wtf'));
+      final play = game.startGame();
+      final process = await services.child(0);
+      process.exit(7);
+      await expectLater(play, throwsStateError);
+      expect(realm.existsSync(), isFalse);
+      expect(world.info.status, ServiceStatus.failed);
+      services.autoReady = true;
+      await game.startGame();
+      expect(processes.started.keys, [a.clientPath]);
+      expect(world.info.status, ServiceStatus.running);
+    },
+  );
 }

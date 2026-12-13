@@ -38,3 +38,13 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# One hidden host per managed service, independent of the Flutter window.
+add_executable(arcane_service "service_host.cpp")
+apply_standard_settings(arcane_service)
+add_dependencies(${BINARY_NAME} arcane_service)
+
+add_executable(service_fixture EXCLUDE_FROM_ALL "../tests/service_fixture.cpp")
+target_link_libraries(service_fixture PRIVATE ws2_32)
+set_target_properties(service_fixture PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

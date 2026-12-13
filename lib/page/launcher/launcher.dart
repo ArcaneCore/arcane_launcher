@@ -66,6 +66,9 @@ class LauncherPage extends StatelessWidget {
               child: SignalBuilder(
                 builder: (context) {
                   return ArcaneLogView(
+                    key: ValueKey(
+                      GetIt.instance<ServerViewModel>().activeServer.id,
+                    ),
                     watermark: 'MYSQLD',
                     logs: GetIt.instance.get<MysqldViewModel>().info.logs,
                   );
@@ -101,13 +104,19 @@ class LauncherPage extends StatelessWidget {
             vm.busy(server.id!) ||
             logs.isNotEmpty ||
             vm.log(server).isEmpty) {
-          return ArcaneLogView(watermark: title, logs: logs);
+          return ArcaneLogView(
+            key: ValueKey((server.id, vm.log(server))),
+            watermark: title,
+            logs: logs,
+            path: vm.log(server),
+          );
         }
         return FutureBuilder<List<String>>(
           key: ValueKey((server.id, vm.log(server))),
           future: vm.history(server),
           builder: (context, snapshot) => ArcaneLogView(
             watermark: '$title · HISTORY',
+            path: vm.log(server),
             logs: snapshot.data ?? const [],
           ),
         );
@@ -262,9 +271,18 @@ class _GameStarter extends StatelessWidget {
         return ArcaneStartButton(
           onPlay: () => runAction(context, gameVM.startGame),
           loading: gameVM.loading,
+          loadingLabel: gameVM.stopping ? 'STOPPING...' : 'STARTING...',
           optionsBuilder: (overlayContext, close) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (gameVM.loading && !gameVM.stopping)
+                ListTile(
+                  title: const Text('Cancel Startup'),
+                  onTap: () {
+                    gameVM.cancel();
+                    close();
+                  },
+                ),
               ListTile(
                 title: const Text('Start All Services'),
                 onTap: () {
@@ -275,7 +293,7 @@ class _GameStarter extends StatelessWidget {
               ListTile(
                 title: const Text('Stop All Services'),
                 onTap: () {
-                  gameVM.stopServices();
+                  runAction(context, gameVM.stopServices);
                   close();
                 },
               ),

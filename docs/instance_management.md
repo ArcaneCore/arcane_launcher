@@ -115,7 +115,7 @@ update:
 
 ### 归属、日志与错误处理
 
-当前 [ProcessUtil](../lib/util/process_util.dart) 按进程名查找 PID，[GameViewModel](../lib/view_model/game_view_model.dart) 以定时器协调状态。目标实现保留受管进程句柄和世界服标准输入，持续消费两个输出流。重新连接时组合验证启动时间、路径、PID、端口及数据库数据目录。PID 复用或证据不足时不得发送停止操作。
+P2 由[服务管理器](../lib/feature/service/service_manager.dart)固定实例与启动输入。[Windows 宿主](../windows/runner/service_host.cpp)保留子进程句柄、标准输入及输出管道。[系统探测](../lib/platform/windows/windows_services.dart)用实例、服务、路径、数据目录和端口定位该宿主，再检查进程创建时间、PID、程序路径和监听者。PID 复用或证据不足时不得发送停止操作。已验证场景及限制见 [P2 验收记录](phase2_validation.md)。
 
 使用有超时和取消机制的等待任务，退出事件立即取消对应等待。启动失败列出已启动服务和失败步骤，不停止原本在运行的服务。日志按实例和服务增量读取，处理截断、轮换、编码及文件缺失。限制界面内存，保留打开原日志的入口。
 

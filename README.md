@@ -9,8 +9,8 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **One-click play** — starts configured services in dependency order (`mysqld` → `authserver` → `worldserver`) and launches the client once the services are ready
 - **Automatic client setup** — optionally clears the selected client’s `Cache` directory and updates the login address in `realmlist.wtf` before launch
 - **Service management** — start / stop / toggle MySQL, world server, and auth server with live status in the sidebar
-- **Real-time logs** — three log panels showing mysqld / worldserver / authserver output
-- **Instance isolation** — tracks services started in this launcher session by handle and instance ID, and reacts to their exit events. Other running processes are left alone
+- **Real-time logs** — bounded output panels with pause, selection, jump to latest and access to configured log files
+- **Instance isolation on Windows** — verifies the host, instance, executable, PID, creation time and listening port before reusing a service. Reopens a managed session after the launcher exits. Unknown listeners remain observation-only
 - **Auto-discovered config** — pick the server and client directories and the launcher scans the emulator root and parses conf files to fill in mysqld / worldserver / authserver paths, configs, and logs; anything not found can be set manually in the Advanced section
 - **Multiple servers** — maintain any number of server profiles (paths, version, realm list, etc.) and switch between them from a dropdown
 - **In-app conf editing** — read and edit `worldserver.conf` / `authserver.conf` directly
@@ -44,8 +44,10 @@ lib/
 ├── main.dart                  # Entry: window init, DI setup, data preloading
 ├── di.dart                    # get_it registration
 ├── core/                      # Executable-relative paths and boundaries
-├── emulator/                  # Read-only AzerothCore inspection
+├── emulator/                  # Read-only inspection and service preflight
 ├── feature/instance/          # Index, profile mapping and persistence
+├── feature/service/           # Per-instance lifecycle and readiness
+├── platform/windows/          # Host identity and TCP listener checks
 ├── page/                      # Pages
 │   ├── launcher/              # Launcher home (service status + logs + one-click play)
 │   ├── config/                # Emulator config (worldserver / authserver conf editing)
@@ -88,7 +90,7 @@ flutter build linux --release
 
 ## Portable data and migration
 
-The folder containing `arcane_launcher.exe` is the launcher root, even when a shortcut starts in another directory. Keep the full release folder together, including `data/` and the DLLs.
+The folder containing `arcane_launcher.exe` is the launcher root, even when a shortcut starts in another directory. Keep the full release folder together, including `arcane_service.exe`, `data/` and the DLLs.
 
 | File | Contents |
 | --- | --- |
@@ -107,12 +109,22 @@ Launcher writes keep the previous revision in `.bak` files. After an interrupted
 
 1. In **Settings → Servers**, add a server and pick the server and client directories — the launcher auto-discovers service paths, confs, and logs (expand **Advanced** to fix anything manually)
 2. Add app shortcuts in **Settings → Apps** if needed
-3. Back on the launcher, select a server and press **Play** — services start in order (mysqld → worldserver / authserver) and the client launches once the world server is ready
+3. Back on the launcher, select a server and press **Play** — configured services start in order (MySQL → Auth → World) and the client launches once all are ready
 4. The menu next to the play button offers **Start All Services**, **Stop All Services**, and **Launch Client** individually
+
+### Windows service controls
+
+Each managed service runs under its own hidden host. Closing the launcher leaves it running. Choose **Stop All Services** before moving or replacing the launcher. Shutdown waits for World, then Auth, then MySQL. A blocked shutdown leaves the remaining services intact. **Cancel Startup** cancels the wait and skips subsequent steps. Use **Stop All Services** separately to shut down live services.
+
+In **Settings → Servers → Advanced**, select an initialized MySQL data directory and live configurations. The ports in those files override the fallback fields. Managed Windows MySQL requires support for [`--no-monitor`](https://dev.mysql.com/doc/refman/8.4/en/restart.html). For an external MySQL server, leave the MySQL executable empty and configure the database endpoints in the service configurations. Arcane only checks the external server greeting.
+
+See the [Phase 2 validation record](docs/phase2_validation.md) for Windows coverage, recovery limits and test commands.
 
 ## Troubleshooting
 
 - **Service fails to start?** Check the selected instance in **Settings → Servers**. The database must be initialized before first use (initialization is outside this launcher's scope).
+- **Observe only?** Hover over the service for the conflicting PID and port. Check the original application, then refresh the row. Arcane never stops an unverified process.
+- **Two login database updaters?** Review `Updates.EnableDatabases` in both AzerothCore configs. Keep the login flag in at most one. Arcane does not rewrite this setting.
 - **Cannot log in?** Make sure `realm_list` matches the auth server address and the client version matches the emulator.
 - **Log panels empty?** Ensure the world/auth servers are configured with log file paths and the paths are set on the server profile.
 

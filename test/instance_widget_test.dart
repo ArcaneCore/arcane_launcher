@@ -9,6 +9,7 @@ import 'package:arcane_launcher/util/server_discovery.dart';
 import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
+import 'package:arcane_launcher/widget/log_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -49,6 +50,34 @@ void main() {
     await get.reset();
     temp.deleteSync(recursive: true);
   });
+
+  testWidgets(
+    'paused logs stay put and never follow selection into another instance',
+    (tester) async {
+      Future<void> panel(String id, String line) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ArcaneLogView(
+              key: ValueKey(id),
+              watermark: 'World',
+              logs: [line],
+            ),
+          ),
+        ),
+      );
+      await panel('a', 'first');
+      await tester.tap(find.byTooltip('Pause log'));
+      await panel('a', 'second');
+      expect(find.text('first'), findsOneWidget);
+      await tester.tap(find.byTooltip('Jump to latest'));
+      await tester.pump();
+      expect(find.text('second'), findsOneWidget);
+      await tester.tap(find.byTooltip('Pause log'));
+      await panel('b', 'another instance');
+      expect(find.text('second'), findsNothing);
+      expect(find.text('another instance'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'cancel an import preview without changing the live selection or creating metadata',
