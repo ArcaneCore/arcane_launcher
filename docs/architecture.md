@@ -22,6 +22,14 @@ flowchart TD
 
 一次“更新并编译”由实例服务固定实例和输入，适配器生成步骤，执行器按依赖运行，仓储保存候选清单。页面订阅事件。切换页面、切换活动实例、关闭进度弹层都不改变任务目标。
 
+## P3 导航和操作归属
+
+[LauncherShell](../lib/feature/shell/launcher_shell.dart) 维护窗口、活动页面、各页焦点和任务抽屉。[LauncherSection](../lib/feature/shell/navigation.dart) 同时决定导航项和快捷键是否可用。页面首次访问时创建，之后留在同一个 `IndexedStack`。未显示的页面退出焦点遍历，缩窄侧栏保留现有编辑器。
+
+实例选择由 [ServerViewModel](../lib/view_model/server_view_model.dart) 持有。首页随实例 ID 切换，日志视图按实例、服务和路径隔离。配置页在实例或文件路径变化时重建，[ConfigViewModel](../lib/view_model/config_view_model.dart) 按实例 ID 和路径保存未提交的内存草稿。写入前再次核对当前实例和配置路径。
+
+[ServiceManager](../lib/feature/service/service_manager.dart) 独立于页面生命周期。[Activity](../lib/feature/shell/activity_panel.dart) 订阅其会话记录，按实例 ID 和操作编号取消启动等待。P4 的持久任务队列尚待实现。切换页面不会重启或停止服务。
+
 ## 代码组织提案
 
 | 位置 | 责任 | 现有迁移起点 |

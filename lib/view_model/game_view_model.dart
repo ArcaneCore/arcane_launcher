@@ -22,14 +22,17 @@ class GameViewModel {
   Future<void> startServices() =>
       manager.start(servers.activeServer.copyWith());
   Future<void> stopServices() => manager.stop(servers.activeServer.copyWith());
-  Future<void> startClient() => _startClient(servers.activeServer.copyWith());
+  Future<void> startClient() async {
+    final server = servers.activeServer.copyWith();
+    await manager.launchClient(server, () => _startClient(server));
+  }
 
   Future<void> startGame() async {
     final server = servers.activeServer.copyWith();
     _validateClient(server);
     if (!server.local ||
         ServiceKind.values.every((k) => k.executable(server).isEmpty)) {
-      return _startClient(server);
+      return manager.launchClient(server, () => _startClient(server));
     }
     await manager.start(server, play: (check) => _startClient(server, check));
   }
@@ -39,7 +42,7 @@ class GameViewModel {
     if (server.id == null ||
         server.clientPath.isEmpty ||
         !client.existsSync()) {
-      throw StateError('Locate the client in Settings → Servers.');
+      throw StateError('Locate the client in Settings → Instances.');
     }
     if (server.realmList.contains(RegExp(r'["\r\n]'))) {
       throw const FormatException('Invalid realm address');

@@ -18,6 +18,7 @@ class ArcaneConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: Text(content),
       shape: RoundedRectangleBorder(
@@ -25,6 +26,7 @@ class ArcaneConfirmDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
+          autofocus: true,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),

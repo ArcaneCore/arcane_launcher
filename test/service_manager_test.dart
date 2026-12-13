@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
+import 'package:arcane_launcher/model/service_activity.dart';
 import 'package:arcane_launcher/model/service_information.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,6 +201,28 @@ void main() {
     },
   );
 
+  test('stale action IDs cannot cancel a newer startup or evict it from Activity', () async {
+    await manager.launchClient(s, () async {});
+    final stale = manager.activity.single.id;
+    final startup = manager.start(s, only: mysql);
+    final child = await os.child(0);
+    final active = manager.pending(s.id)!;
+    manager.cancel(s.id, activityId: stale);
+    final other = s.copyWith(id: 'two');
+    for (var i = 0; i < 26; i++) {
+      await manager.launchClient(other, () async {});
+    }
+    expect(manager.activity, hasLength(25));
+    expect(manager.activity.first, same(active));
+    expect(active.status, ActivityStatus.active);
+    child.ready();
+    await startup;
+    expect(active.status, ActivityStatus.succeeded);
+    expect(manager.pending(s.id), isNull);
+    expect(manager.activity, hasLength(24));
+    expect(manager.activity.first.id, active.id);
+  });
+
   test('stop waits for in-flight process creation, cancel never advances to the next service', () async {
     os.launching = Completer<void>();
     final startup = manager.start(s);
@@ -235,6 +258,9 @@ void main() {
     );
     expect(os.stops, isEmpty);
     expect(state(world).status, ServiceStatus.running);
+    expect(state(mysql).status, ServiceStatus.unconfirmed);
+    expect(manager.activity.first.status, ActivityStatus.cancelled);
+    expect(manager.activity.first.cancellable, isFalse);
   });
 
   test(

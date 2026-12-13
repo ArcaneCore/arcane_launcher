@@ -1,6 +1,7 @@
 enum ServiceStatus {
   stopped('Stopped'),
   starting('Starting'),
+  unconfirmed('Not ready'),
   running('Ready'),
   stopping('Stopping'),
   failed('Failed'),

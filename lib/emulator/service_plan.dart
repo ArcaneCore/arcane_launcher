@@ -27,7 +27,7 @@ class ServicePlan {
       final exe = kind.executable(server);
       final conf = kind.config(server);
       if (exe.isEmpty) {
-        throw StateError('Configure ${kind.label} in Settings → Servers.');
+        throw StateError('Configure ${kind.label} in Settings → Instances.');
       }
       paths.checkTarget(server.root, exe);
       if (conf.toLowerCase().endsWith('.dist') ||

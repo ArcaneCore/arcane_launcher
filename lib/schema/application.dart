@@ -3,12 +3,14 @@ class ApplicationEntity {
   String name;
   String path;
   String description;
+  bool pinned;
 
   ApplicationEntity({
     this.id,
     this.name = '',
     this.path = '',
     this.description = '',
+    this.pinned = true,
   });
 
   factory ApplicationEntity.fromMap(Map<String, Object?> map) {
@@ -17,6 +19,7 @@ class ApplicationEntity {
       name: map['name'] as String? ?? '',
       path: map['path'] as String? ?? '',
       description: map['description'] as String? ?? '',
+      pinned: map['pinned'] != false,
     );
   }
 
@@ -26,6 +29,7 @@ class ApplicationEntity {
       'name': name,
       'path': path,
       'description': description,
+      'pinned': pinned,
     };
   }
 }

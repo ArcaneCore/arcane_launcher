@@ -1,78 +1,76 @@
-import 'package:arcane_launcher/page/config/component/auth_server.dart';
-import 'package:arcane_launcher/page/config/component/world_server.dart';
+import 'package:arcane_launcher/page/config/component/server_config_page.dart';
+import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
+import 'package:arcane_launcher/view_model/world_server_view_model.dart';
 import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ConfigPage extends StatefulWidget {
-  const ConfigPage({super.key});
-
-  @override
-  State<ConfigPage> createState() => _SettingState();
-}
-
-class _SettingState extends State<ConfigPage> {
-  int selectedIndex = 0;
-  PageController controller = PageController();
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
+class ConfigPage extends StatelessWidget {
+  const ConfigPage({super.key, required this.server});
+  final ServerEntity server;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: ArcanePageLayout(
-        sidebar: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(
-              leading: const Icon(LucideIcons.arrowLeft),
-              title: const Text('Back'),
-              onTap: () => Navigator.of(context).pop(),
+    final editors = [
+      GetIt.instance<WorldServerViewModel>(),
+      GetIt.instance<AuthServerViewModel>(),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (constraints.maxHeight >= 420)
+            PageHeading('Configuration', subtitle: server.name),
+          Expanded(
+            child: ArcaneCard(
+              padding: EdgeInsets.zero,
+              child: DefaultTabController(
+                key: ValueKey((
+                  server.id,
+                  server.worldServerConfig,
+                  server.authServerConfig,
+                )),
+                length: editors.length,
+                initialIndex:
+                    server.worldServerConfig.isEmpty &&
+                        server.authServerConfig.isNotEmpty
+                    ? 1
+                    : 0,
+                child: Column(
+                  children: [
+                    const TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      tabs: [
+                        Tab(text: 'World Server'),
+                        Tab(text: 'Auth Server'),
+                      ],
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          for (final vm in editors)
+                            Padding(
+                              padding: const EdgeInsets.all(Arcane.space16),
+                              child: ServerConfigPage(
+                                viewModel: vm,
+                                server: server,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            ListTile(
-              leading: const Icon(LucideIcons.gamepad2),
-              title: const Text('World Server'),
-              selected: selectedIndex == 0,
-              onTap: () => handlePageChanged(0),
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.user),
-              selected: selectedIndex == 1,
-              title: const Text('Auth Server'),
-              onTap: () => handlePageChanged(1),
-            ),
-          ],
-        ),
-        content: PageView.builder(
-          controller: controller,
-          physics: const NeverScrollableScrollPhysics(),
-          itemBuilder: (context, index) => ArcaneCard(
-            child: switch (index) {
-              0 => const WorldServerConfigPage(),
-              _ => const AuthServerConfigPage(),
-            },
           ),
-          itemCount: 2,
-          scrollDirection: Axis.vertical,
-        ),
+        ],
       ),
-    );
-  }
-
-  void handlePageChanged(int index) {
-    setState(() {
-      selectedIndex = index;
-    });
-    controller.animateToPage(
-      index,
-      duration: Arcane.duration,
-      curve: Arcane.curve,
     );
   }
 }

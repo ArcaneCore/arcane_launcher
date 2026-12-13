@@ -8,20 +8,28 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 
 - **One-click play** — starts configured services in dependency order (`mysqld` → `authserver` → `worldserver`) and launches the client once the services are ready
 - **Automatic client setup** — optionally clears the selected client’s `Cache` directory and updates the login address in `realmlist.wtf` before launch
-- **Service management** — start / stop / toggle MySQL, world server, and auth server with live status in the sidebar
-- **Real-time logs** — bounded output panels with pause, selection, jump to latest and access to configured log files
+- **Service management** — start and stop individual services from Home, with readiness, process IDs and access to the current operation
+- **Real-time logs** — switch between services, pause or scroll back, copy selected output, jump to the latest line and open the original log
 - **Instance isolation on Windows** — verifies the host, instance, executable, PID, creation time and listening port before reusing a service. Reopens a managed session after the launcher exits. Unknown listeners remain observation-only
-- **Auto-discovered config** — pick the server and client directories and the launcher scans the emulator root and parses conf files to fill in mysqld / worldserver / authserver paths, configs, and logs; anything not found can be set manually in the Advanced section
-- **Multiple servers** — maintain any number of server profiles (paths, version, realm list, etc.) and switch between them from a dropdown
-- **In-app conf editing** — read and edit `worldserver.conf` / `authserver.conf` directly
-- **Applications** — add shortcuts to frequently used programs and launch them with one click
-- **Theming** — custom accent color and dark / light mode
+- **Automatic discovery** — pick the server and client directories to detect programs, configs and logs. Fill in missing paths under **Advanced**
+- **Multiple instances** — find an installation by name, version, mode, directory or realm from any page
+- **In-app conf editing** — read and edit `worldserver.conf` and `authserver.conf` with separate in-memory drafts for each instance and file
+- **External tools** — manage local program shortcuts and pin favorites to Home
+- **Theming** — choose an accent color and switch between light and dark mode. New profiles start with blue accents in dark mode
 
 ## Screens
 
-- **Launcher** — service status, live logs, server switcher, one-click start / stop and client launch
-- **Emulator Config** — edit the active server's worldserver / authserver config files
-- **Settings** — server management, apps, theme
+Use the top bar to switch or add an instance and open **Activity**. The side navigation collapses to icons at narrow widths. Hover over an icon to see its name and shortcut.
+
+| Shortcut | Destination |
+| --- | --- |
+| Alt+1 | **Home** — Play, service controls, logs and pinned tools |
+| Alt+2 | **Instance info** or **Source & paths** — inspect paths and edit the selected instance |
+| Alt+3 | **Configuration** — filter, edit and save the selected server's files |
+| Alt+4 | **External tools** — launch, pin, edit or remove shortcuts |
+| Alt+5 | **Settings** — instances, appearance, portable paths and keyboard shortcuts |
+
+Only available destinations are shown. Use **Ctrl+I** to search instances, **Enter** to select the first match, **Ctrl+N** to add an instance and **Ctrl+J** to open Activity. Use **Ctrl+F** in tools or configuration, **Ctrl+S** in editors and **Esc** to dismiss a dialog. Save configuration drafts before closing the launcher.
 
 ## Tech Stack
 
@@ -45,8 +53,9 @@ lib/
 ├── di.dart                    # get_it registration
 ├── core/                      # Executable-relative paths and boundaries
 ├── emulator/                  # Read-only inspection and service preflight
-├── feature/instance/          # Index, profile mapping and persistence
-├── feature/service/           # Per-instance lifecycle and readiness
+├── feature/instance/          # Index, profile mapping, persistence and path inspection
+├── feature/service/           # Per-instance lifecycle, readiness and recent operations
+├── feature/shell/             # Navigation, instance picker and activity drawer
 ├── platform/windows/          # Host identity and TCP listener checks
 ├── page/                      # Pages
 │   ├── launcher/              # Launcher home (service status + logs + one-click play)
@@ -97,32 +106,33 @@ The folder containing `arcane_launcher.exe` is the launcher root, even when a sh
 | `config/settings.yaml` | Theme color and dark mode |
 | `config/instances.yaml` | Stable IDs, roots, profile locations, active ID and migration version |
 | `storage/profiles/<id>/instance.yaml` | Service, client, database and source paths for a registered installation |
-| `config/applications.yaml` | Local program shortcuts |
+| `config/applications.yaml` | Local program shortcuts and Home pinning. Older shortcuts default to pinned |
 
-On first launch, review the migration preview for `servers.yaml`, `applications.yaml` and the old Windows theme. If the old working directory was elsewhere, use **Settings → Servers → Import legacy settings** and select that directory. Choose a default instance if prompted. Originals are preserved. Cancelling the preview makes no registration.
+On first launch, review the migration preview for `servers.yaml`, `applications.yaml` and the old Windows theme. If the old working directory was elsewhere, use **Settings → Instances → Import legacy settings** and select that directory. Choose a default instance if prompted. Originals are preserved. Cancelling the preview makes no registration.
 
-Review **Settings → Portable paths**, stop all services and exit before copying the launcher. References inside the launcher or instance are relative. Rebind missing external locations in **Settings → Servers** or **Settings → Apps**. Imported directories are inspected without running scripts or changing files. A pre-existing `.arcane/instance.yaml` can supply mappings. Saving a registration writes the launcher-local profile. Unregistering leaves the installation and profile intact.
+Review **Settings → Portable paths**, stop all services and exit before copying the launcher. References inside the launcher or instance are relative. Rebind missing external locations in **Settings → Instances** or **External tools**. Imported directories are inspected without running scripts or changing files. A pre-existing `.arcane/instance.yaml` can supply mappings. Saving a registration writes the launcher-local profile. Unregistering leaves the installation and profile intact.
 
 Launcher writes keep the previous revision in `.bak` files. After an interrupted transaction, the next startup checks `config/pending.json` and rolls back unchanged transaction outputs. A read-only launcher folder allows temporary selection and path edits. Move the entire folder to a writable location to save changes.
 
 ## Usage
 
-1. In **Settings → Servers**, add a server and pick the server and client directories — the launcher auto-discovers service paths, confs, and logs (expand **Advanced** to fix anything manually)
-2. Add app shortcuts in **Settings → Apps** if needed
-3. Back on the launcher, select a server and press **Play** — configured services start in order (MySQL → Auth → World) and the client launches once all are ready
-4. The menu next to the play button offers **Start All Services**, **Stop All Services**, and **Launch Client** individually
+1. Choose **Import directory** on an empty Home or **+** in the top bar. Select the server and client directories. Review the detected files under **Advanced** and confirm the import. For a remote realm, choose **Add client only**.
+2. Use **External tools** to add and pin shortcuts.
+3. Select an instance and press **Play** on Home. The launcher starts configured services in order (MySQL → Auth → World) and launches the client once they are ready.
+4. For a local instance with configured services, the arrow next to Play offers **Start All Services**, **Stop All Services** and **Launch Client**. If the client is missing, use **Set up client** or use the arrow to manage services independently.
+5. Open **Activity** to see operations across instances, including their target, current step and duration. You can cancel startup while waiting for services or return to the corresponding Home. All active operations and up to 24 completed operations are kept for this session.
 
 ### Windows service controls
 
 Each managed service runs under its own hidden host. Closing the launcher leaves it running. Choose **Stop All Services** before moving or replacing the launcher. Shutdown waits for World, then Auth, then MySQL. A blocked shutdown leaves the remaining services intact. **Cancel Startup** cancels the wait and skips subsequent steps. Use **Stop All Services** separately to shut down live services.
 
-In **Settings → Servers → Advanced**, select an initialized MySQL data directory and live configurations. The ports in those files override the fallback fields. Managed Windows MySQL requires support for [`--no-monitor`](https://dev.mysql.com/doc/refman/8.4/en/restart.html). For an external MySQL server, leave the MySQL executable empty and configure the database endpoints in the service configurations. Arcane only checks the external server greeting.
+In **Settings → Instances**, edit an instance and review **Advanced**. Select an initialized MySQL data directory and live configurations. The ports in those files override the fallback fields. Managed Windows MySQL requires support for [`--no-monitor`](https://dev.mysql.com/doc/refman/8.4/en/restart.html). For an external MySQL server, leave the MySQL executable empty and configure the database endpoints in the service configurations. Arcane only checks the external server greeting.
 
-See the [Phase 2 validation record](docs/phase2_validation.md) for Windows coverage, recovery limits and test commands.
+See the [Phase 2 validation record](docs/phase2_validation.md) for Windows service coverage and the [Phase 3 validation record](docs/phase3_validation.md) for navigation, keyboard and scaling tests.
 
 ## Troubleshooting
 
-- **Service fails to start?** Check the selected instance in **Settings → Servers**. The database must be initialized before first use (initialization is outside this launcher's scope).
+- **Service fails to start?** Check the selected instance in **Settings → Instances**. The database must be initialized before first use.
 - **Observe only?** Hover over the service for the conflicting PID and port. Check the original application, then refresh the row. Arcane never stops an unverified process.
 - **Two login database updaters?** Review `Updates.EnableDatabases` in both AzerothCore configs. Keep the login flag in at most one. Arcane does not rewrite this setting.
 - **Cannot log in?** Make sure `realm_list` matches the auth server address and the client version matches the emulator.

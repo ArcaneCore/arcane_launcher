@@ -11,16 +11,26 @@ class ArcaneFormItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: Arcane.space16),
-      child: Row(
-        children: [
-          Container(
-            alignment: Alignment.centerRight,
-            width: Arcane.formLabelWidth,
-            child: Text(label, textAlign: TextAlign.end),
-          ),
-          const SizedBox(width: Arcane.space8),
-          Expanded(child: child),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxWidth < MediaQuery.textScalerOf(context).scale(425)) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [Text(label), const SizedBox(height: 6), child],
+            );
+          }
+          return Row(
+            children: [
+              Container(
+                alignment: Alignment.centerRight,
+                width: 148,
+                child: Text(label, textAlign: TextAlign.end),
+              ),
+              const SizedBox(width: Arcane.space8),
+              Expanded(child: child),
+            ],
+          );
+        },
       ),
     );
   }

@@ -3,13 +3,17 @@ class SettingEntity {
   int color;
   bool darkMode;
 
-  SettingEntity({this.id, this.color = 4288423856, this.darkMode = false});
+  static const defaultColor = 0xff4877ed;
+  SettingEntity({this.id, this.color = defaultColor, this.darkMode = true});
 
   factory SettingEntity.fromMap(Map<String, Object?> map) {
     return SettingEntity(
       id: map['id'] as int?,
-      color: map['color'] as int? ?? 4288423856,
-      darkMode: map['dark_mode'] == true || map['dark_mode'] == 1,
+      color: map['color'] as int? ?? defaultColor,
+      darkMode:
+          map['dark_mode'] == null ||
+          map['dark_mode'] == true ||
+          map['dark_mode'] == 1,
     );
   }
 

@@ -6,6 +6,7 @@ import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_log.dart';
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/emulator/service_plan.dart';
+import 'package:arcane_launcher/model/service_activity.dart';
 import 'package:arcane_launcher/model/service_information.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:signals/signals.dart';
@@ -16,7 +17,10 @@ class _Operation {
   final dependencies = <ServiceKey>{};
   final started = <String>[];
   final bool stopping;
-  _Operation({this.stopping = false});
+  _Operation({this.stopping = false, this.clientOnly = false});
+  final bool clientOnly;
+  bool cancelled = false;
+  late final ServiceActivity activity;
   String? failure;
   Completer<void>? _wait;
 
@@ -95,6 +99,17 @@ class ServiceManager {
   final _states = signal(<ServiceKey, ServiceInformation>{});
   final _operations = signal(<String, _Operation>{});
   final _runs = <ServiceKey, _Run>{};
+  int _serial = 0;
+  final _activity = signal(<ServiceActivity>[]);
+
+  List<ServiceActivity> get activity => _activity.value;
+  ServiceActivity? pending(String? id) =>
+      activity.where((a) => a.instanceId == id && a.active).firstOrNull;
+
+  void _advance(_Operation op, String step) {
+    op.activity.step = step;
+    _activity.value = [...activity];
+  }
 
   ServiceInformation state(String? id, ServiceKind kind) =>
       _states.value[(id, kind)] ?? const ServiceInformation();
@@ -299,29 +314,71 @@ class ServiceManager {
     }
   }
 
-  void cancel(String? id) {
-    if (id != null && !stopping(id)) {
-      _operations.value[id]?.interrupt(
-        'Startup cancelled. Live services were left running.',
-      );
+  void cancel(String? id, {int? activityId}) {
+    final op = _operations.value[id];
+    if (op != null &&
+        op.activity.cancellable &&
+        op.failure == null &&
+        (activityId == null || op.activity.id == activityId)) {
+      op.cancelled = true;
+      op.activity.cancellable = false;
+      _advance(op, 'Cancelling');
+      op.interrupt('Startup cancelled. Live services were left running.');
     }
   }
 
   Future<void> _exclusive(
-    String id,
+    ServerEntity server,
     _Operation op,
+    String action,
     Future<void> Function() body,
   ) async {
+    final id = server.id!;
     if (loading(id)) throw StateError('An operation is already in progress.');
     final release = platform.lock('instance:$id');
+    final record = op.activity = ServiceActivity(
+      ++_serial,
+      id,
+      server.name,
+      action,
+      cancellable: !op.stopping && !op.clientOnly,
+    );
+    if (op.clientOnly) record.step = 'Launching client';
     _operations.value = {..._operations.value, id: op};
+    _activity.value = [record, ...activity];
     try {
       await body();
+      record.status = ActivityStatus.succeeded;
+    } catch (_) {
+      record.status = op.cancelled
+          ? ActivityStatus.cancelled
+          : ActivityStatus.failed;
+      if (op.cancelled) record.step = 'Live services were left running.';
+      rethrow;
     } finally {
+      record.cancellable = false;
+      record.finished = DateTime.now();
+      _activity.value = [
+        ...activity.where((a) => a.active),
+        ...activity.where((a) => !a.active).take(24),
+      ];
       _operations.value = {..._operations.value}..remove(id);
       release();
       op.done.complete();
     }
+  }
+
+  Future<void> launchClient(
+    ServerEntity server,
+    Future<void> Function() launch,
+  ) {
+    if (server.id == null) throw StateError('Choose an instance.');
+    return _exclusive(
+      server,
+      _Operation(clientOnly: true),
+      'Launch client',
+      launch,
+    );
   }
 
   Future<void> start(
@@ -332,7 +389,12 @@ class ServiceManager {
     final id = server.id;
     if (id == null) throw StateError('Choose an instance.');
     final op = _Operation();
-    await _exclusive(id, op, () async {
+    final action = play != null
+        ? 'Play'
+        : only == null
+        ? 'Start all services'
+        : 'Start ${only.label}';
+    await _exclusive(server, op, action, () async {
       ServiceSpec? step;
       var stage = 'preflight';
       try {
@@ -368,6 +430,7 @@ class ServiceManager {
         stage = 'external database';
         for (final target in plan.external) {
           op.check();
+          _advance(op, 'Checking external database');
           if (!await op.probe(
             platform.databaseAvailable(target),
             startTimeout,
@@ -380,6 +443,7 @@ class ServiceManager {
         for (final spec in plan.services) {
           op.check();
           stage = spec.kind.label;
+          _advance(op, 'Waiting for $stage');
           step = spec;
           op.dependencies.add(spec.key);
           var run = _runs[spec.key];
@@ -413,14 +477,24 @@ class ServiceManager {
 
         check();
         stage = 'client';
-        await play?.call(check);
+        if (play != null) {
+          op.activity.cancellable = false;
+          _advance(op, 'Launching client');
+          await play(check);
+        }
       } catch (error) {
         final started = op.started.isEmpty ? 'none' : op.started.join(', ');
         final message =
             '${server.name} · $stage\n$error\nStarted: $started. Check logs before retrying.';
         if (step != null &&
             state(id, step.kind).status != ServiceStatus.observing) {
-          _status(step.key, ServiceStatus.failed, message);
+          if (!op.cancelled) {
+            _status(step.key, ServiceStatus.failed, message);
+          } else if (owns(id, step.kind)) {
+            _status(step.key, ServiceStatus.unconfirmed, op.failure!);
+          } else if (state(id, step.kind).status == ServiceStatus.starting) {
+            _status(step.key, ServiceStatus.stopped);
+          }
         }
         throw StateError(message);
       }
@@ -467,71 +541,78 @@ class ServiceManager {
       await pending.done.future;
       if (pending.stopping) return;
     }
-    await _exclusive(id, _Operation(stopping: true), () async {
-      // Another launcher can have started dependencies since our last probe.
-      // Recheck before stopping MySQL, including for an individual stop.
-      if (server.local) {
+    final op = _Operation(stopping: true);
+    await _exclusive(
+      server,
+      op,
+      only == null ? 'Stop all services' : 'Stop ${only.label}',
+      () async {
+        // Another launcher can have started dependencies since our last probe.
+        // Recheck before stopping MySQL, including for an individual stop.
+        if (server.local) {
+          for (final kind in ServiceKind.values.reversed) {
+            if (owns(id, kind) ||
+                kind.executable(server).isEmpty ||
+                (only != null && only != ServiceKind.mysql && kind != only)) {
+              continue;
+            }
+            try {
+              final plan = await ServicePlan.prepare(paths, server, [kind]);
+              await _inspect(plan.services.single);
+            } catch (error) {
+              throw StateError(
+                '${server.name} · Cannot verify ${kind.label} for shutdown. $error',
+              );
+            }
+          }
+        }
         for (final kind in ServiceKind.values.reversed) {
-          if (owns(id, kind) ||
-              kind.executable(server).isEmpty ||
-              (only != null && only != ServiceKind.mysql && kind != only)) {
+          if (only != null && kind != only) continue;
+          final key = (id, kind);
+          final run = _runs[key];
+          if (run == null) {
+            if (state(id, kind).status == ServiceStatus.observing) {
+              throw StateError('${server.name} · ${state(id, kind).reason}');
+            }
             continue;
           }
+          if (kind == ServiceKind.mysql) {
+            final dependent = _runs.values
+                .where(
+                  (other) =>
+                      other != run &&
+                      (other.spec.id == id ||
+                          other.spec.databasePorts.contains(run.spec.port)),
+                )
+                .firstOrNull;
+            if (dependent != null) {
+              throw StateError(
+                '${server.name} · Stop ${dependent.spec.kind.label} (${dependent.spec.id}) before MySQL.',
+              );
+            }
+          }
           try {
-            final plan = await ServicePlan.prepare(paths, server, [kind]);
-            await _inspect(plan.services.single);
+            _listening(
+              run,
+              requireListener: run.marker || kind == ServiceKind.auth,
+            );
+            _status(key, ServiceStatus.stopping);
+            _advance(op, 'Stopping ${kind.label}');
+            run.stopRequested = true;
+            await run.process.requestStop();
+            final code = await run.process.exitCode.timeout(stopTimeout);
+            if (code != 0) throw StateError('Unexpected exit ($code).');
           } catch (error) {
-            throw StateError(
-              '${server.name} · Cannot verify ${kind.label} for shutdown. $error',
-            );
+            final message =
+                '${server.name} · ${kind.label} shutdown blocked. $error\nNo forced stop. Check logs before retrying.';
+            if (state(id, kind).status != ServiceStatus.observing) {
+              _status(key, ServiceStatus.failed, message);
+            }
+            throw StateError(message);
           }
         }
-      }
-      for (final kind in ServiceKind.values.reversed) {
-        if (only != null && kind != only) continue;
-        final key = (id, kind);
-        final run = _runs[key];
-        if (run == null) {
-          if (state(id, kind).status == ServiceStatus.observing) {
-            throw StateError('${server.name} · ${state(id, kind).reason}');
-          }
-          continue;
-        }
-        if (kind == ServiceKind.mysql) {
-          final dependent = _runs.values
-              .where(
-                (other) =>
-                    other != run &&
-                    (other.spec.id == id ||
-                        other.spec.databasePorts.contains(run.spec.port)),
-              )
-              .firstOrNull;
-          if (dependent != null) {
-            throw StateError(
-              '${server.name} · Stop ${dependent.spec.kind.label} (${dependent.spec.id}) before MySQL.',
-            );
-          }
-        }
-        try {
-          _listening(
-            run,
-            requireListener: run.marker || kind == ServiceKind.auth,
-          );
-          _status(key, ServiceStatus.stopping);
-          run.stopRequested = true;
-          await run.process.requestStop();
-          final code = await run.process.exitCode.timeout(stopTimeout);
-          if (code != 0) throw StateError('Unexpected exit ($code).');
-        } catch (error) {
-          final message =
-              '${server.name} · ${kind.label} shutdown blocked. $error\nNo forced stop. Check logs before retrying.';
-          if (state(id, kind).status != ServiceStatus.observing) {
-            _status(key, ServiceStatus.failed, message);
-          }
-          throw StateError(message);
-        }
-      }
-    });
+      },
+    );
   }
 
   void dispose() {

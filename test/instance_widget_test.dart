@@ -79,6 +79,38 @@ void main() {
     },
   );
 
+  testWidgets('scrolling back freezes a long log until Jump to latest', (
+    tester,
+  ) async {
+    Future<void> panel(int start) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ArcaneLogView(
+            watermark: 'World',
+            logs: List.generate(500, (i) => 'line ${i + start}'),
+            live: true,
+          ),
+        ),
+      ),
+    );
+    await panel(0);
+    expect(find.text('line 499'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Jump to latest'), findsOneWidget);
+    final visible = find.textContaining('line ').hitTestable().first;
+    final before = tester.widget<Text>(visible).data;
+    final position = tester.getTopLeft(visible);
+    await panel(500);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(visible).data, before);
+    expect(tester.getTopLeft(visible), position);
+    await tester.tap(find.byTooltip('Jump to latest'));
+    await tester.pumpAndSettle();
+    expect(find.text('line 999'), findsOneWidget);
+    expect(find.text(before!), findsNothing);
+  });
+
   testWidgets(
     'cancel an import preview without changing the live selection or creating metadata',
     (tester) async {
@@ -91,7 +123,7 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: ServersPage())),
       );
-      await tester.tap(find.text('Add Server'));
+      await tester.tap(find.text('Add instance'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(3), root.path);
       await tester.pump(const Duration(milliseconds: 401));
@@ -121,7 +153,9 @@ void main() {
       });
       await tester.pumpWidget(const ArcaneLauncher());
       await tester.pumpAndSettle();
-      expect(find.text('Test realm'), findsOneWidget);
+      // The fixed selector and the Home banner both reflect the saved choice.
+      expect(find.widgetWithText(OutlinedButton, 'Test realm'), findsOneWidget);
+      expect(find.text('Test realm'), findsNWidgets(2));
       await tester.tap(find.byIcon(LucideIcons.settings));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Portable paths'));

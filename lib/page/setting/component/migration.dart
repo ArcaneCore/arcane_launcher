@@ -51,7 +51,7 @@ void showPortablePaths(BuildContext context) {
               if (entries.isEmpty)
                 'All configured paths are present and inside the launcher folder.'
               else
-                'Review external or missing paths before moving. Use Servers or Apps to rebind them.',
+                'Review external or missing paths before moving. Use Settings or External tools to rebind them.',
               ...entries,
             ].join('\n\n'),
           ),

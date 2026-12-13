@@ -1,5 +1,6 @@
 import 'package:arcane_launcher/di.dart';
-import 'package:arcane_launcher/page/launcher/launcher.dart';
+import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
@@ -51,17 +52,9 @@ class ArcaneLauncher extends StatelessWidget {
         final s = GetIt.instance.get<SettingViewModel>().setting;
         return MaterialApp(
           title: 'Arcane Launcher',
-          home: const LauncherPage(),
-          theme: ThemeData(
-            brightness: s.darkMode ? Brightness.dark : Brightness.light,
-            colorSchemeSeed: Color(s.color),
-            fontFamily: 'Microsoft YaHei UI',
-            // Flutter's desktop default for buttons is `SystemMouseCursors.basic`
-            // (arrow); match the click cursor used by the hand-built tiles.
-            elevatedButtonTheme: const ElevatedButtonThemeData(
-              style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
-            ),
-          ),
+          debugShowCheckedModeBanner: false,
+          home: const LauncherShell(),
+          theme: Arcane.theme(Color(s.color), dark: s.darkMode),
         );
       },
     );
@@ -74,6 +67,7 @@ class WindowInitializer {
     const windowOptions = WindowOptions(
       center: true,
       size: Size(1440, 1000),
+      minimumSize: Size(480, 400),
       title: 'Arcane Launcher',
     );
     windowManager.waitUntilReadyToShow(windowOptions, () async {

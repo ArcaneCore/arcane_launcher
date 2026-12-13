@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 Future<bool> runAction(
   BuildContext context,
-  Future<void> Function() action,
-) async {
+  Future<void> Function() action, {
+  bool Function()? reportError,
+}) async {
   try {
     await action();
     return true;
   } catch (error) {
-    if (context.mounted) {
+    if (context.mounted && (reportError?.call() ?? true)) {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(

@@ -8,11 +8,24 @@ import 'package:arcane_launcher/view_model/service_view_model.dart';
 abstract class ConfigViewModel extends ServiceViewModel {
   ConfigViewModel(super.servers, super.manager);
 
+  final _drafts = <(String?, String), ConfigDocument>{};
+
+  void remember(ServerEntity server, ConfigDocument document) {
+    final key = (server.id, config(server));
+    if (document.hasChanges) {
+      _drafts[key] = document;
+    } else {
+      _drafts.remove(key);
+    }
+  }
+
   Future<List<String>> history(ServerEntity server) => logHistory(log(server));
 
   Future<ConfigDocument?> fetchConfig(ServerEntity server) async {
     final path = config(server);
     if (path.isEmpty) return null;
+    final draft = _drafts[(server.id, path)];
+    if (draft != null && draft.hasChanges) return draft;
     return ConfigDocument.parseBytes(await File(path).readAsBytes());
   }
 

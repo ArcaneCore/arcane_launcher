@@ -16,6 +16,10 @@ class SettingViewModel {
   }
 
   Future<void> _save(SettingEntity value) async {
+    if (_store.sessionOnly) {
+      _setting.value = value;
+      return;
+    }
     await _store.commit({
       YamlStore.settings: {'schema_version': 1, ...value.toMap()},
     });

@@ -18,31 +18,36 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
+Future<void> showServerEditor(
+  BuildContext context, {
+  ServerEntity? server,
+  bool clientOnly = false,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) =>
+      _ServerForm(server: server ?? ServerEntity(local: !clientOnly)),
+);
+
 class ServersPage extends StatelessWidget {
   const ServersPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final vm = GetIt.instance<ServerViewModel>();
-    void edit([ServerEntity? server]) {
-      showDialog<void>(
-        context: context,
-        builder: (context) => _ServerForm(server: server ?? ServerEntity()),
-      );
-    }
 
     return SignalBuilder(
       builder: (context) {
         final instances = vm.servers;
-        return ListView(
+        return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
               leading: const Icon(LucideIcons.folderPlus),
-              title: const Text('Add Server'),
+              title: const Text('Add instance'),
               subtitle: const Text(
                 'Import an existing directory or add a client manually',
               ),
-              onTap: () => edit(),
+              onTap: () => showServerEditor(context),
             ),
             if (!vm.repository.migrated)
               ListTile(
@@ -77,7 +82,7 @@ class ServersPage extends StatelessWidget {
                       'Client missing',
                   ].join(' · '),
                 ),
-                onTap: () => edit(s),
+                onTap: () => showServerEditor(context, server: s),
                 trailing: IconButton(
                   tooltip: 'Unregister',
                   icon: const Icon(LucideIcons.trash2),
@@ -168,16 +173,15 @@ class _ServerFormState extends State<_ServerForm> {
   Widget build(BuildContext context) {
     final source = preview?.source;
     return ArcaneFormDialog(
-      title: widget.server.id == null ? 'Add Server' : 'Server Details',
+      title: widget.server.id == null
+          ? 'Add instance'
+          : 'Edit ${widget.server.name}',
+      onSave: _save,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(child: _field('name', 'Name')),
-              Expanded(child: _field('version', 'Version')),
-            ],
-          ),
+          _field('name', 'Name'),
+          _field('version', 'Version'),
           _field('description', 'Description'),
           SwitchListTile(
             title: const Text('Local services'),
@@ -209,10 +213,16 @@ class _ServerFormState extends State<_ServerForm> {
                   if (draft.sourcePath.isNotEmpty &&
                       draft.mode == InstanceMode.source)
                     'Source · ${draft.sourcePath}',
-                  if (source != null && source.origin.isNotEmpty) source.origin,
-                  if (source != null && source.branch.isNotEmpty)
+                  if (draft.mode == InstanceMode.source &&
+                      source != null &&
+                      source.origin.isNotEmpty)
+                    source.origin,
+                  if (draft.mode == InstanceMode.source &&
+                      source != null &&
+                      source.branch.isNotEmpty)
                     'Branch · ${source.branch}',
-                  if (draft.buildPath.isNotEmpty)
+                  if (draft.mode == InstanceMode.source &&
+                      draft.buildPath.isNotEmpty)
                     'Build cache · ${draft.buildPath}',
                   if (source != null)
                     for (final module in source.modules.entries)
@@ -293,9 +303,13 @@ class _ServerFormState extends State<_ServerForm> {
                 ? 'Read-only folder. Changes apply to this session only.'
                 : 'Saving registers the paths in the launcher. No server files will be changed.',
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: scanning || saving || error != null ? null : _save,
-            child: const Text('Save'),
+            child: Text(
+              widget.server.id == null && value('root').isNotEmpty
+                  ? 'Confirm import'
+                  : 'Save',
+            ),
           ),
         ],
       ),
@@ -321,6 +335,7 @@ class _ServerFormState extends State<_ServerForm> {
           Expanded(
             child: ArcaneInput(
               controller: ctrl,
+              autofocus: key == 'name',
               onChanged: scan ? (_) => _schedule(key) : null,
             ),
           ),
@@ -342,6 +357,7 @@ class _ServerFormState extends State<_ServerForm> {
             ),
           if (directory || file)
             IconButton(
+              tooltip: 'Choose $label',
               icon: Icon(directory ? LucideIcons.folder : LucideIcons.ellipsis),
               onPressed: () async {
                 final path = directory
@@ -471,6 +487,7 @@ class _ServerFormState extends State<_ServerForm> {
   }
 
   Future<void> _save() async {
+    if (scanning || saving || error != null) return;
     setState(() => saving = true);
     var committed = false;
     final saved = await runAction(context, () async {
@@ -519,6 +536,7 @@ class _ServerFormState extends State<_ServerForm> {
             ),
             actions: [
               TextButton(
+                autofocus: true,
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Cancel'),
               ),

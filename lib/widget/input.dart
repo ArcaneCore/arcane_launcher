@@ -7,25 +7,32 @@ class ArcaneInput extends StatelessWidget {
     this.controller,
     this.placeholder,
     this.onChanged,
+    this.onSubmitted,
+    this.focusNode,
+    this.autofocus = false,
+    this.icon,
   });
 
   final TextEditingController? controller;
   final String? placeholder;
   final void Function(String)? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(Arcane.space8),
-      decoration: BoxDecoration(
-        border: Border.all(color: Arcane.border(Theme.of(context).colorScheme)),
-        borderRadius: BorderRadius.circular(Arcane.radiusControl),
+    return TextField(
+      focusNode: focusNode,
+      autofocus: autofocus,
+      controller: controller,
+      decoration: InputDecoration(
+        hintText: placeholder,
+        prefixIcon: icon == null ? null : Icon(icon, size: Arcane.space16),
       ),
-      child: TextField(
-        controller: controller,
-        decoration: InputDecoration.collapsed(hintText: placeholder ?? 'Enter'),
-        onChanged: onChanged,
-      ),
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
     );
   }
 }

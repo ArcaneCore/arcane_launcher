@@ -27,7 +27,7 @@ class ArcaneCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surface,
         borderRadius: BorderRadius.circular(Arcane.radiusCard),
-        boxShadow: Arcane.shadow(cs),
+        border: Border.all(color: Arcane.border(cs)),
       ),
       // Transparent Material acts as the ink host for ListTile etc., so ink
       // splashes are not hidden behind the card background.

@@ -34,13 +34,18 @@ class ApplicationViewModel {
     _apps.value = apps;
   }
 
-  Future<void> start(int index) async {
-    final path = applications[index].path;
+  Future<void> start(int index) => launch(applications[index]);
+
+  Future<void> launch(ApplicationEntity app) async {
+    final path = app.path;
     if (!await File(path).exists()) {
-      throw StateError('Locate $path in Settings → Apps.');
+      throw StateError('Locate $path in External tools.');
     }
     await _process.startHidden(path);
   }
+
+  Future<void> togglePin(ApplicationEntity app) =>
+      store(ApplicationEntity.fromMap({...app.toMap(), 'pinned': !app.pinned}));
 
   Future<void> store(ApplicationEntity application) async {
     application.path = _store.paths.resolve(application.path.trim());
