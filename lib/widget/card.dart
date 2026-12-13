@@ -1,13 +1,11 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:material_ui/material_ui.dart';
 
-/// Surface card: color + radius + shadow + padding in one, replacing all
-/// hand-written BoxDecoration / BoxShadow combinations.
+/// Group related content on a single, clipped surface.
 class ArcaneCard extends StatelessWidget {
   const ArcaneCard({
     super.key,
     this.margin,
-    this.padding = const EdgeInsets.all(Arcane.space16),
+    this.padding = const EdgeInsets.all(18),
     this.width,
     required this.child,
   });
@@ -19,19 +17,21 @@ class ArcaneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      margin: margin,
-      padding: padding,
-      width: width,
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(Arcane.radiusCard),
-        border: Border.all(color: Arcane.border(cs)),
+    final cs = Arcane.of(context).colorScheme;
+    return Padding(
+      padding: margin ?? EdgeInsets.zero,
+      child: SizedBox(
+        width: width,
+        child: Container(
+          decoration: BoxDecoration(
+            color: cs.surface,
+            border: Border.all(color: cs.outlineVariant),
+            borderRadius: Arcane.panelRadius,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
-      // Transparent Material acts as the ink host for ListTile etc., so ink
-      // splashes are not hidden behind the card background.
-      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }

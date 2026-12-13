@@ -6,6 +6,7 @@ import 'package:arcane_launcher/di.dart';
 import 'package:arcane_launcher/main.dart';
 import 'package:arcane_launcher/schema/application.dart';
 import 'package:arcane_launcher/schema/server.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/process_util.dart';
 import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
@@ -14,7 +15,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import 'fake_services.dart';
@@ -25,8 +25,8 @@ Future<void> desktopFonts() async {
   if (!Platform.isWindows) return;
   for (final entry in {
     'Segoe UI': ['segoeui.ttf', 'seguisb.ttf', 'segoeuib.ttf'],
-    'Consolas': ['consola.ttf'],
     'Georgia': ['georgia.ttf', 'georgiab.ttf'],
+    'Consolas': ['consola.ttf'],
     'Microsoft YaHei UI': ['msyh.ttc'],
   }.entries) {
     final loader = FontLoader(entry.key);
@@ -41,7 +41,6 @@ Future<void> desktopFonts() async {
     await loader.load();
   }
   for (final (name, asset) in [
-    ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
     (
       'packages/lucide_icons_flutter/Lucide',
       'packages/lucide_icons_flutter/assets/lucide.ttf',
@@ -141,27 +140,33 @@ class DesktopFixture {
       RepaintBoundary(key: boundary, child: const ArcaneLauncher()),
     );
     await tester.runAsync(() async {
-      final context = tester.element(find.byType(Scaffold).first);
-      await Future.wait([
-        for (final image in ['icon', 'citadel'])
-          precacheImage(AssetImage('asset/$image.png'), context),
-      ]);
+      final context = tester.element(find.byType(CupertinoApp).first);
+      await precacheImage(const AssetImage('asset/frost.png'), context);
+      if (!context.mounted) return;
+      await precacheImage(const AssetImage('asset/gateway.png'), context);
     });
     await tester.pumpAndSettle();
   }
 
-  Future<void> capture(WidgetTester tester, String name) async {
+  Future<void> capture(
+    WidgetTester tester,
+    String name, {
+    double? ratio,
+  }) async {
     if (!preview) return;
     final render =
         boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await tester.runAsync(() async {
       final image = await render.toImage(
-        pixelRatio: tester.view.devicePixelRatio,
+        pixelRatio: ratio ?? tester.view.devicePixelRatio,
       );
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-      await Directory('build/phase3').create(recursive: true);
-      await File('build/phase3/$name.png')
-          .writeAsBytes(bytes.buffer.asUint8List());
+      const output = String.fromEnvironment(
+        'ARCANE_PREVIEW_DIR',
+        defaultValue: 'build/phase3',
+      );
+      await Directory(output).create(recursive: true);
+      await File('$output/$name.png').writeAsBytes(bytes.buffer.asUint8List());
       image.dispose();
     });
   }

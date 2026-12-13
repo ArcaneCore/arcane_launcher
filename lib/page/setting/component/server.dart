@@ -1,31 +1,63 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/feature/instance/instance_repository.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/confirm_dialog.dart';
 import 'package:arcane_launcher/widget/dialog/form_dialog.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/form_item.dart';
 import 'package:arcane_launcher/widget/input.dart';
+import 'package:arcane_launcher/widget/menu.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
+import 'package:arcane_launcher/widget/switch.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
+
+/// Open the instance editor on the field that triggered the setup action.
+enum ServerField {
+  name('name'),
+  directory('root'),
+  client('client_path'),
+  mysql('mysqld_path', advanced: true),
+  auth('auth_server_path', advanced: true),
+  world('world_server_path', advanced: true),
+  mysqlConfig('mysql_config', advanced: true),
+  authConfig('auth_server_config', advanced: true),
+  worldConfig('world_server_config', advanced: true);
+
+  const ServerField(this.field, {this.advanced = false});
+  final String field;
+  final bool advanced;
+
+  static ServerField service(ServiceKind kind, {bool config = false}) =>
+      switch (kind) {
+        ServiceKind.mysql => config ? mysqlConfig : mysql,
+        ServiceKind.auth => config ? authConfig : auth,
+        ServiceKind.world => config ? worldConfig : world,
+      };
+}
 
 Future<void> showServerEditor(
   BuildContext context, {
   ServerEntity? server,
   bool clientOnly = false,
-}) => showDialog<void>(
+  ServerField focus = ServerField.name,
+}) => showPanel<void>(
   context: context,
-  builder: (_) =>
-      _ServerForm(server: server ?? ServerEntity(local: !clientOnly)),
+  builder: (_) => _ServerForm(
+    server: server ?? ServerEntity(local: !clientOnly),
+    focus: focus,
+  ),
 );
 
 class ServersPage extends StatelessWidget {
@@ -41,8 +73,12 @@ class ServersPage extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(LucideIcons.folderPlus),
+            ActionRow(
+              leading: Icon(
+                LucideIcons.folderPlus,
+                color: Arcane.of(context).colorScheme.primary,
+              ),
+              trailing: const Icon(LucideIcons.chevronRight, size: 16),
               title: const Text('Add instance'),
               subtitle: const Text(
                 'Import an existing directory or add a client manually',
@@ -50,21 +86,27 @@ class ServersPage extends StatelessWidget {
               onTap: () => showServerEditor(context),
             ),
             if (!vm.repository.migrated)
-              ListTile(
+              ActionRow(
                 leading: const Icon(LucideIcons.fileInput),
+                trailing: const Icon(LucideIcons.chevronRight, size: 16),
                 title: const Text('Import legacy settings'),
                 subtitle: const Text(
                   'Select the folder containing servers.yaml or applications.yaml',
                 ),
                 onTap: () => showMigration(context),
               ),
-            const Divider(),
-            for (final s in instances)
-              ListTile(
+            for (final s in instances) ...[
+              const Hairline(indent: 18, endIndent: 18),
+              ActionRow(
                 leading: Icon(
                   s.active ? LucideIcons.circleCheck : LucideIcons.server,
+                  color: s.active
+                      ? Arcane.of(context).colorScheme.primary
+                      : null,
                 ),
-                title: Text('${s.name} · ${s.local ? s.mode.name : 'Remote'}'),
+                title: Text(
+                  '${s.name} · ${s.local ? (s.mode == InstanceMode.source ? 'Source' : 'Prebuilt') : 'Remote'}',
+                ),
                 subtitle: Text(
                   [
                     if (s.description.isNotEmpty) s.description,
@@ -83,10 +125,10 @@ class ServersPage extends StatelessWidget {
                   ].join(' · '),
                 ),
                 onTap: () => showServerEditor(context, server: s),
-                trailing: IconButton(
+                trailing: ArcaneIconButton(
                   tooltip: 'Unregister',
                   icon: const Icon(LucideIcons.trash2),
-                  onPressed: () => showDialog<void>(
+                  onPressed: () => showPanel<void>(
                     context: context,
                     builder: (context) => ArcaneConfirmDialog(
                       title: 'Unregister ${s.name}?',
@@ -96,6 +138,7 @@ class ServersPage extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
           ],
         );
       },
@@ -104,7 +147,8 @@ class ServersPage extends StatelessWidget {
 }
 
 class _ServerForm extends StatefulWidget {
-  const _ServerForm({required this.server});
+  const _ServerForm({required this.server, required this.focus});
+  final ServerField focus;
   final ServerEntity server;
 
   @override
@@ -127,6 +171,7 @@ class _ServerFormState extends State<_ServerForm> {
   final vm = GetIt.instance<ServerViewModel>();
   final controllers = <String, TextEditingController>{};
   final selected = <String, String>{};
+  final _target = GlobalKey();
   late ServerEntity draft;
   late bool expanded;
   bool scanning = false;
@@ -140,7 +185,13 @@ class _ServerFormState extends State<_ServerForm> {
   void initState() {
     super.initState();
     draft = widget.server.copyWith();
-    expanded = draft.id != null;
+    expanded = widget.focus.advanced;
+    if (widget.focus != ServerField.name) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _target.currentContext;
+        if (target != null) Scrollable.ensureVisible(target, alignment: .42);
+      });
+    }
     final initial = {
       'name': draft.name,
       'version': draft.version,
@@ -176,38 +227,66 @@ class _ServerFormState extends State<_ServerForm> {
       title: widget.server.id == null
           ? 'Add instance'
           : 'Edit ${widget.server.name}',
-      onSave: _save,
+      width: 680,
+      onSave: scanning || saving || error != null ? null : _save,
+      action: widget.server.id == null && value('root').isNotEmpty
+          ? 'Confirm import'
+          : 'Save',
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _field('name', 'Name'),
-          _field('version', 'Version'),
-          _field('description', 'Description'),
-          SwitchListTile(
-            title: const Text('Local services'),
+          LayoutBuilder(
+            builder: (context, box) {
+              final name = _field('name', 'Name', stacked: true);
+              final version = _field('version', 'Version', stacked: true);
+              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(420)) {
+                return Column(children: [name, version]);
+              }
+              return Row(
+                children: [
+                  Expanded(flex: 2, child: name),
+                  const SizedBox(width: 16),
+                  Expanded(child: version),
+                ],
+              );
+            },
+          ),
+          _field('description', 'Description', stacked: true),
+          const Hairline(height: 12),
+          ArcaneSwitch(
+            title: Text(
+              'Local services',
+              style: Arcane.of(context).textTheme.titleMedium,
+            ),
             value: draft.local,
             onChanged: scanning ? null : (v) => setState(() => draft.local = v),
           ),
+          const SizedBox(height: 10),
           if (draft.local)
             _field('root', 'Server Directory', directory: true, scan: true),
           _field('clientDir', 'Client Directory', directory: true, scan: true),
-          if (scanning) const LinearProgressIndicator(),
-          if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+          if (scanning)
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: CupertinoActivityIndicator(),
             ),
+          if (error != null) Notice(error!, error: true),
           if (draft.local && value('root').isNotEmpty) ...[
-            TextButton.icon(
-              onPressed: scanning
-                  ? null
-                  : () => _schedule('root', immediate: true),
-              icon: const Icon(LucideIcons.refreshCw),
-              label: const Text('Recheck paths'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ArcaneButton(
+                tone: ButtonTone.quiet,
+                onPressed: scanning
+                    ? null
+                    : () => _schedule('root', immediate: true),
+                icon: const Icon(LucideIcons.refreshCw),
+                child: const Text('Recheck paths'),
+              ),
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: Text(
+              child: CopyText(
                 [
                   '${draft.adapter} · ${draft.mode.name}',
                   if (draft.sourcePath.isNotEmpty &&
@@ -231,11 +310,12 @@ class _ServerFormState extends State<_ServerForm> {
                   if (draft.authPort != null) 'Auth · ${draft.authPort}',
                   if (draft.worldPort != null) 'World · ${draft.worldPort}',
                 ].join('\n'),
+                style: Arcane.code,
               ),
             ),
             if (preview?.server.mode == InstanceMode.source &&
                 widget.server.id == null)
-              SwitchListTile(
+              ArcaneSwitch(
                 title: const Text('Manage source'),
                 value: draft.mode == InstanceMode.source,
                 onChanged: (v) => setState(
@@ -245,7 +325,7 @@ class _ServerFormState extends State<_ServerForm> {
                 ),
               ),
             if (draft.mode == InstanceMode.source)
-              SwitchListTile(
+              ArcaneSwitch(
                 title: const Text('Managed source policy'),
                 subtitle: const Text(
                   'Off keeps the developer policy. Import never changes your checkout.',
@@ -257,15 +337,11 @@ class _ServerFormState extends State<_ServerForm> {
               ),
           ],
           for (final warning in preview?.warnings ?? <String>[])
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                warning,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
+            Align(alignment: Alignment.centerLeft, child: Notice(warning)),
           if (draft.local) ...[
-            ListTile(
+            const Hairline(height: 16),
+            ActionRow(
+              contentPadding: EdgeInsets.zero,
               leading: Icon(
                 expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
               ),
@@ -273,9 +349,11 @@ class _ServerFormState extends State<_ServerForm> {
               onTap: () => setState(() => expanded = !expanded),
             ),
             if (expanded) ...[
-              const Text(
+              Text(
                 'Fallback TCP ports · live configuration takes precedence',
+                style: Arcane.of(context).textTheme.bodySmall,
               ),
+              const SizedBox(height: 14),
               _field('mysqlPort', 'MySQL port'),
               _field('authPort', 'Auth port'),
               _field('worldPort', 'World port'),
@@ -288,28 +366,25 @@ class _ServerFormState extends State<_ServerForm> {
                 ),
             ],
           ],
+          const Hairline(height: 24),
+          Text('Game client', style: Arcane.of(context).textTheme.titleMedium),
+          const SizedBox(height: 14),
           _field('realm', 'Realm List'),
           _field('client_path', 'Client Executable', file: true),
-          CheckboxListTile(
+          ArcaneSwitch(
+            checkbox: true,
             title: const Text(
               'Clear the selected client’s Cache folder before launch',
             ),
             value: draft.clearCache,
-            onChanged: (v) => setState(() => draft.clearCache = v == true),
+            onChanged: (v) => setState(() => draft.clearCache = v),
           ),
           const SizedBox(height: Arcane.space8),
           Text(
             vm.repository.store.sessionOnly
                 ? 'Read-only folder. Changes apply to this session only.'
                 : 'Saving registers the paths in the launcher. No server files will be changed.',
-          ),
-          FilledButton(
-            onPressed: scanning || saving || error != null ? null : _save,
-            child: Text(
-              widget.server.id == null && value('root').isNotEmpty
-                  ? 'Confirm import'
-                  : 'Save',
-            ),
+            style: Arcane.of(context).textTheme.bodySmall,
           ),
         ],
       ),
@@ -322,6 +397,7 @@ class _ServerFormState extends State<_ServerForm> {
     bool directory = false,
     bool file = false,
     bool scan = false,
+    bool stacked = false,
   }) {
     final ctrl = controllers[key]!;
     final options = preview?.candidates[key] ?? [];
@@ -329,49 +405,54 @@ class _ServerFormState extends State<_ServerForm> {
     final external =
         (directory || file) && vm.repository.paths.isExternal(path);
     return ArcaneFormItem(
+      key: key == widget.focus.field ? _target : null,
+      stacked: stacked,
       label: external ? '$label · External' : label,
-      child: Row(
-        children: [
-          Expanded(
-            child: ArcaneInput(
-              controller: ctrl,
-              autofocus: key == 'name',
-              onChanged: scan ? (_) => _schedule(key) : null,
-            ),
-          ),
-          if (options.length > 1)
-            PopupMenuButton<String>(
-              tooltip: 'Choose from ${options.length} candidates',
-              icon: const Icon(LucideIcons.list),
-              itemBuilder: (_) => [
-                for (final item in options)
-                  PopupMenuItem(value: item, child: Text(item)),
-              ],
-              onSelected: (item) {
-                selected[key] = item;
-                if (key.endsWith('_server_path')) {
-                  selected.remove(key.replaceFirst('_path', '_config'));
-                }
-                _schedule(key, immediate: true, keepSelection: true);
-              },
-            ),
-          if (directory || file)
-            IconButton(
-              tooltip: 'Choose $label',
-              icon: Icon(directory ? LucideIcons.folder : LucideIcons.ellipsis),
-              onPressed: () async {
-                final path = directory
-                    ? await FilePicker.platform.getDirectoryPath()
-                    : (await FilePicker.platform.pickFiles())
-                          ?.files
-                          .single
-                          .path;
-                if (!mounted || path == null) return;
-                setState(() => ctrl.text = path);
-                if (scan) _schedule(key, immediate: true);
-              },
-            ),
-        ],
+      child: ArcaneInput(
+        controller: ctrl,
+        autofocus: key == widget.focus.field,
+        onChanged: scan ? (_) => _schedule(key) : null,
+        trailing: !directory && !file && options.length <= 1
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (options.length > 1)
+                    ArcaneMenu<String>(
+                      tooltip: 'Choose from ${options.length} candidates',
+                      width: 480,
+                      choices: [
+                        for (final item in options) MenuChoice(item, item),
+                      ],
+                      child: const Icon(LucideIcons.list),
+                      onSelected: (item) {
+                        selected[key] = item;
+                        if (key.endsWith('_server_path')) {
+                          selected.remove(key.replaceFirst('_path', '_config'));
+                        }
+                        _schedule(key, immediate: true, keepSelection: true);
+                      },
+                    ),
+                  if (directory || file)
+                    ArcaneIconButton(
+                      tooltip: 'Choose $label',
+                      icon: Icon(
+                        directory ? LucideIcons.folder : LucideIcons.fileSearch,
+                      ),
+                      onPressed: () async {
+                        final path = directory
+                            ? await FilePicker.platform.getDirectoryPath()
+                            : (await FilePicker.platform.pickFiles())
+                                  ?.files
+                                  .single
+                                  .path;
+                        if (!mounted || path == null) return;
+                        setState(() => ctrl.text = path);
+                        if (scan) _schedule(key, immediate: true);
+                      },
+                    ),
+                ],
+              ),
       ),
     );
   }
@@ -527,24 +608,27 @@ class _ServerFormState extends State<_ServerForm> {
           existing != null &&
           InstanceRepository.identity(existing) !=
               InstanceRepository.identity(server)) {
-        final copy = await showDialog<bool>(
+        final copy = await showPanel<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => ReviewPanel(
             title: const Text('Instance ID already registered'),
             content: Text(
               '${existing.name} uses this ID. Check shared client and database paths and ports before running a copy.',
             ),
             actions: [
-              TextButton(
+              ArcaneButton(
+                tone: ButtonTone.quiet,
                 autofocus: true,
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Cancel'),
               ),
-              TextButton(
+              ArcaneButton(
+                tone: ButtonTone.quiet,
                 onPressed: () => Navigator.pop(context, false),
                 child: const Text('Relocate original'),
               ),
-              TextButton(
+              ArcaneButton(
+                tone: ButtonTone.quiet,
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text('Register copy'),
               ),

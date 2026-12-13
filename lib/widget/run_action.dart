@@ -1,4 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 Future<bool> runAction(
   BuildContext context,
@@ -10,15 +13,19 @@ Future<bool> runAction(
     return true;
   } catch (error) {
     if (context.mounted && (reportError?.call() ?? true)) {
-      await showDialog<void>(
+      await showPanel<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Action could not be completed'),
-          content: SingleChildScrollView(
-            child: SelectableText(error.toString()),
+        builder: (context) => ReviewPanel(
+          icon: Icon(
+            LucideIcons.circleAlert,
+            color: Arcane.of(context).colorScheme.error,
+            size: 30,
           ),
+          title: const Text('Action could not be completed'),
+          content: SingleChildScrollView(child: CopyText(error.toString())),
           actions: [
-            TextButton(
+            ArcaneButton(
+              tone: ButtonTone.quiet,
               onPressed: () => Navigator.pop(context),
               child: const Text('Close'),
             ),

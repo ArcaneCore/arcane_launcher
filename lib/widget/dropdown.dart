@@ -1,5 +1,5 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 
 class ArcaneDropdown extends StatefulWidget {
   const ArcaneDropdown({
@@ -20,26 +20,38 @@ class ArcaneDropdown extends StatefulWidget {
 }
 
 class ArcaneDropdownState extends State<ArcaneDropdown> {
-  LayerLink link = LayerLink();
+  final link = LayerLink();
   OverlayEntry? entry;
-  bool active = false;
-
   @override
   void initState() {
     super.initState();
-    widget.controller?.addListener(() {
-      if (!mounted) return;
-      if (widget.controller?.showOverlay == false) {
-        removeOverlay();
-      }
-    });
+    widget.controller?.addListener(_syncVisibility);
+  }
+
+  void _syncVisibility() {
+    if (widget.controller?.showOverlay == false) removeOverlay();
+  }
+
+  @override
+  void didUpdateWidget(ArcaneDropdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller?.removeListener(_syncVisibility);
+      widget.controller?.addListener(_syncVisibility);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_syncVisibility);
+    removeOverlay();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: insertOverlay,
+    return Pressable(
+      onPressed: insertOverlay,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: AbsorbPointer(
@@ -50,6 +62,7 @@ class ArcaneDropdownState extends State<ArcaneDropdown> {
   }
 
   void insertOverlay() {
+    if (entry != null) return;
     entry = OverlayEntry(
       builder: (context) {
         return _ArcaneDropdownOverlay(
@@ -62,17 +75,14 @@ class ArcaneDropdownState extends State<ArcaneDropdown> {
     );
     final overlay = Overlay.of(context);
     overlay.insert(entry!);
-    setState(() {
-      active = !active;
-    });
     widget.controller?.showOverlay = true;
   }
 
   void removeOverlay() {
     entry?.remove();
-    setState(() {
-      active = !active;
-    });
+    entry?.dispose();
+    entry = null;
+    widget.controller?.showOverlay = false;
   }
 }
 
@@ -91,7 +101,7 @@ class _ArcaneDropdownOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = Arcane.of(context);
     final colorScheme = theme.colorScheme;
     final surface = colorScheme.surface;
     return Stack(
@@ -99,7 +109,7 @@ class _ArcaneDropdownOverlay extends StatelessWidget {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: handleTap,
-          child: Container(color: Colors.transparent),
+          child: Container(color: ArcanePalette.transparent),
         ),
         if (builder != null)
           CompositedTransformFollower(
@@ -107,16 +117,16 @@ class _ArcaneDropdownOverlay extends StatelessWidget {
             targetAnchor: Alignment.topRight,
             link: link,
             offset: const Offset(0, -Arcane.space4),
-            // Shadow lives outside the Material; the Material itself provides
-            // the background and hosts ink splashes from ListTile etc.
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Arcane.radiusCard),
                 boxShadow: Arcane.shadow(colorScheme),
               ),
-              child: Material(
-                color: surface,
-                borderRadius: BorderRadius.circular(Arcane.radiusCard),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: Arcane.panelRadius,
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: Container(
                   constraints: BoxConstraints(

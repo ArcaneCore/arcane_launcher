@@ -8,10 +8,11 @@ import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
+import 'package:arcane_launcher/widget/tag.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 
 class InstanceInfoPage extends StatefulWidget {
   const InstanceInfoPage({super.key, required this.server});
@@ -23,6 +24,7 @@ class InstanceInfoPage extends StatefulWidget {
 
 class _InstanceInfoPageState extends State<InstanceInfoPage> {
   late Future<SourceEvidence> _evidence = _inspect();
+  final _versionKey = GlobalKey();
   final _warnings = <String>[];
 
   Future<SourceEvidence> _inspect() {
@@ -69,73 +71,112 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
         PageHeading(
           LauncherSection.instance.title(server),
           subtitle: server.name,
-          action: OutlinedButton.icon(
+          action: ArcaneButton(
             onPressed: () => showServerEditor(context, server: server),
             icon: const Icon(LucideIcons.pencil, size: 16),
-            label: const Text('Edit instance'),
+            child: const Text('Edit instance'),
           ),
         ),
-        if (supportsBuild(server)) ...[
-          VersionCard(key: ValueKey((server.id, server.root)), server: server),
-          const SizedBox(height: 16),
-        ],
-        ArcaneCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                server.details,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 6),
-              SelectableText('Instance ID  ·  ${server.id}'),
-              if (server.realmList.isNotEmpty)
-                SelectableText('Realm  ·  ${server.realmList}'),
-              if (server.local && !server.hasSource)
-                const Text('User-supplied installation'),
-              if (server.hasSource)
-                Text('Source policy  ·  ${server.sourcePolicy}'),
-              FutureBuilder<SourceEvidence>(
-                future: _evidence,
-                builder: (context, snapshot) {
-                  final source = snapshot.data;
-                  if (source == null) return const SizedBox.shrink();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        LayoutBuilder(
+          builder: (context, box) {
+            final summary = ArcaneCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (server.hasSource && source.origin.isNotEmpty)
-                        SelectableText('Origin  ·  ${source.origin}'),
-                      if (server.hasSource && source.branch.isNotEmpty)
-                        SelectableText('Branch  ·  ${source.branch}'),
-                      if (source.modules.isNotEmpty) ...[
-                        const Divider(height: 24),
-                        const SectionTitle('Detected modules'),
-                        for (final module in source.modules.entries)
-                          SelectableText('${module.key}  ·  ${module.value}'),
-                      ],
-                      for (final warning in _warnings) Text(warning),
+                      Text(
+                        server.local ? server.displayAdapter : 'Game client',
+                        style: Arcane.of(context).textTheme.titleLarge,
+                      ),
+                      ArcaneTag(
+                        label: server.displayMode,
+                        color: Arcane.of(context).colorScheme.primary,
+                      ),
+                      if (server.version.isNotEmpty)
+                        Text(
+                          server.version,
+                          style: Arcane.of(context).textTheme.bodySmall,
+                        ),
                     ],
-                  );
-                },
+                  ),
+                  const SizedBox(height: 10),
+                  if (server.local && !server.hasSource)
+                    Text(
+                      'User-supplied installation',
+                      style: Arcane.of(context).textTheme.bodySmall,
+                    ),
+                  DetailRow('Instance ID', '${server.id}', mono: true),
+                  if (server.realmList.isNotEmpty)
+                    DetailRow('Realm', server.realmList, mono: true),
+                  if (server.hasSource)
+                    DetailRow('Source policy', server.sourcePolicy),
+                  FutureBuilder<SourceEvidence>(
+                    future: _evidence,
+                    builder: (context, snapshot) {
+                      final source = snapshot.data;
+                      if (snapshot.hasError) {
+                        return Notice('${snapshot.error}', error: true);
+                      }
+                      if (source == null) return const SizedBox.shrink();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (server.hasSource && source.origin.isNotEmpty)
+                            DetailRow('Origin', source.origin, mono: true),
+                          if (server.hasSource && source.branch.isNotEmpty)
+                            DetailRow('Branch', source.branch, mono: true),
+                          if (source.modules.isNotEmpty) ...[
+                            const Hairline(height: 24),
+                            const SectionTitle('Detected modules'),
+                            for (final module in source.modules.entries)
+                              DetailRow(module.key, module.value, mono: true),
+                          ],
+                          for (final warning in _warnings) Notice(warning),
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+            if (!supportsBuild(server)) return summary;
+            final build = VersionCard(key: _versionKey, server: server);
+            if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(1020)) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 8, child: build),
+                  const SizedBox(width: 20),
+                  Expanded(flex: 5, child: summary),
+                ],
+              );
+            }
+            return Column(
+              children: [build, const SizedBox(height: 16), summary],
+            );
+          },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         SectionTitle(
           'Paths',
-          action: TextButton.icon(
+          action: ArcaneButton(
+            tone: ButtonTone.quiet,
             icon: const Icon(LucideIcons.refreshCw, size: 16),
             onPressed: () => setState(() => _evidence = _inspect()),
-            label: const Text('Recheck paths'),
+            child: const Text('Recheck paths'),
           ),
         ),
         const SizedBox(height: 8),
         ArcaneCard(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
           child: Column(
             children: [
               for (final (index, entry) in paths.entries.indexed) ...[
-                if (index != 0) const Divider(height: 16),
+                if (index != 0) const Hairline(),
                 _PathRow(
                   key: ValueKey((entry.key, entry.value)),
                   label: entry.key,
@@ -167,49 +208,46 @@ class _PathRowState extends State<_PathRow> {
     final present =
         !empty &&
         FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound;
-    final cs = Theme.of(context).colorScheme;
+    final cs = Arcane.of(context).colorScheme;
     final status = empty
         ? 'Not configured'
         : present
         ? 'Found'
         : 'Missing';
-    return Row(
+    final color = present
+        ? Arcane.positive(cs)
+        : empty
+        ? cs.onSurfaceVariant
+        : cs.error;
+    final tag = ArcaneTag(
+      label: status,
+      color: color,
+      icon: present
+          ? LucideIcons.circleCheck
+          : empty
+          ? LucideIcons.circleMinus
+          : LucideIcons.circleAlert,
+    );
+    final label = Text(
+      widget.label,
+      style: Arcane.of(context).textTheme.titleSmall,
+    );
+    final file = expanded
+        ? CopyText(path, style: Arcane.code)
+        : ArcaneHint(
+            message: path,
+            child: Text(
+              path,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
+            ),
+          );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          present
-              ? LucideIcons.circleCheck
-              : empty
-              ? LucideIcons.circleMinus
-              : LucideIcons.circleAlert,
-          color: present
-              ? Arcane.positive(cs)
-              : empty
-              ? cs.onSurfaceVariant
-              : cs.error,
-          size: 18,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${widget.label}  ·  $status',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              if (!empty)
-                expanded
-                    ? SelectableText(path)
-                    : Text(
-                        path,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: cs.onSurfaceVariant),
-                      ),
-            ],
-          ),
-        ),
         if (!empty) ...[
-          IconButton(
+          ArcaneIconButton(
             tooltip: expanded ? 'Collapse path' : 'Expand path',
             onPressed: () => setState(() => expanded = !expanded),
             icon: Icon(
@@ -217,13 +255,58 @@ class _PathRowState extends State<_PathRow> {
               size: 16,
             ),
           ),
-          IconButton(
+          ArcaneIconButton(
             tooltip: 'Copy ${widget.label}',
             icon: const Icon(LucideIcons.copy, size: 16),
-            onPressed: () => Clipboard.setData(ClipboardData(text: path)),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: path));
+              if (!context.mounted) return;
+              showFeedback(context, 'Path copied');
+            },
           ),
         ],
       ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          if (bounds.maxWidth < scale * 680) {
+            return Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [label, tag],
+                      ),
+                      if (!empty) ...[const SizedBox(height: 6), file],
+                    ],
+                  ),
+                ),
+                actions,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: 172 * scale, child: label),
+              Expanded(child: empty ? const SizedBox.shrink() : file),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 145 * scale,
+                child: Align(alignment: Alignment.centerLeft, child: tag),
+              ),
+              if (empty) const SizedBox(width: 96) else actions,
+            ],
+          );
+        },
+      ),
     );
   }
 }

@@ -4,8 +4,13 @@ import 'dart:io';
 import 'package:arcane_launcher/core/task_queue.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:arcane_launcher/widget/tag.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 String sizeLabel(int bytes) => bytes >= 1073741824
     ? '${(bytes / 1073741824).toStringAsFixed(1)} GiB'
@@ -18,9 +23,9 @@ Future<void> reviewInstall(
   File? local,
 }) async {
   final def = manager.componentFor(task)!.definition;
-  final accepted = await showDialog<bool>(
+  final accepted = await showPanel<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => ReviewPanel(
       scrollable: true,
       title: Text('${task.operation} ${def.version}'),
       content: SizedBox(
@@ -30,9 +35,10 @@ Future<void> reviewInstall(
           children: [
             Text(
               '${task.instanceName} · Windows x64',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Arcane.of(context).textTheme.titleMedium,
             ),
-            SelectableText(task.instanceId),
+            CopyText(task.instanceId, style: Arcane.code),
+            const Hairline(height: 20),
             const SizedBox(height: 12),
             Text(
               def.system
@@ -47,15 +53,20 @@ Future<void> reviewInstall(
               ),
             for (final package in def.packages) ...[
               const SizedBox(height: 12),
-              Text('${package.filename} · ${sizeLabel(package.bytes)}'),
-              SelectableText(
+              Text(
+                '${package.filename} · ${sizeLabel(package.bytes)}',
+                style: Arcane.of(context).textTheme.titleSmall,
+              ),
+              CopyText(
                 package == def.package && local != null
                     ? local.path
                     : package.url,
               ),
-              SelectableText(
+              CopyText(
                 'SHA-256  ${package.sha256}',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: Arcane.code.copyWith(
+                  color: Arcane.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
             const SizedBox(height: 12),
@@ -66,12 +77,14 @@ Future<void> reviewInstall(
         ),
       ),
       actions: [
-        TextButton(
+        ArcaneButton(
+          tone: ButtonTone.quiet,
           autofocus: true,
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        ArcaneButton(
+          tone: ButtonTone.primary,
           onPressed: () => Navigator.pop(context, true),
           child: Text(def.system ? 'Continue to installer' : 'Install'),
         ),
@@ -116,7 +129,7 @@ class _TaskTileState extends State<TaskTile> {
   Widget build(BuildContext context) {
     final task = widget.task;
     final manager = widget.manager;
-    final theme = Theme.of(context);
+    final theme = Arcane.of(context);
     final status = switch (task.status) {
       TaskStatus.queued => 'Queued',
       TaskStatus.running => 'Running',
@@ -127,36 +140,58 @@ class _TaskTileState extends State<TaskTile> {
       TaskStatus.succeeded => 'Completed',
       TaskStatus.failed => 'Failed',
     };
+    final cs = theme.colorScheme;
+    final (icon, ink) = switch (task.status) {
+      TaskStatus.succeeded => (LucideIcons.circleCheck, Arcane.positive(cs)),
+      TaskStatus.failed => (LucideIcons.circleAlert, cs.error),
+      TaskStatus.interrupted ||
+      TaskStatus.waitingForUser => (LucideIcons.clock, Arcane.caution(cs)),
+      TaskStatus.cancelled => (LucideIcons.circleMinus, cs.onSurfaceVariant),
+      _ => (LucideIcons.loader, cs.primary),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '$status · ${task.elapsed.inMinutes}m ${task.elapsed.inSeconds % 60}s',
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: task.error == null
-                ? theme.colorScheme.primary
-                : theme.colorScheme.error,
-          ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ArcaneTag(label: status, color: ink, icon: icon),
+            Text(
+              '${task.elapsed.inMinutes}m ${task.elapsed.inSeconds % 60}s',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
         ),
+        const SizedBox(height: 8),
         Text(
           '${task.operation} · ${task.instanceName}',
           style: theme.textTheme.titleMedium,
         ),
-        SelectableText(
+        CopyText(
           '#${task.id}  ·  ${task.instanceId}',
-          style: theme.textTheme.bodySmall,
+          style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
         ),
+        const SizedBox(height: 6),
         Text(task.step),
         if (task.progress != null) ...[
           const SizedBox(height: 6),
-          LinearProgressIndicator(value: task.progress),
+          ClipRRect(
+            borderRadius: Arcane.controlRadius,
+            child: ColoredBox(
+              color: cs.surfaceContainerHigh,
+              child: FractionallySizedBox(
+                widthFactor: task.progress,
+                alignment: Alignment.centerLeft,
+                child: Container(height: 4, color: cs.primary),
+              ),
+            ),
+          ),
           Text('${(task.progress! * 100).floor()}%'),
         ],
         if (task.error != null) ...[
-          SelectableText(
-            task.error!,
-            style: TextStyle(color: theme.colorScheme.error),
-          ),
+          Notice(task.error!, error: true),
           Text(
             const {
                   'Deploy candidate',
@@ -171,15 +206,16 @@ class _TaskTileState extends State<TaskTile> {
         Wrap(
           spacing: 6,
           children: [
-            TextButton(
-              onPressed: () => showDialog<void>(
+            ArcaneButton(
+              tone: ButtonTone.quiet,
+              onPressed: () => showPanel<void>(
                 context: context,
-                builder: (context) => AlertDialog(
+                builder: (context) => ReviewPanel(
                   scrollable: true,
                   title: Text('${task.operation} · ${task.instanceName}'),
                   content: SizedBox(
                     width: 700,
-                    child: SelectableText(
+                    child: CopyText(
                       [
                         '${task.created} · ${task.logPath}',
                         if (task.retryOf != null) 'Retry of #${task.retryOf}',
@@ -187,14 +223,12 @@ class _TaskTileState extends State<TaskTile> {
                           'Last completed · ${task.lastCompleted}',
                         manager.queue.log(task),
                       ].join('\n'),
-                      style: const TextStyle(
-                        fontFamily: 'Consolas',
-                        fontSize: 13,
-                      ),
+                      style: Arcane.code,
                     ),
                   ),
                   actions: [
-                    TextButton(
+                    ArcaneButton(
+                      tone: ButtonTone.quiet,
                       onPressed: () => Navigator.pop(context),
                       child: const Text('Close'),
                     ),
@@ -204,12 +238,14 @@ class _TaskTileState extends State<TaskTile> {
               child: const Text('View log'),
             ),
             if (task.cancellable)
-              TextButton(
+              ArcaneButton(
+                tone: ButtonTone.quiet,
                 onPressed: () => manager.queue.cancel(task),
                 child: const Text('Cancel'),
               ),
             if (manager.canRetry(task))
-              TextButton(
+              ArcaneButton(
+                tone: ButtonTone.quiet,
                 onPressed: () => runAction(context, () async {
                   final retry = manager.retry(task);
                   if (retry.status == TaskStatus.waitingForUser) {

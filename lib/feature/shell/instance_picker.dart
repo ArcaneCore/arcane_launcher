@@ -3,16 +3,18 @@ import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/input.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 Future<void> pickInstance(BuildContext context) async {
   final vm = GetIt.instance<ServerViewModel>();
-  final choice = await showDialog<ServerEntity>(
+  final choice = await showPanel<ServerEntity>(
     context: context,
     builder: (_) => const _Picker(),
   );
@@ -42,44 +44,29 @@ class _PickerState extends State<_Picker> {
   @override
   Widget build(BuildContext context) {
     final vm = GetIt.instance<ServerViewModel>();
-    final cs = Theme.of(context).colorScheme;
-    return Dialog(
-      shape: const RoundedRectangleBorder(borderRadius: Arcane.panelRadius),
-      insetPadding: const EdgeInsets.all(20),
+    return DesktopPanel(
       child: SizedBox(
-        width: 510,
+        width: 560,
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Switch instance',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(LucideIcons.x),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ArcaneInput(
-                placeholder: 'Search instances',
-                icon: LucideIcons.search,
-                autofocus: true,
-                onChanged: (v) =>
-                    setState(() => query = v.trim().toLowerCase()),
-                onSubmitted: (_) {
-                  final match = _matches(vm).firstOrNull;
-                  if (match != null) Navigator.pop(context, match);
-                },
+              const PanelHeading(Text('Switch instance')),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: ArcaneInput(
+                  placeholder: 'Search instances',
+                  icon: LucideIcons.search,
+                  autofocus: true,
+                  onChanged: (v) =>
+                      setState(() => query = v.trim().toLowerCase()),
+                  onSubmitted: (_) {
+                    final match = _matches(vm).firstOrNull;
+                    if (match != null) Navigator.pop(context, match);
+                  },
+                ),
               ),
               const SizedBox(height: 12),
               Flexible(
@@ -87,26 +74,26 @@ class _PickerState extends State<_Picker> {
                   builder: (context) {
                     final choices = _matches(vm).toList();
                     if (choices.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          vm.servers.isEmpty
-                              ? 'No instances registered'
-                              : 'No matching instances',
-                        ),
+                      return EmptyState(
+                        LucideIcons.layers,
+                        vm.servers.isEmpty
+                            ? 'No instances registered'
+                            : 'No matching instances',
                       );
                     }
                     return ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       shrinkWrap: true,
                       itemCount: choices.length,
                       itemBuilder: (context, index) {
                         final server = choices[index];
-                        return ListTile(
-                          selected: server.active,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: Arcane.controlRadius,
+                        return ActionRow(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
                           ),
-                          selectedTileColor: cs.primary.withValues(alpha: .09),
+                          selected: server.active,
+
                           leading: Icon(
                             server.local
                                 ? LucideIcons.server
@@ -114,6 +101,7 @@ class _PickerState extends State<_Picker> {
                           ),
                           title: Text(
                             server.name,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
@@ -131,11 +119,12 @@ class _PickerState extends State<_Picker> {
                   },
                 ),
               ),
-              const Divider(height: 16),
-              TextButton.icon(
+              const Hairline(height: 16),
+              ArcaneButton(
+                tone: ButtonTone.quiet,
                 onPressed: () => Navigator.pop(context, ServerEntity()),
                 icon: const Icon(LucideIcons.plus),
-                label: const Text('Add instance'),
+                child: const Text('Add instance'),
               ),
             ],
           ),

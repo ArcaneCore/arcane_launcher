@@ -1,25 +1,79 @@
-import 'dart:math';
-
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/feature/shell/instance_picker.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/model/service_information.dart';
-import 'package:arcane_launcher/page/launcher/component/console.dart';
 import 'package:arcane_launcher/page/setting/component/application.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
-import 'package:arcane_launcher/widget/card.dart';
-import 'package:arcane_launcher/widget/page_layout.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/service_tile.dart';
 import 'package:arcane_launcher/widget/start_button.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
+
+/// Render the scene behind the entire Home route, including its navigation.
+class LaunchArtwork extends StatelessWidget {
+  const LaunchArtwork({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Arcane.of(context).colorScheme.dark;
+    final compact = MediaQuery.sizeOf(context).aspectRatio < 1.2;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          dark ? 'asset/frost.png' : 'asset/gateway.png',
+          fit: BoxFit.cover,
+          alignment: const Alignment(.65, -.80),
+          excludeFromSemantics: true,
+          gaplessPlayback: true,
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, .18, .54, .86, 1],
+              colors: [
+                Arcane.dusk.withValues(alpha: .97),
+                Arcane.dusk.withValues(alpha: .14),
+                Arcane.dusk.withValues(alpha: .04),
+                Arcane.dusk.withValues(alpha: .88),
+                Arcane.dusk,
+              ],
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              stops: const [0, .44, .74],
+              colors: [
+                Arcane.dusk.withValues(alpha: dark ? .53 : .83),
+                Arcane.dusk.withValues(
+                  alpha: compact
+                      ? .69
+                      : dark
+                      ? .27
+                      : .51,
+                ),
+                Arcane.dusk.withValues(alpha: compact ? .63 : 0),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class LauncherPage extends StatelessWidget {
   const LauncherPage({super.key, required this.server, required this.navigate});
@@ -28,73 +82,88 @@ class LauncherPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final local = server.id != null && server.local;
-    final tools = PinnedTools(onManage: () => navigate(LauncherSection.tools));
+    final empty = server.id == null;
+    final local = !empty && server.local;
     return LayoutBuilder(
-      builder: (context, bounds) {
-        final wide =
-            bounds.maxWidth >= MediaQuery.textScalerOf(context).scale(880);
-        final compact = bounds.maxHeight < 700;
-        final gap = compact ? 16.0 : 24.0;
-        final console = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SectionTitle('Service logs'),
-            const SizedBox(height: 12),
-            Expanded(child: ServiceConsole(server: server)),
-          ],
-        );
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+        final compact = box.maxWidth < 800 * scale;
+        final inset = (box.maxWidth * .062).clamp(22.0, 108.0);
+        final short = box.maxHeight < 590 * scale;
+        final large = (box.maxWidth * .061).clamp(56.0, 94.0);
+        final size = compact
+            ? (short ? 30.0 : 38.0)
+            : short
+            ? 54.0
+            : large;
+        final maxWidth = (box.maxWidth - 2 * inset) * (compact ? 1 : .62);
+        // A long instance name should not push the controls out of the viewport.
+        final title = TextPainter(
+          text: TextSpan(text: server.name, style: Arcane.display(size)),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context),
+        )..layout();
+        final factor = (maxWidth * 1.7 / title.width).clamp(.60, 1.0);
+        title.dispose();
         return CustomScrollView(
           key: PageStorageKey(('home', server.id)),
           slivers: [
-            SliverToBoxAdapter(
-              child: _Hero(server: server, compact: compact),
-            ),
-            SliverPadding(padding: EdgeInsets.only(top: gap)),
-            if (server.id == null) const SliverToBoxAdapter(child: _Setup()),
-            if (local) ...[
-              SliverToBoxAdapter(child: _Services(server: server)),
-              SliverPadding(padding: EdgeInsets.only(top: gap)),
-              SliverLayoutBuilder(
-                builder: (context, metrics) {
-                  final height = max(
-                    MediaQuery.textScalerOf(context).scale(228),
-                    metrics.viewportMainAxisExtent -
-                        metrics.precedingScrollExtent,
-                  );
-                  return SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: height,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: console),
-                          if (wide) ...[
-                            SizedBox(width: gap),
-                            SizedBox(
-                              width: min(320.0, bounds.maxWidth * .28),
-                              child: tools,
-                            ),
-                          ],
-                        ],
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: const Alignment(-1, .14),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: short
+                                ? 12
+                                : compact
+                                ? 24
+                                : 36,
+                          ),
+                          child: FractionallySizedBox(
+                            widthFactor: compact ? 1 : .62,
+                            alignment: Alignment.centerLeft,
+                            child: empty
+                                ? _Setup(compact: compact)
+                                : _Identity(
+                                    server: server,
+                                    size: (size * factor).clamp(26.0, 94.0),
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
-                  );
-                },
-              ),
-            ],
-            if (!local || !wide)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    top: server.id == null || local ? gap : 0,
-                  ),
-                  child: SizedBox(
-                    height: MediaQuery.textScalerOf(context).scale(264),
-                    child: tools,
-                  ),
+                    if (!empty) ...[
+                      PinnedTools(
+                        onManage: () => navigate(LauncherSection.tools),
+                      ),
+                      SizedBox(height: short ? 8 : 18),
+                      Container(
+                        height: 1,
+                        color: Arcane.imageInk.withValues(alpha: .21),
+                      ),
+                      if (local)
+                        _ServiceDock(
+                          server: server,
+                          open: () => navigate(LauncherSection.console),
+                          compact: compact,
+                        )
+                      else
+                        _RemoteDock(
+                          server: server,
+                          onOpen: () => navigate(LauncherSection.instance),
+                        ),
+                    ],
+                  ],
                 ),
               ),
+            ),
           ],
         );
       },
@@ -102,258 +171,369 @@ class LauncherPage extends StatelessWidget {
   }
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.server, required this.compact});
+class _Identity extends StatelessWidget {
+  const _Identity({required this.server, required this.size});
   final ServerEntity server;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final info = [
+      server.realmList,
+      server.description,
+    ].where((s) => s.isNotEmpty).join('   ·   ');
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ArcaneHint(
+          message: server.name,
+          child: Text(
+            server.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Arcane.display(size),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          server.details,
+          style: const TextStyle(
+            color: Arcane.imageInk,
+            fontSize: 17,
+            height: 1.4,
+          ),
+        ),
+        if (info.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          ArcaneHint(
+            message: info,
+            child: Text(
+              info,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xffc3d0df), fontSize: 15),
+            ),
+          ),
+        ],
+        SizedBox(height: size < 48 ? 20 : 34),
+        Wrap(
+          spacing: 14,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ArcaneStartButton(server: server),
+            _SceneAction(
+              label: 'Switch instance',
+              icon: LucideIcons.chevronsUpDown,
+              tooltip: 'Switch instance  ·  Ctrl+I',
+              action: () => pickInstance(context),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SceneAction extends StatelessWidget {
+  const _SceneAction({
+    required this.label,
+    required this.icon,
+    required this.action,
+    this.tooltip,
+  });
+  final String label;
+  final String? tooltip;
+  final IconData icon;
+  final VoidCallback action;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onPressed: action,
+    tooltip: tooltip,
+    fill: Arcane.dusk.withValues(alpha: .56),
+    border: Arcane.imageInk.withValues(alpha: .35),
+    minHeight: 50,
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: Arcane.imageInk, size: 17),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Arcane.imageInk,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Setup extends StatelessWidget {
+  const _Setup({required this.compact});
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final empty = server.id == null;
-    final firstRun = empty && GetIt.instance<ServerViewModel>().servers.isEmpty;
-    final width = MediaQuery.sizeOf(context).width;
-    final narrow = width < 760;
-    final gap = narrow || compact ? 20.0 : 38.0;
-    final mode = empty
-        ? 'Arcane Launcher'
-        : server.local
-        ? 'Local instance'
-        : 'Client only';
-    return ClipRRect(
-      borderRadius: Arcane.panelRadius,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'asset/citadel.png',
-              fit: BoxFit.cover,
-              alignment: const Alignment(.85, -.48),
-              excludeFromSemantics: true,
+    final vm = GetIt.instance<ServerViewModel>();
+    final first = vm.servers.isEmpty;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          first ? 'Welcome to Arcane' : 'Choose an instance',
+          style: Arcane.display(compact ? 38 : 64),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          first
+              ? 'Add a local server or connect to a remote realm.'
+              : 'Select a saved instance or add another.',
+          style: const TextStyle(fontSize: 17, color: Arcane.imageInk),
+        ),
+        const SizedBox(height: 32),
+        Wrap(
+          spacing: 14,
+          runSpacing: 12,
+          children: [
+            LaunchAction(
+              label: first ? 'Import directory' : 'Choose instance',
+              icon: first ? LucideIcons.folderOpen : LucideIcons.layers,
+              onPressed: () =>
+                  first ? showServerEditor(context) : pickInstance(context),
             ),
-          ),
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(gradient: Arcane.heroGradient),
+            _SceneAction(
+              label: first ? 'Add client only' : 'Add instance',
+              icon: LucideIcons.plus,
+              action: () => showServerEditor(context, clientOnly: first),
             ),
-          ),
-          if (narrow)
-            const Positioned.fill(child: ColoredBox(color: Color(0x6210182c))),
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 196 : 292),
-            child: Padding(
-              padding: EdgeInsets.all(gap),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: narrow ? 1 : .68,
-                  alignment: Alignment.centerLeft,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            empty
-                                ? LucideIcons.castle
-                                : server.local
-                                ? LucideIcons.server
-                                : LucideIcons.monitor,
-                            size: 15,
-                            color: const Color(0xfff6d59c),
-                          ),
-                          const SizedBox(width: 9),
-                          Flexible(
-                            child: Text(
-                              mode.toUpperCase(),
-                              style: Arcane.eyebrow.copyWith(
-                                color: const Color(0xfff6d59c),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Tooltip(
-                        message: empty ? '' : server.name,
-                        child: Text(
-                          empty ? 'Welcome to Arcane' : server.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Georgia',
-                            fontFamilyFallback: const ['Microsoft YaHei UI'],
-                            fontSize: narrow
-                                ? 29
-                                : compact
-                                ? 37
-                                : 45,
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        empty
-                            ? firstRun
-                                  ? 'Connect an existing server or a game client to get started.'
-                                  : 'Select an instance to continue.'
-                            : [
-                                if (server.version.isNotEmpty) server.version,
-                                if (server.realmList.isNotEmpty)
-                                  server.realmList,
-                                if (server.description.isNotEmpty)
-                                  server.description,
-                              ].join('   ·   '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xffd1dcef),
-                          fontSize: 15,
-                        ),
-                      ),
-                      SizedBox(height: compact ? 20 : 28),
-                      if (!empty)
-                        ArcaneStartButton(server: server)
-                      else
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 22,
-                              vertical: 16,
-                            ),
-                          ),
-                          onPressed: () => firstRun
-                              ? showServerEditor(context)
-                              : pickInstance(context),
-                          icon: Icon(
-                            firstRun ? LucideIcons.plus : LucideIcons.layers,
-                            size: 18,
-                          ),
-                          label: Text(
-                            firstRun ? 'Add instance' : 'Choose instance',
-                          ),
-                        ),
-                    ],
+          ],
+        ),
+        if (!vm.repository.migrated) ...[
+          const SizedBox(height: 18),
+          Pressable(
+            onPressed: () => showMigration(context),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Import legacy settings',
+                    style: TextStyle(
+                      color: Arcane.imageInk,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
+                SizedBox(width: 7),
+                Icon(LucideIcons.arrowRight, color: Arcane.imageInk, size: 15),
+              ],
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }
 
-class _Services extends StatelessWidget {
-  const _Services({required this.server});
+class _ServiceDock extends StatelessWidget {
+  const _ServiceDock({
+    required this.server,
+    required this.open,
+    required this.compact,
+  });
   final ServerEntity server;
+  final VoidCallback open;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final manager = GetIt.instance<ServiceManager>();
     final configured = ServiceKind.values.where(
       (kind) => kind.executable(server).isNotEmpty,
     );
-    return Column(
-      children: [
-        SectionTitle(
-          'Services',
-          action: SignalBuilder(
-            builder: (context) {
-              final ready = configured
-                  .where(
-                    (kind) =>
-                        manager.state(server.id, kind).status ==
-                        ServiceStatus.running,
-                  )
-                  .length;
-              return Text(
-                '$ready of ${configured.length} ready',
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, bounds) {
-            const gap = 14.0;
-            final horizontal =
-                bounds.maxWidth >= MediaQuery.textScalerOf(context).scale(750);
-            return Wrap(
-              spacing: gap,
-              runSpacing: 10,
-              children: [
-                for (final kind in ServiceKind.values)
-                  SizedBox(
-                    width: horizontal
-                        ? (bounds.maxWidth - 2 * gap) / 3
-                        : bounds.maxWidth,
-                    child: ServiceControl(kind: kind, server: server),
+    if (configured.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 22),
+        child: Wrap(
+          spacing: 24,
+          runSpacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _SceneAction(
+              label: 'Set up local services',
+              icon: LucideIcons.slidersHorizontal,
+              action: () => showServerEditor(
+                context,
+                server: server,
+                focus: ServerField.directory,
+              ),
+            ),
+            Pressable(
+              onPressed: open,
+              tooltip: 'Open console  ·  Alt+6',
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Service logs',
+                    style: TextStyle(
+                      color: Arcane.imageInk,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-              ],
-            );
-          },
+                  SizedBox(width: 8),
+                  Icon(
+                    LucideIcons.arrowUpRight,
+                    size: 16,
+                    color: Arcane.imageInk,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      );
+    }
+    final console = Pressable(
+      onPressed: open,
+      tooltip: 'Open console  ·  Alt+6',
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Service logs',
+                  style: TextStyle(
+                    color: Arcane.imageInk,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                SignalBuilder(
+                  builder: (context) {
+                    final ready = configured
+                        .where(
+                          (kind) =>
+                              manager.state(server.id, kind).status ==
+                              ServiceStatus.running,
+                        )
+                        .length;
+                    return Text(
+                      '$ready of ${configured.length} ready',
+                      style: const TextStyle(
+                        color: Color(0xffbdccda),
+                        fontSize: 13,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          const Icon(
+            LucideIcons.arrowUpRight,
+            size: 18,
+            color: Arcane.imageInk,
+          ),
+        ],
+      ),
+    );
+    final controls = [
+      for (final kind in ServiceKind.values)
+        ServiceControl(kind: kind, server: server, onArtwork: true),
+    ];
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        vertical: compact || MediaQuery.sizeOf(context).height < 720 ? 6 : 18,
+      ),
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [console, ...controls],
+            )
+          : Row(
+              children: [
+                for (final control in controls) ...[
+                  Expanded(child: control),
+                  Container(
+                    margin: EdgeInsets.symmetric(
+                      horizontal: MediaQuery.sizeOf(context).width * .02,
+                    ),
+                    height: 36,
+                    width: 1,
+                    color: Arcane.imageInk.withValues(alpha: .2),
+                  ),
+                ],
+                console,
+              ],
+            ),
     );
   }
 }
 
-class _Setup extends StatelessWidget {
-  const _Setup();
+class _RemoteDock extends StatelessWidget {
+  const _RemoteDock({required this.server, required this.onOpen});
+  final ServerEntity server;
+  final VoidCallback onOpen;
+
   @override
-  Widget build(BuildContext context) {
-    final vm = GetIt.instance<ServerViewModel>();
-    final options = [
-      (
-        LucideIcons.folderInput,
-        'Import directory',
-        'Register an existing server and its configuration.',
-        () => showServerEditor(context),
-      ),
-      (
-        LucideIcons.monitorPlay,
-        'Add client only',
-        'Connect a game client to a remote realm.',
-        () => showServerEditor(context, clientOnly: true),
-      ),
-      if (!vm.repository.migrated)
-        (
-          LucideIcons.history,
-          'Import legacy settings',
-          'Preview your previous servers and shortcuts.',
-          () => showMigration(context),
-        ),
-    ];
-    return Column(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
+    child: Row(
       children: [
-        const SectionTitle('Get started'),
-        const SizedBox(height: 12),
-        ArcaneCard(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+        Expanded(
+          flex: 2,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (final (icon, name, description, action) in options)
-                ListTile(
-                  leading: Icon(
-                    icon,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: Text(name),
-                  subtitle: Text(description),
-                  trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                  onTap: action,
+              const Text(
+                'Game client',
+                style: TextStyle(
+                  color: Arcane.imageInk,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                server.clientPath.isEmpty
+                    ? 'Not configured'
+                    : server.clientPath,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Arcane.code.copyWith(color: Arcane.imageInk),
+              ),
             ],
           ),
         ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: _SceneAction(
+            label: 'View instance',
+            icon: LucideIcons.arrowRight,
+            action: onOpen,
+          ),
+        ),
       ],
-    );
-  }
+    ),
+  );
 }

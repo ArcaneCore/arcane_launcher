@@ -3,10 +3,8 @@ import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
-import 'package:arcane_launcher/widget/card.dart';
-import 'package:arcane_launcher/widget/page_layout.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:get_it/get_it.dart';
-import 'package:material_ui/material_ui.dart';
 
 class ConfigPage extends StatelessWidget {
   const ConfigPage({super.key, required this.server});
@@ -18,59 +16,29 @@ class ConfigPage extends StatelessWidget {
       GetIt.instance<WorldServerViewModel>(),
       GetIt.instance<AuthServerViewModel>(),
     ];
-    return LayoutBuilder(
-      builder: (context, constraints) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (constraints.maxHeight >= 420)
-            PageHeading('Configuration', subtitle: server.name),
-          Expanded(
-            child: ArcaneCard(
-              padding: EdgeInsets.zero,
-              child: DefaultTabController(
-                key: ValueKey((
-                  server.id,
-                  server.worldServerConfig,
-                  server.authServerConfig,
-                )),
-                length: editors.length,
-                initialIndex:
-                    server.worldServerConfig.isEmpty &&
-                        server.authServerConfig.isNotEmpty
-                    ? 1
-                    : 0,
-                child: Column(
-                  children: [
-                    const TabBar(
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      tabs: [
-                        Tab(text: 'World Server'),
-                        Tab(text: 'Auth Server'),
-                      ],
-                    ),
-                    Expanded(
-                      child: TabBarView(
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: [
-                          for (final vm in editors)
-                            Padding(
-                              padding: const EdgeInsets.all(Arcane.space16),
-                              child: ServerConfigPage(
-                                viewModel: vm,
-                                server: server,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+    return ArcanePanes(
+      title: Text(
+        'Configuration',
+        style: Arcane.of(context).textTheme.headlineMedium,
       ),
+      inset: 0,
+      key: ValueKey((
+        server.id,
+        server.worldServerConfig,
+        server.authServerConfig,
+      )),
+      initial:
+          server.worldServerConfig.isEmpty && server.authServerConfig.isNotEmpty
+          ? 1
+          : 0,
+      labels: const ['World Server', 'Auth Server'],
+      pages: [
+        for (final vm in editors)
+          Padding(
+            padding: const EdgeInsets.only(top: Arcane.space16),
+            child: ServerConfigPage(viewModel: vm, server: server),
+          ),
+      ],
     );
   }
 }

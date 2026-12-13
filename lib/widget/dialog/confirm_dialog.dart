@@ -1,6 +1,7 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
-import 'package:material_ui/material_ui.dart';
 
 /// Confirmation dialog: shared radius and Cancel / Confirm button layout.
 class ArcaneConfirmDialog extends StatelessWidget {
@@ -17,20 +18,20 @@ class ArcaneConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return ReviewPanel(
       scrollable: true,
       title: Text(title),
       content: Text(content),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Arcane.radiusCard),
-      ),
+
       actions: [
-        TextButton(
+        ArcaneButton(
+          tone: ButtonTone.quiet,
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        TextButton(
+        ArcaneButton(
+          tone: ButtonTone.danger,
           onPressed: () async {
             final ok = await runAction(context, onConfirm);
             if (ok && context.mounted) Navigator.of(context).pop();

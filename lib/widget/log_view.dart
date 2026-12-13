@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 /// One view per service, kept alive under the log tabs. Scrolling up freezes
@@ -30,6 +32,7 @@ class ArcaneLogView extends StatefulWidget {
 class _ArcaneLogViewState extends State<ArcaneLogView>
     with AutomaticKeepAliveClientMixin {
   final _scroll = ScrollController();
+  static final _clock = RegExp(r'^\d\d:\d\d:\d\d\s+');
   List<String>? _paused;
 
   @override
@@ -56,7 +59,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final cs = Theme.of(context).colorScheme;
+    final cs = Arcane.of(context).colorScheme;
     final lines = _paused ?? widget.logs;
     final paused = _paused != null;
     final status = paused
@@ -69,10 +72,9 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
     return Column(
       children: [
         if (widget.reason.isNotEmpty)
-          Material(
+          ColoredBox(
             color: cs.errorContainer,
-            child: ListTile(
-              dense: true,
+            child: ActionRow(
               title: Text(
                 widget.reason,
                 maxLines: 1,
@@ -84,15 +86,16 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                 size: 16,
                 color: cs.onErrorContainer,
               ),
-              onTap: () => showDialog<void>(
+              onTap: () => showPanel<void>(
                 context: context,
-                builder: (context) => AlertDialog(
+                builder: (context) => ReviewPanel(
                   title: Text(widget.watermark),
                   content: SingleChildScrollView(
-                    child: SelectableText(widget.reason),
+                    child: CopyText(widget.reason),
                   ),
                   actions: [
-                    TextButton(
+                    ArcaneButton(
+                      tone: ButtonTone.quiet,
                       onPressed: () => Navigator.pop(context),
                       child: const Text('Close'),
                     ),
@@ -106,25 +109,9 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
             color: cs.surfaceContainerLow,
             child: SizedBox.expand(
               child: lines.isEmpty
-                  ? Center(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.squareTerminal,
-                              size: 30,
-                              color: cs.outline,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'No ${widget.watermark} output yet',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: cs.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? EmptyState(
+                      LucideIcons.squareTerminal,
+                      'No ${widget.watermark} output yet',
                     )
                   : NotificationListener<ScrollUpdateNotification>(
                       onNotification: (event) {
@@ -133,39 +120,53 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                         }
                         return false;
                       },
-                      child: SelectionArea(
-                        child: Scrollbar(
-                          controller: _scroll,
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: ListView.builder(
-                              // Anchor short logs at the top while keeping the
-                              // newest row at scroll offset zero for long logs.
-                              shrinkWrap: lines.length <= 32,
-                              controller: _scroll,
-                              reverse: true,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 14,
-                              ),
-                              itemCount: lines.length,
-                              itemBuilder: (context, index) {
-                                final line = lines[lines.length - 1 - index];
-                                return Text(
-                                  line,
-                                  style: TextStyle(
-                                    fontFamily: 'Consolas',
-                                    fontFamilyFallback: const [
-                                      'Microsoft YaHei UI',
-                                    ],
-                                    fontSize: 13,
-                                    height: 1.6,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: CopyRegion(
+                          child: CupertinoScrollbar(
+                            controller: _scroll,
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: ListView.builder(
+                                // Anchor short logs at the top while keeping the
+                                // newest row at scroll offset zero for long logs.
+                                shrinkWrap: lines.length <= 32,
+                                controller: _scroll,
+                                reverse: true,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 2,
+                                ),
+                                itemCount: lines.length,
+                                itemBuilder: (context, index) {
+                                  final line = lines[lines.length - 1 - index];
+                                  final stamp = _clock.firstMatch(line);
+                                  final style = Arcane.code.copyWith(
                                     color: line.contains('[ERROR]')
                                         ? cs.error
                                         : cs.onSurface,
-                                  ),
-                                );
-                              },
+                                  );
+                                  if (stamp == null) {
+                                    return Text(line, style: style);
+                                  }
+                                  return Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: stamp[0],
+                                          style: TextStyle(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: line.substring(stamp.end),
+                                        ),
+                                      ],
+                                    ),
+                                    style: style,
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -174,7 +175,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
             ),
           ),
         ),
-        const Divider(),
+        const Hairline(),
         Padding(
           padding: const EdgeInsets.only(left: 16, right: 8),
           child: Row(
@@ -194,12 +195,12 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
               Expanded(
                 child: Text(
                   '$status  ·  ${lines.length} ${lines.length == 1 ? 'line' : 'lines'}',
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  style: Arcane.of(context).textTheme.bodySmall,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              IconButton(
+              ArcaneIconButton(
                 tooltip: paused ? 'Jump to latest' : 'Pause log',
                 icon: Icon(
                   paused ? LucideIcons.chevronsDown : LucideIcons.pause,
@@ -211,7 +212,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                 },
               ),
               if (widget.path.isNotEmpty && Platform.isWindows)
-                IconButton(
+                ArcaneIconButton(
                   tooltip: 'Open original log',
                   icon: const Icon(LucideIcons.externalLink, size: 17),
                   onPressed: () => runAction(context, _open),

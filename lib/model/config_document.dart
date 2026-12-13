@@ -180,7 +180,11 @@ class ConfigDocument {
   /// `Description:` paragraph.
   static String _descriptionOf(List<_ConfigLine> lines) {
     var index = lines.length - 1;
-    while (index >= 0 && lines[index].text.trim().isEmpty) {
+    // An assignment stores its value separately, so its text is also empty.
+    // Never borrow a description from the preceding assignment.
+    while (index >= 0 &&
+        !lines[index].isEntry &&
+        lines[index].text.trim().isEmpty) {
       index--;
     }
     final block = <String>[];

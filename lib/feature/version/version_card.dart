@@ -1,10 +1,15 @@
 import 'package:arcane_launcher/feature/environment/task_tile.dart';
 import 'package:arcane_launcher/schema/server.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
+import 'package:arcane_launcher/widget/menu.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
+import 'package:arcane_launcher/widget/switch.dart';
 import 'package:get_it/get_it.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
 
 import 'builder.dart';
@@ -31,29 +36,58 @@ class _VersionCardState extends State<VersionCard> {
   late Future<List<Candidate>> candidates;
 
   Future<bool> _confirm(String title, String action, List<String> lines) async {
-    return await showDialog<bool>(
+    return await showPanel<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            scrollable: true,
+          builder: (context) => ReviewPanel(
+            width: 690,
             title: Text(title),
             content: SizedBox(
-              width: 580,
-              child: SelectableText(
-                [
-                  '${widget.server.name} · $id',
-                  widget.server.root,
-                  '',
-                  ...lines,
-                ].join('\n'),
+              width: 650,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.server.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Arcane.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: CopyRegion(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              id,
+                              style: Arcane.of(context).textTheme.bodySmall,
+                            ),
+                            Text(widget.server.root, style: Arcane.code),
+                            const Hairline(height: 24),
+                            for (final line in lines)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(line),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             actions: [
-              TextButton(
+              ArcaneButton(
+                tone: ButtonTone.quiet,
                 autofocus: true,
                 onPressed: () => Navigator.pop(context, false),
                 child: const Text('Cancel'),
               ),
-              FilledButton(
+              ArcaneButton(
+                tone: ButtonTone.primary,
                 onPressed: () => Navigator.pop(context, true),
                 child: Text(action),
               ),
@@ -179,15 +213,11 @@ class _VersionCardState extends State<VersionCard> {
     T value,
     Map<T, String> values,
     void Function(T) set,
-  ) => DropdownButton<T>(
+  ) => ArcaneSelect<T>(
     value: value,
-    items: [
-      for (final e in values.entries)
-        DropdownMenuItem(value: e.key, child: Text('$title · ${e.value}')),
-    ],
-    onChanged: (v) {
-      if (v != null) setState(() => set(v));
-    },
+    prefix: title,
+    options: values,
+    onChanged: (v) => setState(() => set(v)),
   );
 
   @override
@@ -208,10 +238,11 @@ class _VersionCardState extends State<VersionCard> {
               children: [
                 const SectionTitle('Deployment needs attention'),
                 Text('${pending['phase']} · ${pending['operation']}'),
-                const Text(
+                const Notice(
                   'Startup and configuration writes are blocked. Stop remaining services before recovery.',
                 ),
-                FilledButton(
+                ArcaneButton(
+                  tone: ButtonTone.primary,
                   onPressed: busy ? null : () => runAction(context, _recover),
                   child: const Text('Review recovery'),
                 ),
@@ -232,58 +263,73 @@ class _VersionCardState extends State<VersionCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SectionTitle('Versions'),
-              const SizedBox(height: 8),
-              SelectableText(
-                'Remote · ${remote == null ? 'Not checked' : '${remote['branch']} · ${remote['commit']} · ${remote['time']}'}',
+              const SizedBox(height: 12),
+              DetailRow(
+                'Remote',
+                remote == null
+                    ? 'Not checked'
+                    : '${remote['branch']} · ${remote['commit']} · ${remote['time']}',
+                icon: LucideIcons.cloud,
               ),
-              SelectableText(
-                'Local · ${state == null
+              DetailRow(
+                'Local',
+                state == null
                     ? 'Not checked'
                     : state.core.head.isEmpty
                     ? 'Local directory'
-                    : '${state.core.branch} · ${state.core.head}'}',
+                    : '${state.core.branch} · ${state.core.head}',
+                icon: LucideIcons.gitBranch,
               ),
               if (state != null) ...[
                 Text(
                   '${state.ahead} ahead · ${state.behind} behind · ${state.enabled.length} modules selected',
                 ),
-                if (state.pause != null)
-                  Text(
-                    state.pause!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                if (state.pause != null) Notice(state.pause!),
                 if (state.core.dirty)
-                  ExpansionTile(
+                  Disclosure(
                     title: const Text('Working tree changes'),
-                    children: [SelectableText(state.core.changes)],
+                    children: [CopyText(state.core.changes)],
                   ),
               ],
               FutureBuilder<Json?>(
                 future: deployed,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return Text('Deployed · Unverified · ${snapshot.error}');
+                    return Notice(
+                      'Deployment unverified · ${snapshot.error}',
+                      error: true,
+                    );
                   }
                   final data = snapshot.data;
-                  return SelectableText(
+                  return DetailRow(
+                    'Deployed',
                     data == null
-                        ? 'Deployed · Unknown'
-                        : 'Deployed · ${data['build']}\n${(data['targets'] as Map).entries.map((e) => '${e.key} · ${e.value['mode']} ${e.value['commit']}').join('\n')}',
+                        ? 'Unknown'
+                        : '${data['build']}\n${(data['targets'] as Map).entries.map((e) => '${e.key} · ${e.value['mode']} ${e.value['commit']}').join('\n')}',
+                    icon: LucideIcons.packageCheck,
                   );
                 },
               ),
-              const Divider(height: 24),
+              const Hairline(height: 24),
               if (task != null)
-                Text(
-                  '${task.operation} · ${task.status.name} · ${task.error ?? task.step}',
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    '${task.operation} · ${task.status.name} · ${task.error ?? task.step}',
+                    style: TextStyle(
+                      color: task.error == null
+                          ? Arcane.of(context).colorScheme.primary
+                          : Arcane.of(context).colorScheme.error,
+                    ),
+                  ),
                 ),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  FilledButton(
+                  ArcaneButton(
+                    tone: ButtonTone.primary,
+                    icon: const Icon(LucideIcons.refreshCw),
                     onPressed: busy
                         ? null
                         : () => runAction(context, () async {
@@ -291,7 +337,7 @@ class _VersionCardState extends State<VersionCard> {
                           }),
                     child: const Text('Check updates'),
                   ),
-                  OutlinedButton(
+                  ArcaneButton(
                     onPressed: busy
                         ? null
                         : () => runAction(context, () async {
@@ -299,13 +345,13 @@ class _VersionCardState extends State<VersionCard> {
                           }),
                     child: const Text('Inspect local'),
                   ),
-                  OutlinedButton(
+                  ArcaneButton(
                     onPressed: busy || state?.remote == null
                         ? null
                         : () => runAction(context, () => _build(state!)),
                     child: const Text('Prepare remote'),
                   ),
-                  OutlinedButton(
+                  ArcaneButton(
                     onPressed: busy || state == null
                         ? null
                         : () => runAction(
@@ -316,11 +362,14 @@ class _VersionCardState extends State<VersionCard> {
                   ),
                 ],
               ),
-              ExpansionTile(
+              const SizedBox(height: 10),
+              Disclosure(
+                leading: const Icon(LucideIcons.slidersVertical, size: 18),
                 title: const Text('Build options'),
                 children: [
                   Wrap(
-                    spacing: 18,
+                    spacing: 12,
+                    runSpacing: 10,
                     children: [
                       _choice('Target', target, {
                         for (final t in BuildTarget.values) t: t.title,
@@ -330,15 +379,17 @@ class _VersionCardState extends State<VersionCard> {
                       }, (n) => jobs = n),
                     ],
                   ),
-                  CheckboxListTile(
+                  ArcaneSwitch(
+                    checkbox: true,
                     title: const Text('Clean before build'),
                     value: rebuild,
-                    onChanged: (v) => setState(() => rebuild = v!),
+                    onChanged: (v) => setState(() => rebuild = v),
                   ),
-                  CheckboxListTile(
+                  ArcaneSwitch(
+                    checkbox: true,
                     title: const Text('Regenerate project'),
                     value: regenerate,
-                    onChanged: (v) => setState(() => regenerate = v!),
+                    onChanged: (v) => setState(() => regenerate = v),
                   ),
                   if (widget.server.sourcePolicy == 'managed') ...[
                     if (!active) ...[
@@ -348,16 +399,18 @@ class _VersionCardState extends State<VersionCard> {
                         360: '6 hours',
                         1440: 'Daily',
                       }, (n) => minutes = n),
-                      CheckboxListTile(
+                      ArcaneSwitch(
+                        checkbox: true,
                         title: const Text('Defer while services run'),
                         value: defer,
-                        onChanged: (v) => setState(() => defer = v!),
+                        onChanged: (v) => setState(() => defer = v),
                       ),
                     ] else
                       Text(
                         'Automatic checks every ${auto!['minutes']} min · ${auto['jobs']} jobs',
                       ),
-                    TextButton(
+                    ArcaneButton(
+                      tone: ButtonTone.quiet,
                       onPressed: busy
                           ? null
                           : active
@@ -379,6 +432,7 @@ class _VersionCardState extends State<VersionCard> {
                   ],
                 ],
               ),
+              const Hairline(height: 18),
               FutureBuilder<List<Candidate>>(
                 future: candidates,
                 builder: (context, snapshot) {
@@ -391,14 +445,18 @@ class _VersionCardState extends State<VersionCard> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Candidates · ${items.length}'),
+                      Text(
+                        'Candidates · ${items.length}',
+                        style: Arcane.of(context).textTheme.titleSmall,
+                      ),
                       for (final c in items)
                         Wrap(
                           spacing: 10,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(c.label),
-                            TextButton(
+                            ArcaneButton(
+                              tone: ButtonTone.quiet,
                               onPressed: busy
                                   ? null
                                   : () => runAction(context, () => _deploy(c)),
@@ -414,7 +472,7 @@ class _VersionCardState extends State<VersionCard> {
           ),
         );
       } catch (e) {
-        return ArcaneCard(child: Text('Source inspection unavailable · $e'));
+        return Notice('Source inspection unavailable · $e', error: true);
       }
     },
   );

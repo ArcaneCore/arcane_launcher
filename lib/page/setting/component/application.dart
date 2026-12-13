@@ -5,22 +5,24 @@ import 'package:arcane_launcher/schema/application.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
-import 'package:arcane_launcher/widget/card.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/confirm_dialog.dart';
 import 'package:arcane_launcher/widget/dialog/form_dialog.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/form_item.dart';
 import 'package:arcane_launcher/widget/input.dart';
+import 'package:arcane_launcher/widget/menu.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
+import 'package:arcane_launcher/widget/tag.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 void _edit(BuildContext context, [ApplicationEntity? app]) {
-  showDialog<void>(
+  showPanel<void>(
     context: context,
     builder: (_) => _Form(application: app ?? ApplicationEntity()),
   );
@@ -57,22 +59,29 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
             SliverToBoxAdapter(
               child: PageHeading(
                 'External tools',
-                action: FilledButton.icon(
+                action: ArcaneButton(
+                  tone: ButtonTone.primary,
                   onPressed: () => _edit(context),
                   icon: const Icon(LucideIcons.plus, size: 17),
-                  label: const Text('Add tool'),
+                  child: const Text('Add tool'),
                 ),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: ArcaneInput(
-                  focusNode: search,
-                  icon: LucideIcons.search,
-                  placeholder: 'Search tools',
-                  onChanged: (v) =>
-                      setState(() => query = v.trim().toLowerCase()),
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: ArcaneInput(
+                      focusNode: search,
+                      icon: LucideIcons.search,
+                      placeholder: 'Search tools',
+                      onChanged: (v) =>
+                          setState(() => query = v.trim().toLowerCase()),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -87,19 +96,30 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
                     .toList();
                 if (apps.isEmpty) {
                   return SliverToBoxAdapter(
-                    child: ArcaneCard(
-                      child: Text(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: EmptyState(
                         query.isEmpty
-                            ? 'Add a shortcut to launch a local program. Pinned tools appear on Home.'
-                            : 'No matching tools',
+                            ? LucideIcons.appWindow
+                            : LucideIcons.searchX,
+                        query.isEmpty ? 'No tools yet' : 'No matching tools',
+                        message: query.isEmpty
+                            ? 'Use Add tool to choose a program.'
+                            : 'Try a different name or path.',
                       ),
                     ),
                   );
                 }
                 return SliverList.builder(
                   itemCount: apps.length,
-                  itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                  itemBuilder: (context, index) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: Arcane.of(context).colorScheme.outlineVariant,
+                        ),
+                      ),
+                    ),
                     child: _Tool(app: apps[index]),
                   ),
                 );
@@ -119,7 +139,7 @@ class _Tool extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = GetIt.instance<ApplicationViewModel>();
-    final cs = Theme.of(context).colorScheme;
+    final cs = Arcane.of(context).colorScheme;
     final missing = !File(app.path).existsSync();
     final location = GetIt.instance<PortablePaths>().isExternal(app.path)
         ? 'External'
@@ -127,14 +147,25 @@ class _Tool extends StatelessWidget {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(app.name, style: Theme.of(context).textTheme.titleMedium),
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(app.name, style: Arcane.of(context).textTheme.titleMedium),
+            ArcaneTag(
+              label: missing ? 'Missing' : location,
+              color: missing ? cs.error : null,
+            ),
+            if (app.pinned) ArcaneTag(label: 'Pinned', color: cs.primary),
+          ],
+        ),
         if (app.description.isNotEmpty) Text(app.description),
         const SizedBox(height: 4),
-        SelectableText(
-          '${missing ? 'Missing · edit to relocate' : location} · ${app.path}',
-          style: TextStyle(
+        CopyText(
+          app.path,
+          style: Arcane.code.copyWith(
             color: missing ? cs.error : cs.onSurfaceVariant,
-            fontSize: 13,
           ),
         ),
       ],
@@ -142,14 +173,15 @@ class _Tool extends StatelessWidget {
     final actions = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        TextButton.icon(
+        ArcaneButton(
           onPressed: missing
               ? null
               : () => runAction(context, () => vm.launch(app)),
           icon: const Icon(LucideIcons.arrowUpRight, size: 16),
-          label: const Text('Launch'),
+          child: const Text('Launch'),
         ),
-        IconButton(
+        const SizedBox(width: 8),
+        ArcaneIconButton(
           tooltip: app.pinned ? 'Unpin from Home' : 'Pin to Home',
           icon: Icon(
             app.pinned ? LucideIcons.pinOff : LucideIcons.pin,
@@ -157,15 +189,15 @@ class _Tool extends StatelessWidget {
           ),
           onPressed: () => runAction(context, () => vm.togglePin(app)),
         ),
-        IconButton(
+        ArcaneIconButton(
           tooltip: 'Edit tool',
           onPressed: () => _edit(context, app),
           icon: const Icon(LucideIcons.pencil, size: 18),
         ),
-        IconButton(
+        ArcaneIconButton(
           tooltip: 'Remove shortcut',
           icon: const Icon(LucideIcons.trash2, size: 18),
-          onPressed: () => showDialog<void>(
+          onPressed: () => showPanel<void>(
             context: context,
             builder: (_) => ArcaneConfirmDialog(
               title: 'Remove ${app.name}?',
@@ -176,7 +208,8 @@ class _Tool extends StatelessWidget {
         ),
       ],
     );
-    return ArcaneCard(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 18),
       child: LayoutBuilder(
         builder: (context, box) {
           if (box.maxWidth < MediaQuery.textScalerOf(context).scale(560)) {
@@ -187,8 +220,6 @@ class _Tool extends StatelessWidget {
           }
           return Row(
             children: [
-              Icon(LucideIcons.appWindow, color: cs.primary),
-              const SizedBox(width: 18),
               Expanded(child: details),
               const SizedBox(width: 12),
               actions,
@@ -206,96 +237,103 @@ class PinnedTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = GetIt.instance<ApplicationViewModel>();
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        SectionTitle(
-          'Quick tools',
-          action: TextButton(
-            onPressed: onManage,
-            style: TextButton.styleFrom(
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            ),
-            child: const Text('Manage'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: ArcaneCard(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-            child: SignalBuilder(
-              builder: (context) {
-                final apps = vm.applications
-                    .where((app) => app.pinned)
-                    .toList();
-                if (apps.isEmpty) {
-                  return Center(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.pin, size: 26, color: cs.outline),
-                          const SizedBox(height: 10),
-                          Text(
-                            'No pinned tools',
-                            style: TextStyle(color: cs.onSurfaceVariant),
-                          ),
-                          TextButton(
-                            onPressed: vm.applications.isEmpty
-                                ? () => _edit(context)
-                                : onManage,
-                            child: Text(
-                              vm.applications.isEmpty
-                                  ? 'Add tool'
-                                  : 'Choose tools',
-                            ),
-                          ),
-                        ],
+    return SignalBuilder(
+      builder: (context) {
+        final apps = vm.applications.where((a) => a.pinned).toList();
+        const muted = Color(0xffbbcadb);
+        if (apps.isEmpty) {
+          final first = vm.applications.isEmpty;
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: Pressable(
+              onPressed: first ? () => _edit(context) : onManage,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.plus, size: 16, color: muted),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      first ? 'Add a quick tool' : 'Pin tools to Home',
+                      style: const TextStyle(
+                        color: Arcane.imageInk,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  );
-                }
-                return ListView.builder(
-                  itemCount: apps.length,
-                  itemBuilder: (context, i) {
-                    final app = apps[i];
-                    return Tooltip(
-                      message: app.path,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                        ),
-                        minLeadingWidth: 20,
-                        leading: Icon(
-                          LucideIcons.appWindow,
-                          size: 20,
-                          color: cs.primary,
-                        ),
-                        title: Text(
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(
+              'Quick tools',
+              style: TextStyle(color: muted, fontSize: 14),
+            ),
+            for (final app in apps.take(5))
+              Pressable(
+                onPressed: () => runAction(context, () => vm.launch(app)),
+                tooltip: '${app.name}\n${app.path}',
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 180),
+                        child: Text(
                           app.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
+                            color: Arcane.imageInk,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        trailing: const Icon(
-                          LucideIcons.arrowUpRight,
-                          size: 16,
-                        ),
-                        onTap: () => runAction(context, () => vm.launch(app)),
                       ),
-                    );
-                  },
-                );
-              },
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      LucideIcons.arrowUpRight,
+                      color: muted,
+                      size: 14,
+                    ),
+                  ],
+                ),
+              ),
+            if (apps.length > 5)
+              ArcaneMenu<ApplicationEntity>(
+                tooltip: 'More pinned tools',
+                choices: [
+                  for (final app in apps.skip(5)) MenuChoice(app, app.name),
+                ],
+                onSelected: (app) => runAction(context, () => vm.launch(app)),
+                child: Text(
+                  '+${apps.length - 5} more',
+                  style: const TextStyle(color: Arcane.imageInk),
+                ),
+              ),
+            Pressable(
+              onPressed: onManage,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: const Text(
+                'Manage',
+                style: TextStyle(
+                  color: Arcane.gold,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -326,39 +364,36 @@ class _FormState extends State<_Form> {
   @override
   Widget build(BuildContext context) {
     return ArcaneFormDialog(
+      width: 480,
       title: widget.application.id == null ? 'Add tool' : 'Edit tool',
-      onSave: _store,
+      onSave: saving ? null : _store,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ArcaneFormItem(
+            stacked: true,
             label: 'Name',
             child: ArcaneInput(controller: nameCtrl, autofocus: true),
           ),
           ArcaneFormItem(
+            stacked: true,
             label: 'Description',
-            child: ArcaneInput(controller: descCtrl),
+            child: ArcaneInput(controller: descCtrl, placeholder: 'Optional'),
           ),
           ArcaneFormItem(
+            stacked: true,
             label: 'Program',
-            child: Row(
-              children: [
-                Expanded(child: ArcaneInput(controller: pathCtrl)),
-                const SizedBox(width: Arcane.space8),
-                IconButton(
-                  tooltip: 'Choose a program',
-                  onPressed: _pickPath,
-                  icon: const Icon(LucideIcons.ellipsis),
-                ),
-              ],
+            child: ArcaneInput(
+              controller: pathCtrl,
+              trailing: ArcaneIconButton(
+                tooltip: 'Choose a program',
+                onPressed: _pickPath,
+                icon: const Icon(LucideIcons.folderOpen),
+              ),
             ),
           ),
           if (GetIt.instance<YamlStore>().sessionOnly)
             const Text('Read-only folder. Changes apply to this session only.'),
-          FilledButton(
-            onPressed: saving ? null : _store,
-            child: const Text('Save'),
-          ),
         ],
       ),
     );

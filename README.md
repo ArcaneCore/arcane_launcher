@@ -21,15 +21,16 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 
 ## Screens
 
-Use the top bar to switch or add an instance and open **Activity**. The side navigation collapses to icons at narrow widths. Hover over an icon to see its name and shortcut.
+Use **Switch instance** beside Play on Home or the instance picker on management pages. The top navigation collapses to icons at narrow widths. Hover over an icon to see its name and shortcut. See the [desktop design guide](DESIGN.md) for layout and interaction details.
 
 | Shortcut | Destination |
 | --- | --- |
-| Alt+1 | **Home** — Play, service controls, logs and pinned tools |
+| Alt+1 | **Home** — Play, service controls, log access and pinned tools |
 | Alt+2 | **Instance info** or **Source & paths** — inspect paths, review source updates and deploy verified candidates |
 | Alt+3 | **Configuration** — filter, edit and save the selected server's files |
 | Alt+4 | **External tools** — launch, pin, edit or remove shortcuts |
 | Alt+5 | **Settings** — instances, appearance, build environment, portable paths and keyboard shortcuts |
+| Alt+6 | **Console** — select a local service, inspect its output, pause or resume following logs |
 
 Only available destinations are shown. Use **Ctrl+I** to search instances, **Enter** to select the first match, **Ctrl+N** to add an instance and **Ctrl+J** to open Activity. Use **Ctrl+F** in tools or configuration, **Ctrl+S** in editors and **Esc** to dismiss a dialog. Save configuration drafts before closing the launcher.
 
@@ -37,7 +38,7 @@ Only available destinations are shown. Use **Ctrl+I** to search instances, **Ent
 
 | Category | Technology |
 | --- | --- |
-| UI framework | Flutter ([material_ui](https://pub.dev/packages/material_ui)) |
+| UI framework | Flutter with Arcane desktop controls and [cupertino_ui](https://pub.dev/packages/cupertino_ui) |
 | State management | [signals](https://pub.dev/packages/signals) |
 | Dependency injection | [get_it](https://pub.dev/packages/get_it) |
 | Config storage | [yaml](https://pub.dev/packages/yaml) / [yaml_writer](https://pub.dev/packages/yaml_writer) |

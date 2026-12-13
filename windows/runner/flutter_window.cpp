@@ -1,5 +1,9 @@
 #include "flutter_window.h"
 
+#include <dwmapi.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -25,6 +29,32 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  flutter::MethodChannel<flutter::EncodableValue> appearance(
+      flutter_controller_->engine()->messenger(), "arcane/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  appearance.SetMethodCallHandler([this](const auto& call, auto result) {
+    const auto* dark = std::get_if<bool>(call.arguments());
+    if (call.method_name() != "darkTitleBar" || !dark) {
+      result->NotImplemented();
+      return;
+    }
+    // Windows 11 caption and text colors. Earlier DWM versions ignore these
+    // attributes. Keep the native frame and respect the high-contrast setting.
+    HIGHCONTRASTW contrast{};
+    contrast.cbSize = sizeof(contrast);
+    SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
+    const bool system = (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
+    const COLORREF background = system ? 0xffffffffu :
+        (*dark ? RGB(20, 28, 40) : RGB(251, 251, 250));
+    const COLORREF text = system ? 0xffffffffu :
+        (*dark ? RGB(245, 246, 250) : RGB(23, 26, 33));
+    constexpr DWORD kCaptionColor = 35;
+    constexpr DWORD kTextColor = 36;
+    DwmSetWindowAttribute(GetHandle(), kCaptionColor, &background,
+                          sizeof(background));
+    DwmSetWindowAttribute(GetHandle(), kTextColor, &text, sizeof(text));
+    result->Success();
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

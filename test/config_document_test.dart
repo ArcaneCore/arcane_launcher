@@ -43,6 +43,18 @@ void main() {
     expect(document.hasChanges, isFalse);
   });
 
+  test('a description only belongs to its first assignment', () {
+    const source =
+        '# Description: Port for the world server.\n\nPort = 8085\nBind = "127.0.0.1"\n\nThreads = 2\n';
+    final doc = ConfigDocument.parse(source);
+    expect(doc.entries.map((entry) => entry.description), [
+      'Port for the world server.',
+      '',
+      '',
+    ]);
+    expect(doc.source, source);
+  });
+
   test('parses entries, sections, descriptions and types', () {
     final document = ConfigDocument.parse(_sample);
 

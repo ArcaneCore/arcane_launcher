@@ -1,7 +1,10 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-class ArcaneInput extends StatelessWidget {
+/// A desktop input group. The leading mark, editor and trailing action share
+/// one stable border and a focus ring that doesn't change the measured size.
+class ArcaneInput extends StatefulWidget {
   const ArcaneInput({
     super.key,
     this.controller,
@@ -11,28 +14,133 @@ class ArcaneInput extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.icon,
+    this.errorText,
+    this.trailing,
   });
-
   final TextEditingController? controller;
-  final String? placeholder;
-  final void Function(String)? onChanged;
-  final ValueChanged<String>? onSubmitted;
+  final String? placeholder, errorText;
+  final ValueChanged<String>? onChanged, onSubmitted;
   final FocusNode? focusNode;
   final bool autofocus;
   final IconData? icon;
+  final Widget? trailing;
+  @override
+  State<ArcaneInput> createState() => _ArcaneInputState();
+}
+
+class _ArcaneInputState extends State<ArcaneInput> {
+  final _local = TextEditingController();
+  final _focus = FocusNode();
+  bool hover = false;
+  @override
+  void dispose() {
+    _local.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      focusNode: focusNode,
-      autofocus: autofocus,
-      controller: controller,
-      decoration: InputDecoration(
-        hintText: placeholder,
-        prefixIcon: icon == null ? null : Icon(icon, size: Arcane.space16),
-      ),
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
+    final node = widget.focusNode ?? _focus;
+    final ctrl = widget.controller ?? _local;
+    final theme = Arcane.of(context);
+    final cs = theme.colorScheme;
+    final invalid = widget.errorText != null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MouseRegion(
+          onEnter: (_) => setState(() => hover = true),
+          onExit: (_) => setState(() => hover = false),
+          child: ListenableBuilder(
+            listenable: node,
+            builder: (context, _) {
+              final ring = invalid ? cs.error : cs.primary;
+              return AnimatedContainer(
+                duration: feedbackTime(context),
+                constraints: const BoxConstraints(minHeight: 38),
+                decoration: BoxDecoration(
+                  borderRadius: Arcane.controlRadius,
+                  color: cs.brightness == Brightness.dark
+                      ? cs.surfaceContainerLowest
+                      : cs.surface,
+                  border: Border.all(
+                    color: node.hasFocus || invalid
+                        ? ring
+                        : hover
+                        ? cs.outline
+                        : Arcane.stroke(cs),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: ring.withValues(alpha: node.hasFocus ? .18 : 0),
+                      spreadRadius: 3,
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    if (widget.icon != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 11),
+                        child: Icon(
+                          widget.icon,
+                          size: 16,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    Expanded(
+                      child: CupertinoTextField(
+                        controller: ctrl,
+                        focusNode: node,
+                        autofocus: widget.autofocus,
+                        placeholder: widget.placeholder,
+                        placeholderStyle: theme.textTheme.bodySmall,
+                        decoration: null,
+                        cursorColor: cs.primary,
+                        cursorWidth: 1.5,
+                        style: theme.textTheme.bodyMedium,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 8,
+                        ),
+                        onChanged: widget.onChanged,
+                        onSubmitted: widget.onSubmitted,
+                      ),
+                    ),
+                    if (widget.trailing != null)
+                      widget.trailing!
+                    else if (widget.icon == LucideIcons.search)
+                      ValueListenableBuilder(
+                        valueListenable: ctrl,
+                        builder: (_, value, _) => value.text.isEmpty
+                            ? const SizedBox.shrink()
+                            : ArcaneIconButton(
+                                tooltip: 'Clear search',
+                                icon: const Icon(LucideIcons.x, size: 15),
+                                onPressed: () {
+                                  ctrl.clear();
+                                  widget.onChanged?.call('');
+                                  node.requestFocus();
+                                },
+                              ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        if (invalid)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              widget.errorText!,
+              style: theme.textTheme.bodySmall.copyWith(color: cs.error),
+            ),
+          ),
+      ],
     );
   }
 }

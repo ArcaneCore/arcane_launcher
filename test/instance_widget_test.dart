@@ -5,15 +5,17 @@ import 'package:arcane_launcher/di.dart';
 import 'package:arcane_launcher/main.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
 import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/log_view.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 class _Discovery extends ServerDiscovery {
@@ -55,9 +57,9 @@ void main() {
     'paused logs stay put and never follow selection into another instance',
     (tester) async {
       Future<void> panel(String id, String line) => tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ArcaneLogView(
+        DesktopApp(
+          home: SizedBox.expand(
+            child: ArcaneLogView(
               key: ValueKey(id),
               watermark: 'World',
               logs: [line],
@@ -83,9 +85,9 @@ void main() {
     tester,
   ) async {
     Future<void> panel(int start) => tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ArcaneLogView(
+      DesktopApp(
+        home: SizedBox.expand(
+          child: ArcaneLogView(
             watermark: 'World',
             logs: List.generate(500, (i) => 'line ${i + start}'),
             live: true,
@@ -121,11 +123,11 @@ void main() {
       await get.unregister<ServerDiscovery>();
       get.registerSingleton<ServerDiscovery>(_Discovery());
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ServersPage())),
+        const DesktopApp(home: SizedBox.expand(child: ServersPage())),
       );
       await tester.tap(find.text('Add instance'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).at(3), root.path);
+      await tester.enterText(find.byType(EditableText).at(3), root.path);
       await tester.pump(const Duration(milliseconds: 401));
       await tester.pumpAndSettle();
       expect(find.text('Detected'), findsOneWidget);
@@ -153,15 +155,20 @@ void main() {
       });
       await tester.pumpWidget(const ArcaneLauncher());
       await tester.pumpAndSettle();
-      // The fixed selector and the Home banner both reflect the saved choice.
-      expect(find.widgetWithText(OutlinedButton, 'Test realm'), findsOneWidget);
-      expect(find.text('Test realm'), findsNWidgets(2));
+      expect(find.text('Test realm'), findsOneWidget);
+      await tester.tap(find.text('Switch instance'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Pressable, 'Test realm'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(LucideIcons.settings));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Portable paths'));
       await tester.pumpAndSettle();
       expect(find.textContaining(temp.path), findsOneWidget);
       await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Instances'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Test realm · Remote'));
       await tester.pumpAndSettle();

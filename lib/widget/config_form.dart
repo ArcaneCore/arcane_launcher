@@ -1,9 +1,13 @@
 import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/input.dart';
+import 'package:arcane_launcher/widget/menu.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/switch.dart';
+import 'package:arcane_launcher/widget/tag.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Form editor for an INI-style server config.
 ///
@@ -31,8 +35,11 @@ class ConfigForm extends StatefulWidget {
 class _ConfigFormState extends State<ConfigForm> {
   final _search = TextEditingController();
   final _filter = FocusNode();
+  final _scroll = ScrollController();
   final _changed = ValueNotifier<int>(0);
   String _query = '';
+  ConfigSection? _section;
+  final _invalid = <ConfigEntry, String>{};
   bool _saving = false;
 
   @override
@@ -45,6 +52,7 @@ class _ConfigFormState extends State<ConfigForm> {
   void dispose() {
     _search.dispose();
     _filter.dispose();
+    _scroll.dispose();
     _changed.dispose();
     super.dispose();
   }
@@ -53,6 +61,7 @@ class _ConfigFormState extends State<ConfigForm> {
     final query = _query.trim().toLowerCase();
     final rows = <_ConfigRow>[];
     for (final section in widget.document.sections) {
+      if (_section != null && section != _section) continue;
       final matches = section.entries.where((entry) {
         if (query.isEmpty) return true;
         return entry.key.toLowerCase().contains(query) ||
@@ -77,74 +86,224 @@ class _ConfigFormState extends State<ConfigForm> {
       child: Focus(
         autofocus: true,
         skipTraversal: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _toolbar(context),
-            const SizedBox(height: Arcane.space16),
-            Expanded(
-              child: AbsorbPointer(
-                absorbing: _saving,
-                child: rows.isEmpty
-                    ? const Center(child: Text('No matching settings'))
-                    : ListView.builder(
-                        itemCount: rows.length,
-                        itemBuilder: (context, index) {
-                          final row = rows[index];
-                          return switch (row) {
-                            _SectionRow() => _SectionHeader(row: row),
-                            _EntryRow() => _ConfigEntryTile(
-                              key: ValueKey(row.entry),
-                              entry: row.entry,
-                              onChanged: _handleChanged,
-                            ),
-                          };
-                        },
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _toolbar(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: ArcaneInput(
-            controller: _search,
-            focusNode: _filter,
-            placeholder: 'Search settings',
-            onChanged: (value) => setState(() => _query = value),
-          ),
-        ),
-        const SizedBox(width: Arcane.space16),
-        ValueListenableBuilder<int>(
-          valueListenable: _changed,
-          builder: (context, changed, _) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final indexed =
+                widget.document.sections.length > 1 &&
+                box.maxWidth >= MediaQuery.textScalerOf(context).scale(855);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (MediaQuery.sizeOf(context).width > 640)
-                  Text(
-                    changed == 0 ? 'No changes' : '$changed changed',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                _toolbar(context, indexed),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (indexed) ...[
+                        SizedBox(
+                          width: MediaQuery.textScalerOf(context).scale(214),
+                          child: _index(context),
+                        ),
+                        const Hairline.vertical(width: 40),
+                      ],
+                      Expanded(
+                        key: const ValueKey('entries'),
+                        child: AbsorbPointer(
+                          absorbing: _saving,
+                          child: rows.isEmpty
+                              ? const EmptyState(
+                                  LucideIcons.searchX,
+                                  'No matching settings',
+                                )
+                              : ListView.builder(
+                                  controller: _scroll,
+                                  itemCount: rows.length,
+                                  itemBuilder: (context, index) {
+                                    final row = rows[index];
+                                    return switch (row) {
+                                      _SectionRow() => _SectionHeader(row: row),
+                                      _EntryRow() => _ConfigEntryTile(
+                                        key: ValueKey(row.entry),
+                                        entry: row.entry,
+                                        invalid: _invalid,
+                                        onChanged: _handleChanged,
+                                        onValidityChanged: () =>
+                                            setState(() {}),
+                                      ),
+                                    };
+                                  },
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
-                const SizedBox(width: Arcane.space12),
-                ElevatedButton(
-                  onPressed: changed == 0 || _saving ? null : _save,
-                  child: Text(_saving ? 'Saving...' : 'Save'),
                 ),
               ],
             );
           },
         ),
+      ),
+    );
+  }
+
+  void _filterRows(VoidCallback change) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(change);
+  }
+
+  Widget _index(BuildContext context) {
+    final theme = Arcane.of(context);
+    final doc = widget.document;
+    final sections = doc.sections.where((s) => s.entries.isNotEmpty).toList();
+    return ListView.builder(
+      itemCount: sections.length + 1,
+      itemBuilder: (context, i) {
+        final item = i == 0 ? null : sections[i - 1];
+        final label = item?.title ?? 'All settings';
+        final selected = item == _section;
+        return Pressable(
+          selected: selected,
+          tooltip: label,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          fill: selected
+              ? theme.colorScheme.primary.withValues(alpha: .12)
+              : null,
+          onPressed: () => _filterRows(() => _section = item),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.titleSmall.copyWith(
+                    color: selected
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${item?.entries.length ?? doc.entries.length}',
+                style: theme.textTheme.bodySmall.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _toolbar(BuildContext context, bool indexed) {
+    final colorScheme = Arcane.of(context).colorScheme;
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: ArcaneInput(
+                controller: _search,
+                focusNode: _filter,
+                icon: LucideIcons.search,
+                placeholder: 'Search settings',
+                onChanged: (value) => _filterRows(() => _query = value),
+              ),
+            ),
+            if (!indexed && widget.document.sections.length > 1) ...[
+              const SizedBox(width: 6),
+              ArcaneMenu<ConfigSection>(
+                tooltip: _section?.title ?? 'Filter by section',
+                selected: _section,
+                choices: [
+                  for (final section in widget.document.sections)
+                    MenuChoice(section, section.title),
+                ],
+                onSelected: (section) => _filterRows(
+                  () => _section = _section == section ? null : section,
+                ),
+                child: Icon(
+                  LucideIcons.listFilter,
+                  color: _section == null ? null : colorScheme.primary,
+                ),
+              ),
+            ],
+            const SizedBox(width: 8),
+            ValueListenableBuilder<int>(
+              valueListenable: _changed,
+              builder: (context, changed, _) {
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (MediaQuery.sizeOf(context).width >
+                        MediaQuery.textScalerOf(context).scale(680))
+                      ArcaneTag(
+                        label: _invalid.isNotEmpty
+                            ? '${_invalid.length} invalid'
+                            : changed == 0
+                            ? 'No changes'
+                            : '$changed changed',
+                        color: _invalid.isNotEmpty
+                            ? colorScheme.error
+                            : changed > 0
+                            ? colorScheme.primary
+                            : null,
+                      ),
+                    const SizedBox(width: 10),
+                    ArcaneButton(
+                      tone: ButtonTone.primary,
+                      onPressed: changed == 0 || _saving || _invalid.isNotEmpty
+                          ? null
+                          : _save,
+                      child: Text(_saving ? 'Saving…' : 'Save'),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+        if ((!indexed && _section != null) || _invalid.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 12,
+              children: [
+                if (_section != null && _invalid.isEmpty)
+                  ArcaneButton(
+                    tone: ButtonTone.quiet,
+                    icon: const Icon(LucideIcons.x, size: 14),
+                    child: Text(
+                      _section!.title,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: () => _filterRows(() => _section = null),
+                  ),
+                if (_invalid.isNotEmpty)
+                  ArcaneButton(
+                    tone: ButtonTone.quiet,
+                    onPressed: () => _filterRows(() {
+                      _section = null;
+                      _query = _invalid.keys.first.key;
+                      _search.text = _query;
+                    }),
+                    icon: Icon(
+                      LucideIcons.circleAlert,
+                      color: colorScheme.error,
+                    ),
+                    child: Text(
+                      'Fix ${_invalid.keys.first.key}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colorScheme.error),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -155,7 +314,7 @@ class _ConfigFormState extends State<ConfigForm> {
   }
 
   Future<void> _save() async {
-    if (_saving || !widget.document.hasChanges) return;
+    if (_saving || _invalid.isNotEmpty || !widget.document.hasChanges) return;
     setState(() => _saving = true);
     try {
       await widget.onSave();
@@ -193,31 +352,14 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Arcane.of(context);
     return Padding(
-      padding: const EdgeInsets.only(
-        top: Arcane.space24,
-        bottom: Arcane.space4,
-      ),
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
       child: Row(
         children: [
-          Flexible(
-            child: Text(
-              row.title,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.2,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: Arcane.space8),
-          Text(
-            '${row.count}',
-            style: TextStyle(fontSize: 12, color: colorScheme.outline),
-          ),
+          Flexible(child: Text(row.title, style: theme.textTheme.titleLarge)),
+          const SizedBox(width: 10),
+          Text('${row.count}', style: theme.textTheme.bodySmall),
         ],
       ),
     );
@@ -229,10 +371,14 @@ class _ConfigEntryTile extends StatefulWidget {
     super.key,
     required this.entry,
     required this.onChanged,
+    required this.invalid,
+    required this.onValidityChanged,
   });
 
   final ConfigEntry entry;
   final VoidCallback onChanged;
+  final VoidCallback onValidityChanged;
+  final Map<ConfigEntry, String> invalid;
 
   @override
   State<_ConfigEntryTile> createState() => _ConfigEntryTileState();
@@ -245,7 +391,9 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
   void initState() {
     super.initState();
     if (widget.entry.type != ConfigValueType.boolean) {
-      _controller = TextEditingController(text: widget.entry.displayValue);
+      _controller = TextEditingController(
+        text: widget.invalid[widget.entry] ?? widget.entry.displayValue,
+      );
     }
   }
 
@@ -258,9 +406,12 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
-    final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Arcane.space8),
+    final colorScheme = Arcane.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colorScheme.outlineVariant)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 5),
       child: LayoutBuilder(
         builder: (context, box) {
           final label = Column(
@@ -268,24 +419,29 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
             children: [
               Text(
                 entry.key,
-                style: const TextStyle(fontWeight: FontWeight.w500),
+                style: Arcane.of(context).textTheme.titleSmall.copyWith(
+                  color: entry.isModified ? colorScheme.primary : null,
+                ),
               ),
               if (entry.description.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: Arcane.space2),
-                  child: Text(
-                    entry.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant,
+                  child: ArcaneHint(
+                    message: entry.description,
+                    child: Text(
+                      entry.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
             ],
           );
-          if (box.maxWidth < MediaQuery.textScalerOf(context).scale(560)) {
+          if (box.maxWidth < MediaQuery.textScalerOf(context).scale(520)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [label, const SizedBox(height: 6), _control(entry)],
@@ -293,9 +449,24 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
           }
           return Row(
             children: [
-              Expanded(child: label),
-              const SizedBox(width: 16),
-              SizedBox(width: 280, child: _control(entry)),
+              SizedBox(
+                width: (box.maxWidth * .46).clamp(220, 370),
+                child: label,
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: entry.type == ConfigValueType.string
+                          ? double.infinity
+                          : 220,
+                    ),
+                    child: _control(entry),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -307,7 +478,7 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
     switch (entry.type) {
       case ConfigValueType.boolean:
         return Align(
-          alignment: Alignment.centerRight,
+          alignment: Alignment.centerLeft,
           child: ArcaneSwitch(
             value: entry.boolValue,
             onChanged: (value) {
@@ -319,7 +490,18 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
       case ConfigValueType.integer:
       case ConfigValueType.decimal:
       case ConfigValueType.string:
-        return ArcaneInput(controller: _controller, onChanged: _handleText);
+        return Semantics(
+          label: entry.key,
+          child: ArcaneInput(
+            controller: _controller,
+            onChanged: _handleText,
+            errorText: widget.invalid.containsKey(entry)
+                ? entry.type == ConfigValueType.integer
+                      ? 'Enter a whole number'
+                      : 'Enter a number'
+                : null,
+          ),
+        );
     }
   }
 
@@ -332,8 +514,17 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
       ConfigValueType.decimal => double.tryParse(value) != null,
       ConfigValueType.string => true,
     };
-    if (!valid) return;
+    final wasInvalid = widget.invalid.containsKey(entry);
+    if (!valid) {
+      widget.invalid[entry] = text;
+      if (!wasInvalid) widget.onValidityChanged();
+      return;
+    }
+    widget.invalid.remove(entry);
+    final modified = entry.isModified;
     entry.updateDisplayValue(value);
+    if (wasInvalid) widget.onValidityChanged();
+    if (modified != entry.isModified) setState(() {});
     widget.onChanged();
   }
 }

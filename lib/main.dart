@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:arcane_launcher/di.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
@@ -7,8 +9,8 @@ import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -17,6 +19,15 @@ void main() async {
   await WindowInitializer.ensureInitialized();
   Di.instance.ensureInitialized();
   await loadPortableState();
+  if (Platform.isWindows) {
+    // The native title bar lives outside the Flutter tree. Follow the same
+    // portable preference at startup and after a theme change or migration.
+    const channel = MethodChannel('arcane/window');
+    final settings = GetIt.instance<SettingViewModel>();
+    effect(() {
+      channel.invokeMethod<void>('darkTitleBar', settings.setting.darkMode);
+    });
+  }
   runApp(const ArcaneLauncher());
 }
 
@@ -54,9 +65,8 @@ class ArcaneLauncher extends StatelessWidget {
     return SignalBuilder(
       builder: (context) {
         final s = GetIt.instance.get<SettingViewModel>().setting;
-        return MaterialApp(
+        return DesktopApp(
           title: 'Arcane Launcher',
-          debugShowCheckedModeBanner: false,
           home: const LauncherShell(),
           theme: Arcane.theme(Color(s.color), dark: s.darkMode),
         );

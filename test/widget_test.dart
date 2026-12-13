@@ -1,38 +1,46 @@
+import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dropdown.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('ArcaneCard provides an ink host for ListTile', (
+  testWidgets('ArcaneCard hosts keyboard and pointer actions', (
     WidgetTester tester,
   ) async {
+    var presses = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ArcaneCard(
-            child: ListTile(title: const Text('item'), onTap: () {}),
+      DesktopApp(
+        home: SizedBox.expand(
+          child: ArcaneCard(
+            child: ActionRow(title: const Text('item'), onTap: () => presses++),
           ),
         ),
       ),
     );
 
-    // In debug mode Flutter asserts when ListTile ink is hidden behind a
-    // background, so this just asserts the build completes without exceptions.
+    await tester.tap(find.text('item'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(presses, 3);
     expect(tester.takeException(), isNull);
     expect(find.text('item'), findsOneWidget);
   });
 
-  testWidgets('ArcaneDropdown overlay provides an ink host for ListTile', (
+  testWidgets('ArcaneDropdown overlay hosts keyboard and pointer actions', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
+      DesktopApp(
+        home: SizedBox.expand(
+          child: Center(
             child: ArcaneDropdown(
               builder: (context) =>
-                  ListTile(title: const Text('item'), onTap: () {}),
+                  ActionRow(title: const Text('item'), onTap: () {}),
               child: const SizedBox(
                 width: 120,
                 height: 40,
@@ -44,12 +52,19 @@ void main() {
       ),
     );
 
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('item'), findsOneWidget);
+    await tester.tapAt(const Offset(12, 12));
+    await tester.pumpAndSettle();
+    expect(find.text('item'), findsNothing);
     // The dropdown wraps its child in AbsorbPointer, so the text itself is
     // "missed" by hit testing even though the tap reaches the GestureDetector.
     await tester.tap(find.text('open'), warnIfMissed: false);
     await tester.pump();
 
-    // The overlay paints behind the ListTile's ink host without hiding it.
     expect(tester.takeException(), isNull);
     expect(find.text('item'), findsOneWidget);
   });

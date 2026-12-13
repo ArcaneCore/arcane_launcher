@@ -2,12 +2,17 @@ import 'dart:io';
 
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/migration_view_model.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
+import 'package:arcane_launcher/widget/menu.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:get_it/get_it.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 void showPortablePaths(BuildContext context) {
   final vm = GetIt.instance<MigrationViewModel>();
@@ -55,28 +60,40 @@ void showPortablePaths(BuildContext context) {
     }
   }
   if (environment.warning case final warning?) entries.add(warning);
-  showDialog<void>(
+  showPanel<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => ReviewPanel(
       title: const Text('Portable paths'),
       content: SizedBox(
         width: 580,
         child: SingleChildScrollView(
-          child: SelectableText(
-            [
-              paths.root,
-              if (vm.store.readOnlyReason != null) vm.store.readOnlyReason!,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CopyText(paths.root, style: Arcane.code),
+              if (vm.store.readOnlyReason != null)
+                Notice(vm.store.readOnlyReason!),
+              const SizedBox(height: 12),
               if (entries.isEmpty)
-                'All configured paths are present and inside the launcher folder.'
-              else
-                'Review external or missing paths before moving. Use Settings or External tools to rebind them.',
-              ...entries,
-            ].join('\n\n'),
+                const Text(
+                  'All configured paths are present and inside the launcher folder.',
+                )
+              else ...[
+                const Text(
+                  'Review external or missing paths before moving. Use Settings or External tools to rebind them.',
+                ),
+                for (final entry in entries) ...[
+                  const Hairline(height: 20),
+                  CopyText(entry, style: Arcane.code),
+                ],
+              ],
+            ],
           ),
         ),
       ),
       actions: [
-        TextButton(
+        ArcaneButton(
+          tone: ButtonTone.quiet,
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),
@@ -113,13 +130,35 @@ class _PortableNoticeState extends State<PortableNotice> {
   Widget build(BuildContext context) {
     final error = GetIt.instance<YamlStore>().readOnlyReason;
     if (error == null) return const SizedBox.shrink();
-    return ListTile(
-      leading: const Icon(Icons.warning_amber),
-      title: Text(error, maxLines: 2, overflow: TextOverflow.ellipsis),
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          content: SingleChildScrollView(child: SelectableText(error)),
+    final color = Arcane.caution(Arcane.of(context).colorScheme);
+    return ColoredBox(
+      color: Color.alphaBlend(
+        color.withValues(alpha: .10),
+        Arcane.of(context).colorScheme.surfaceContainerLow,
+      ),
+      child: ActionRow(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+        leading: Icon(LucideIcons.triangleAlert, color: color),
+        trailing: Icon(LucideIcons.chevronRight, size: 16, color: color),
+        title: Text(
+          error,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color),
+        ),
+        onTap: () => showPanel<void>(
+          context: context,
+          builder: (context) => ReviewPanel(
+            title: const Text('Storage details'),
+            content: SingleChildScrollView(child: CopyText(error)),
+            actions: [
+              ArcaneButton(
+                tone: ButtonTone.quiet,
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -143,10 +182,10 @@ Future<void> showMigration(
       return;
     }
     final all = [...vm.servers.servers, ...plan.servers];
-    await showDialog<void>(
+    await showPanel<void>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+        builder: (context, setState) => ReviewPanel(
           title: const Text('Import legacy settings'),
           content: SizedBox(
             width: 540,
@@ -155,41 +194,39 @@ Future<void> showMigration(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SelectableText(plan.directory),
+                  CopyText(plan.directory, style: Arcane.code),
+                  const SizedBox(height: 8),
                   const Text(
                     'Original YAML files and system preferences will be kept.',
                   ),
-                  const Divider(),
+                  const Hairline(height: 24),
                   if (plan.theme != null)
                     Text(
                       'Theme · ${plan.theme!.darkMode ? "Dark" : "Light"} · #${plan.theme!.color.toRadixString(16)}',
                     ),
                   for (final s in plan.servers) ...[
-                    Text('${s.name} · ${s.realmList}'),
-                    SelectableText(s.root.isEmpty ? s.clientPath : s.root),
+                    const SizedBox(height: 12),
+                    Text(
+                      '${s.name} · ${s.realmList}',
+                      style: Arcane.of(context).textTheme.titleSmall,
+                    ),
+                    CopyText(
+                      s.root.isEmpty ? s.clientPath : s.root,
+                      style: Arcane.code,
+                    ),
                     for (final path in s.paths.values.toSet())
                       if (path.isNotEmpty &&
                           vm.repository.paths.isExternal(path))
                         Text('External · $path'),
                   ],
                   for (final app in plan.apps)
-                    Text('${app.name} · ${app.path}'),
-                  for (final warning in plan.warnings) Text(warning),
+                    DetailRow(app.name, app.path, mono: true),
+                  for (final warning in plan.warnings) Notice(warning),
                   if (all.isNotEmpty)
-                    DropdownButton<String>(
-                      isExpanded: true,
-                      hint: const Text('Select the default instance'),
+                    ArcaneSelect<String>(
+                      placeholder: 'Select the default instance',
                       value: plan.activeId,
-                      items: [
-                        for (final s in all)
-                          DropdownMenuItem(
-                            value: s.id,
-                            child: Text(
-                              s.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
+                      options: {for (final s in all) s.id!: s.name},
                       onChanged: (id) => setState(() => plan.activeId = id),
                     ),
                 ],
@@ -197,11 +234,13 @@ Future<void> showMigration(
             ),
           ),
           actions: [
-            TextButton(
+            ArcaneButton(
+              tone: ButtonTone.quiet,
               onPressed: () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
-            FilledButton(
+            ArcaneButton(
+              tone: ButtonTone.primary,
               onPressed: all.isNotEmpty && plan.activeId == null
                   ? null
                   : () async {

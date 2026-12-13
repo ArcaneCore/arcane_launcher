@@ -1,8 +1,9 @@
 import 'package:arcane_launcher/model/config_document.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/switch.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 void main() {
   late ConfigDocument document;
@@ -17,9 +18,9 @@ void main() {
 
   testWidgets('edits values and persists them through onSave', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ConfigForm(
+      DesktopApp(
+        home: SizedBox.expand(
+          child: ConfigForm(
             document: document,
             onSave: () async {
               saves++;
@@ -40,12 +41,12 @@ void main() {
     expect(find.text('1 changed'), findsOneWidget);
 
     // Search field, then MaxPingTime and DataDir value fields.
-    await tester.enterText(find.byType(TextField).at(1), '45');
+    await tester.enterText(find.byType(EditableText).at(1), '45');
     await tester.pump();
     expect(document.entries[1].value, '45');
     expect(find.text('2 changed'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.tap(find.widgetWithText(ArcaneButton, 'Save'));
     await tester.pumpAndSettle();
 
     expect(saves, 1);
@@ -66,14 +67,14 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ConfigForm(document: document, onSave: () async {}),
+      DesktopApp(
+        home: SizedBox.expand(
+          child: ConfigForm(document: document, onSave: () async {}),
         ),
       ),
     );
 
-    await tester.enterText(find.byType(TextField).first, 'ping');
+    await tester.enterText(find.byType(EditableText).first, 'ping');
     await tester.pump();
 
     expect(find.text('RealmID'), findsNothing);

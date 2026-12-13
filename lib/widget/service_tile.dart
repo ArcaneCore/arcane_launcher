@@ -4,11 +4,10 @@ import 'package:arcane_launcher/model/service_information.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:arcane_launcher/widget/card.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/start_button.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 extension ServiceDisplay on ServiceKind {
@@ -25,7 +24,13 @@ extension ServiceDisplay on ServiceKind {
 }
 
 class ServiceControl extends StatelessWidget {
-  const ServiceControl({super.key, required this.kind, required this.server});
+  const ServiceControl({
+    super.key,
+    required this.kind,
+    required this.server,
+    this.onArtwork = false,
+  });
+  final bool onArtwork;
   final ServiceKind kind;
   final ServerEntity server;
 
@@ -36,7 +41,9 @@ class ServiceControl extends StatelessWidget {
       final id = server.id!;
       final info = manager.state(id, kind);
       final status = info.status;
-      final cs = Theme.of(context).colorScheme;
+      final cs = onArtwork
+          ? ArcanePalette(Arcane.gold, true)
+          : Arcane.of(context).colorScheme;
       final running = manager.owns(id, kind);
       final observed = status == ServiceStatus.observing;
       final missing = kind.executable(server).isEmpty;
@@ -63,7 +70,11 @@ class ServiceControl extends StatelessWidget {
           : 'Start';
       void act() {
         if (missing) {
-          showServerEditor(context, server: server);
+          showServerEditor(
+            context,
+            server: server,
+            focus: ServerField.service(kind),
+          );
         } else if (cancel) {
           manager.cancel(id, activityId: pending.id);
         } else {
@@ -87,14 +98,16 @@ class ServiceControl extends StatelessWidget {
               if (info.processIds.isNotEmpty)
                 'PID ${info.processIds.join(', ')}',
             ].join(' · ');
-      return Tooltip(
+      return ArcaneHint(
         message: info.reason.isEmpty ? '${kind.title} · $label' : info.reason,
-        child: ArcaneCard(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
             children: [
-              Icon(kind.icon, size: 25, color: cs.primary),
-              const SizedBox(width: 14),
+              if (!onArtwork) ...[
+                Icon(kind.icon, size: 20, color: cs.onSurfaceVariant),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,10 +116,8 @@ class ServiceControl extends StatelessWidget {
                       kind.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
-                      ),
+                      style: Arcane.of(context).textTheme.titleMedium
+                          .copyWith(color: cs.onSurface),
                     ),
                     const SizedBox(height: 5),
                     Row(
@@ -118,7 +129,13 @@ class ServiceControl extends StatelessWidget {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: color, fontSize: 12),
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 13,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -126,13 +143,11 @@ class ServiceControl extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton.filledTonal(
+              ArcaneIconButton(
                 onPressed: pending != null && !cancel ? null : act,
                 tooltip: '$action ${kind.title}',
-                style: IconButton.styleFrom(
-                  backgroundColor: cs.surfaceContainerHigh,
-                  foregroundColor: running ? Arcane.positive(cs) : cs.onSurface,
-                ),
+                fill: onArtwork ? Arcane.imageInk.withValues(alpha: .09) : null,
+                ink: running ? color : cs.onSurfaceVariant,
                 icon: Icon(
                   cancel
                       ? LucideIcons.x

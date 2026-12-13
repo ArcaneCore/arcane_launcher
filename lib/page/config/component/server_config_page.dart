@@ -1,9 +1,11 @@
 import 'package:arcane_launcher/model/config_document.dart';
-import 'package:arcane_launcher/schema/server.dart';
-import 'package:arcane_launcher/view_model/config_view_model.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
+import 'package:arcane_launcher/schema/server.dart';
+import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/view_model/config_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:arcane_launcher/widget/controls.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 
 /// Loads the active server's config file when opened and edits it as a form.
@@ -53,7 +55,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const Center(child: CupertinoActivityIndicator());
     final document = _document;
     if (document == null) {
       return Center(
@@ -61,12 +63,24 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SelectableText(
+              Icon(
+                LucideIcons.fileCog,
+                size: 32,
+                color: Arcane.of(context).colorScheme.outline,
+              ),
+              const SizedBox(height: 12),
+              CopyText(
                 _error ?? 'Choose a configuration file for ${_server.name}.',
               ),
-              TextButton(
-                onPressed: () =>
-                    showServerEditor(context, server: widget.server),
+              const SizedBox(height: 16),
+              ArcaneButton(
+                onPressed: () => showServerEditor(
+                  context,
+                  server: widget.server,
+                  focus: widget.server.local
+                      ? ServerField.service(widget.viewModel.kind, config: true)
+                      : ServerField.name,
+                ),
                 child: const Text('Edit instance'),
               ),
             ],
@@ -78,16 +92,28 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Tooltip(
-          message: path,
-          child: Text(
-            '${_server.name}  /  ${p.basename(path)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+        Row(
+          children: [
+            Icon(
+              LucideIcons.fileText,
+              size: 15,
+              color: Arcane.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ArcaneHint(
+                message: path,
+                child: Text(
+                  '${_server.name}  /  ${p.basename(path)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Arcane.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Expanded(
           child: ConfigForm(
             document: document,
@@ -103,14 +129,10 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
     try {
       await widget.viewModel.storeConfig(_server, _document!);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Saved · ${_server.name}')));
+      showFeedback(context, 'Saved · ${_server.name}');
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..removeCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Save failed: $error')));
+        showFeedback(context, 'Save failed: $error', error: true);
       }
       rethrow;
     }

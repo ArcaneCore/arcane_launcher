@@ -1,5 +1,5 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Shared header for desktop management pages. Actions move below the title
 /// when there is no room for a toolbar.
@@ -11,16 +11,11 @@ class PageHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = Arcane.of(context);
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text(title, style: theme.textTheme.headlineMedium),
         if (subtitle != null) ...[
           const SizedBox(height: Arcane.space4),
           Text(
@@ -33,7 +28,7 @@ class PageHeading extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: Arcane.space16),
+      padding: const EdgeInsets.only(bottom: Arcane.space24),
       child: LayoutBuilder(
         builder: (context, bounds) {
           if (action == null) return heading;
@@ -69,13 +64,135 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w600),
-        ),
+        child: Text(label, style: Arcane.of(context).textTheme.titleLarge),
       ),
       if (action != null) action!,
     ],
   );
+}
+
+/// The same alignment for labels, paths and identifiers in inspectors.
+class DetailRow extends StatelessWidget {
+  const DetailRow(
+    this.label,
+    this.value, {
+    super.key,
+    this.icon,
+    this.mono = false,
+  });
+  final String label, value;
+  final IconData? icon;
+  final bool mono;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Arcane.of(context);
+    final title = Row(
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 10),
+        ],
+        Flexible(child: Text(label, style: theme.textTheme.bodySmall)),
+      ],
+    );
+    final content = CopyText(
+      value,
+      style: mono ? Arcane.code : theme.textTheme.bodyMedium,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          if (box.maxWidth < 460 * scale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [title, const SizedBox(height: 4), content],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: scale * 156, child: title),
+              Expanded(child: content),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState(
+    this.icon,
+    this.title, {
+    super.key,
+    this.message,
+    this.action,
+  });
+  final IconData icon;
+  final String title;
+  final String? message;
+  final Widget? action;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Arcane.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 28, color: theme.colorScheme.outline),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall,
+            ),
+            if (message != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (action != null) ...[const SizedBox(height: 6), action!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class Notice extends StatelessWidget {
+  const Notice(this.message, {super.key, this.error = false});
+  final String message;
+  final bool error;
+  @override
+  Widget build(BuildContext context) {
+    final cs = Arcane.of(context).colorScheme;
+    final color = error ? cs.error : Arcane.caution(cs);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .08),
+        borderRadius: Arcane.controlRadius,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(LucideIcons.circleAlert, size: 17, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: CopyText(message, style: TextStyle(color: color)),
+          ),
+        ],
+      ),
+    );
+  }
 }

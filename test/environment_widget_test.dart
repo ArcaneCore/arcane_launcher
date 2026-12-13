@@ -7,9 +7,9 @@ import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/environment/package_cache.dart';
 import 'package:arcane_launcher/platform/windows/toolchain.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'support/desktop.dart';
 
@@ -99,7 +99,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(queue.tasks.first.status, TaskStatus.waitingForUser);
       expect(queue.tasks.first.retryOf, queue.tasks[1].id);
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel').last);
+      await tester.tap(find.widgetWithText(ArcaneButton, 'Cancel').last);
       await tester.pumpAndSettle();
       expect(queue.tasks.first.status, TaskStatus.cancelled);
       await tester.tap(find.text('View log').first);
