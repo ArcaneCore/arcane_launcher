@@ -22,6 +22,8 @@
 
 ## 环境准备
 
+P4 已实现 [Windows 检测](../lib/platform/windows/toolchain.dart)、[内置依赖描述](../lib/feature/environment/dependencies.dart)、[校验缓存](../lib/feature/environment/package_cache.dart) 和 [安装与复检](../lib/feature/environment/dependency_installer.dart)。实际固定版本、来源与验证步骤见 [P4 验收记录](phase4_validation.md)。下文的构建、初装和部署仍属后续阶段。
+
 按定义解析版本约束，再查实例已有目录、启动器共享目录和兼容的系统安装。列出实际选中的路径、版本、架构、下载量估计、可用空间和需要提升权限的步骤。用户明确指定的兼容环境优先。
 
 | 组件 | 检查内容 | 缺失时 |

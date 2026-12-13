@@ -13,6 +13,8 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Instance isolation on Windows** — verifies the host, instance, executable, PID, creation time and listening port before reusing a service. Reopens a managed session after the launcher exits. Unknown listeners remain observation-only
 - **Automatic discovery** — pick the server and client directories to detect programs, configs and logs. Fill in missing paths under **Advanced**
 - **Multiple instances** — find an installation by name, version, mode, directory or realm from any page
+- **Build environment** — inspect Windows x64 tools, verify downloads or local packages, install missing components and check installed files
+- **Task history** — track checks and installations across instances, view redacted logs, cancel work and retry interrupted tasks
 - **In-app conf editing** — read and edit `worldserver.conf` and `authserver.conf` with separate in-memory drafts for each instance and file
 - **External tools** — manage local program shortcuts and pin favorites to Home
 - **Theming** — choose an accent color and switch between light and dark mode. New profiles start with blue accents in dark mode
@@ -27,7 +29,7 @@ Use the top bar to switch or add an instance and open **Activity**. The side nav
 | Alt+2 | **Instance info** or **Source & paths** — inspect paths and edit the selected instance |
 | Alt+3 | **Configuration** — filter, edit and save the selected server's files |
 | Alt+4 | **External tools** — launch, pin, edit or remove shortcuts |
-| Alt+5 | **Settings** — instances, appearance, portable paths and keyboard shortcuts |
+| Alt+5 | **Settings** — instances, appearance, build environment, portable paths and keyboard shortcuts |
 
 Only available destinations are shown. Use **Ctrl+I** to search instances, **Enter** to select the first match, **Ctrl+N** to add an instance and **Ctrl+J** to open Activity. Use **Ctrl+F** in tools or configuration, **Ctrl+S** in editors and **Esc** to dismiss a dialog. Save configuration drafts before closing the launcher.
 
@@ -51,7 +53,8 @@ The launcher uses MVVM and constructor injection.
 lib/
 ├── main.dart                  # Entry: window init, DI setup, data preloading
 ├── di.dart                    # get_it registration
-├── core/                      # Executable-relative paths and boundaries
+├── core/                      # Executable-relative paths, task queue, process and log handling
+├── feature/environment/       # Pinned dependencies, verified cache, installation and task UI
 ├── emulator/                  # Read-only inspection and service preflight
 ├── feature/instance/          # Index, profile mapping, persistence and path inspection
 ├── feature/service/           # Per-instance lifecycle, readiness and recent operations
@@ -104,6 +107,9 @@ The folder containing `arcane_launcher.exe` is the launcher root, even when a sh
 | File | Contents |
 | --- | --- |
 | `config/settings.yaml` | Theme color and dark mode |
+| `config/environment.yaml` | Preferred build tool folders for each source instance and the shared environment |
+| `storage/tasks/`, `logs/tasks/` | Environment task records and rotating logs |
+| `cache/downloads/`, `tools/`, `libraries/` | Verified archives and versioned shared tools and libraries |
 | `config/instances.yaml` | Stable IDs, roots, profile locations, active ID and migration version |
 | `storage/profiles/<id>/instance.yaml` | Service, client, database and source paths for a registered installation |
 | `config/applications.yaml` | Local program shortcuts and Home pinning. Older shortcuts default to pinned |
@@ -120,7 +126,15 @@ Launcher writes keep the previous revision in `.bak` files. After an interrupted
 2. Use **External tools** to add and pin shortcuts.
 3. Select an instance and press **Play** on Home. The launcher starts configured services in order (MySQL → Auth → World) and launches the client once they are ready.
 4. For a local instance with configured services, the arrow next to Play offers **Start All Services**, **Stop All Services** and **Launch Client**. If the client is missing, use **Set up client** or use the arrow to manage services independently.
-5. Open **Activity** to see operations across instances, including their target, current step and duration. You can cancel startup while waiting for services or return to the corresponding Home. All active operations and up to 24 completed operations are kept for this session.
+5. Open **Activity** to see operations across instances, including their target, current step and duration. You can cancel startup while waiting for services or return to the corresponding Home. Service history keeps all active and up to 24 completed operations for this session. Environment task history survives restarts.
+
+### Windows build environment
+
+Open **Settings → Environment**. Select an AzerothCore source instance to include its existing folders. Other selections use the shared environment. Use **Choose folder** to prefer a particular installation, then **Check environment**. Only check trusted folders. The check runs Git, CMake and Visual Studio tools and compiles a small local C++ probe. Playing or importing an instance does not trigger a check.
+
+For a missing component, use **Review install** or **Local package**. Review the target, source, size and SHA-256. Local files must match the pinned package. For offline Boost extraction, place `innoextract-1.9-windows.zip` beside the Boost installer. Arcane keeps MySQL program files separate from instance databases. Visual Studio uses a separate interactive system installer that may request administrator access and additional downloads.
+
+Use **Activity** to review the current step, cancel at a safe point, inspect logs or retry. Cancel a running Visual Studio installation in its own window. Interrupted work never resumes automatically. Retrying an install requests confirmation again and can reuse a verified archive. See the [Phase 4 validation record](docs/phase4_validation.md) for tested versions, limitations and recovery.
 
 ### Windows service controls
 

@@ -2,7 +2,7 @@
 
 [文档索引](README.md) · [需求编号](product_requirements.md) · [技术架构](architecture.md)
 
-十个阶段均属于 Windows x64 首期范围。P1 至 P3 已完成本地实现与样本回归，详见 [P1 验收记录](phase1_validation.md)、[P2 验收记录](phase2_validation.md)和 [P3 验收记录](phase3_validation.md)。真实服务与数据库演练、Windows 系统级缩放和部分实机快捷键仍待验证。P4 至 P10 尚待实施。编号表示推荐依赖顺序，不代表交付日期。每个阶段保留可用的启动、配置和工具入口。
+十个阶段均属于 Windows x64 首期范围。P1 至 P4 已完成本地实现与样本回归，详见 [P1 验收记录](phase1_validation.md)、[P2 验收记录](phase2_validation.md)、[P3 验收记录](phase3_validation.md) 和 [P4 验收记录](phase4_validation.md)。真实服务与数据库演练、全新系统安装编译器、Windows 系统级缩放和部分实机快捷键仍待验证。P5 至 P10 尚待实施。编号表示推荐依赖顺序，不代表交付日期。每个阶段保留可用的启动、配置和工具入口。
 
 ## 里程碑
 

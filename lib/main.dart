@@ -1,4 +1,5 @@
 import 'package:arcane_launcher/di.dart';
+import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
@@ -40,6 +41,7 @@ Future<void> loadPortableState() async {
     store.readOnlyReason =
         'Read-only · ${store.paths.root}\n${errors.join('\n')}';
   }
+  await get<EnvironmentManager>().load();
 }
 
 class ArcaneLauncher extends StatelessWidget {

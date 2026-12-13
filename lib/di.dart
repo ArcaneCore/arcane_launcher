@@ -2,8 +2,13 @@ import 'dart:io';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_process.dart';
+import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/environment/dependency_installer.dart';
+import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/feature/environment/package_cache.dart';
 import 'package:arcane_launcher/feature/instance/instance_repository.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
+import 'package:arcane_launcher/platform/windows/toolchain.dart';
 import 'package:arcane_launcher/platform/windows/windows_services.dart';
 import 'package:arcane_launcher/util/process_util.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
@@ -35,6 +40,18 @@ class Di {
     final store = get.registerSingleton(YamlStore(root));
     final repository = get.registerSingleton(InstanceRepository(store));
     final servers = get.registerSingleton(ServerViewModel(repository));
+    final queue = get.registerSingleton(
+      TaskQueue(root),
+      dispose: (q) => q.dispose(),
+    );
+    final environment = get.registerSingleton(
+      EnvironmentManager(
+        store,
+        servers,
+        queue,
+        DependencyInstaller(PackageCache(root), WindowsToolchain(root)),
+      ),
+    );
     final apps = get.registerSingleton(ApplicationViewModel(store, process));
     final settings = get.registerSingleton(SettingViewModel(store));
     get.registerSingleton(ServerDiscovery());
@@ -60,7 +77,7 @@ class Di {
     final game = get.registerSingleton(
       GameViewModel(servers, process, manager),
     );
-    servers.isBusy = game.isBusy;
+    servers.isBusy = (id) => game.isBusy(id) || environment.busy(id);
     servers.refreshServices = manager.refresh;
   }
 }

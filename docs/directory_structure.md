@@ -19,12 +19,14 @@ Arcane/
 │   ├── settings.yaml             主题、语言、默认行为
 │   ├── instances.yaml            实例索引与选中 ID
 │   ├── applications.yaml         外部工具
+│   ├── environment.yaml          编译环境首选目录
 │   └── sources.yaml              扩展源与本地授权记录
 ├── instances/                    默认实例根
 ├── tools/                        按版本存放 Git、CMake 等
 ├── libraries/                    按组件、版本、架构区分共享只读文件
 ├── storage/
-│   ├── arcane.db                 任务和检索索引
+│   ├── tasks/                    每项环境任务的 JSON 记录
+│   ├── locks/                    任务所有权及并发资源锁
 │   └── profiles/                 外部实例无法写入元数据时的本地记录
 ├── cache/                        下载、资源目录缓存及临时文件
 └── logs/                         启动器日志

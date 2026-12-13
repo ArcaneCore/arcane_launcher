@@ -1,3 +1,4 @@
+import 'package:arcane_launcher/core/task_queue.dart';
 import 'package:arcane_launcher/feature/instance/instance_info.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/feature/shell/activity_panel.dart';
@@ -263,9 +264,13 @@ class _Header extends StatelessWidget {
                   const Spacer(),
                 SignalBuilder(
                   builder: (context) {
-                    final count = GetIt.instance<ServiceManager>().activity
-                        .where((e) => e.active)
-                        .length;
+                    final count =
+                        GetIt.instance<ServiceManager>().activity
+                            .where((e) => e.active)
+                            .length +
+                        GetIt.instance<TaskQueue>().tasks
+                            .where((t) => t.active)
+                            .length;
                     final icon = Badge(
                       isLabelVisible: count > 0,
                       label: Text('$count'),

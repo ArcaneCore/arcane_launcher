@@ -1,3 +1,4 @@
+import 'package:arcane_launcher/feature/environment/environment_dialog.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/setting.dart';
@@ -38,6 +39,11 @@ class SettingPage extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
             children: [
+              ListTile(
+                leading: const Icon(LucideIcons.wrench),
+                title: const Text('Environment'),
+                onTap: () => showEnvironment(context),
+              ),
               ListTile(
                 leading: const Icon(LucideIcons.folderOpen),
                 title: const Text('Portable paths'),

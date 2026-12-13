@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:arcane_launcher/feature/environment/dependencies.dart';
+import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/migration_view_model.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
@@ -37,6 +39,22 @@ void showPortablePaths(BuildContext context) {
   for (final app in vm.apps.applications) {
     check('Apps · ${app.name}', app.path);
   }
+  final environment = GetIt.instance<EnvironmentManager>();
+  for (final (id, name) in [
+    (EnvironmentManager.shared, 'Shared environment'),
+    for (final server in vm.servers.servers) (server.id!, server.name),
+  ]) {
+    for (final component in Component.values) {
+      final label = '$name · ${component.title}';
+      final preferred = environment.preference(id, component);
+      check('$label · Preferred', preferred);
+      final result = environment.result(id, component);
+      if (result != null && result.ready && result.path != preferred) {
+        check('$label · Last check', result.path);
+      }
+    }
+  }
+  if (environment.warning case final warning?) entries.add(warning);
   showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(

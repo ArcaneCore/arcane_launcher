@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/feature/environment/task_tile.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/model/service_activity.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
@@ -17,6 +20,7 @@ class ActivityPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manager = GetIt.instance<ServiceManager>();
+    final environment = GetIt.instance<EnvironmentManager>();
     final servers = GetIt.instance<ServerViewModel>();
     final theme = Theme.of(context);
     return Drawer(
@@ -48,7 +52,16 @@ class ActivityPanel extends StatelessWidget {
             Expanded(
               child: SignalBuilder(
                 builder: (context) {
-                  final entries = manager.activity;
+                  final tasks = environment.queue.tasks;
+                  final entries = <Object>[
+                    ...manager.activity.where((e) => e.active),
+                    ...tasks.where((t) => t.active),
+                    ...manager.activity.where((e) => !e.active),
+                    ...tasks.where((t) => !t.active),
+                  ];
+                  if (environment.queue.warning case final warning?) {
+                    entries.insert(0, warning);
+                  }
                   final instances = servers.servers;
                   if (entries.isEmpty) {
                     return const Center(
@@ -59,7 +72,27 @@ class ActivityPanel extends StatelessWidget {
                     itemCount: entries.length,
                     separatorBuilder: (_, _) => const Divider(),
                     itemBuilder: (context, index) {
-                      final entry = entries[index];
+                      final item = entries[index];
+                      if (item is String) {
+                        return Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(item),
+                        );
+                      }
+                      if (item is TaskRecord) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 16,
+                            horizontal: 22,
+                          ),
+                          child: TaskTile(
+                            key: ValueKey(item.id),
+                            manager: environment,
+                            task: item,
+                          ),
+                        );
+                      }
+                      final entry = item as ServiceActivity;
                       final target = instances
                           .where((s) => s.id == entry.instanceId)
                           .firstOrNull;

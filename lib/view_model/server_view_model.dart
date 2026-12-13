@@ -26,7 +26,7 @@ class ServerViewModel {
   void _requireIdle(ServerEntity server) {
     if (server.id != null && isBusy?.call(server.id!) == true) {
       throw StateError(
-        'Stop this instance before editing or unregistering it.',
+        'Stop services and finish active tasks before editing or unregistering this instance.',
       );
     }
   }
