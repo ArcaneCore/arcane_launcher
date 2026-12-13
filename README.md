@@ -1,16 +1,16 @@
 # Arcane Launcher
 
-A Flutter-based desktop launcher for World of Warcraft emulators, built to manage TrinityCore-style servers and launch the game client with one click. Supports **Windows / macOS / Linux**.
+A Flutter-based desktop launcher for World of Warcraft emulators, built to manage TrinityCore-style servers and launch the game client with one click. The portable release targets **Windows x64**. The Linux and macOS project files are retained.
 
-![Flutter](https://img.shields.io/badge/Flutter-3.29+-02569B?logo=flutter) ![Dart](https://img.shields.io/badge/Dart-3.7+-0175C2?logo=dart) ![License](https://img.shields.io/badge/License-MIT-green)
+![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?logo=flutter) ![Dart](https://img.shields.io/badge/Dart-3.13+-0175C2?logo=dart) ![License](https://img.shields.io/badge/License-MIT-green)
 
 ## Features
 
-- **One-click play** — starts services in dependency order (`mysqld` → `worldserver` / `authserver`) and launches the client once the world server is ready
-- **Automatic client setup** — cleans the client `Cache` directory and writes the login address into `realmlist.wtf` before launch
+- **One-click play** — starts configured services in dependency order (`mysqld` → `authserver` → `worldserver`) and launches the client once the services are ready
+- **Automatic client setup** — optionally clears the selected client’s `Cache` directory and updates the login address in `realmlist.wtf` before launch
 - **Service management** — start / stop / toggle MySQL, world server, and auth server with live status in the sidebar
 - **Real-time logs** — three log panels showing mysqld / worldserver / authserver output
-- **Process watchdog** — polls processes every 15 seconds and syncs service status when a process exits unexpectedly
+- **Instance isolation** — tracks services started in this launcher session by handle and instance ID, and reacts to their exit events. Other running processes are left alone
 - **Auto-discovered config** — pick the server and client directories and the launcher scans the emulator root and parses conf files to fill in mysqld / worldserver / authserver paths, configs, and logs; anything not found can be set manually in the Advanced section
 - **Multiple servers** — maintain any number of server profiles (paths, version, realm list, etc.) and switch between them from a dropdown
 - **In-app conf editing** — read and edit `worldserver.conf` / `authserver.conf` directly
@@ -27,43 +27,46 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 
 | Category | Technology |
 | --- | --- |
-| UI framework | Flutter (Material 3) |
+| UI framework | Flutter ([material_ui](https://pub.dev/packages/material_ui)) |
 | State management | [signals](https://pub.dev/packages/signals) |
 | Dependency injection | [get_it](https://pub.dev/packages/get_it) |
-| Config storage | [yaml](https://pub.dev/packages/yaml) / [yaml_writer](https://pub.dev/packages/yaml_writer) + [shared_preferences](https://pub.dev/packages/shared_preferences) |
+| Config storage | [yaml](https://pub.dev/packages/yaml) / [yaml_writer](https://pub.dev/packages/yaml_writer) |
 | Window management | [window_manager](https://pub.dev/packages/window_manager) |
 | File picking | [file_picker](https://pub.dev/packages/file_picker) |
 | Icons | [lucide_icons_flutter](https://pub.dev/packages/lucide_icons_flutter) |
 
 ## Architecture
 
-MVVM, with pages decoupled from state:
+The launcher uses MVVM and constructor injection.
 
 ```
 lib/
 ├── main.dart                  # Entry: window init, DI setup, data preloading
 ├── di.dart                    # get_it registration
+├── core/                      # Executable-relative paths and boundaries
+├── emulator/                  # Read-only AzerothCore inspection
+├── feature/instance/          # Index, profile mapping and persistence
 ├── page/                      # Pages
 │   ├── launcher/              # Launcher home (service status + logs + one-click play)
 │   ├── config/                # Emulator config (worldserver / authserver conf editing)
 │   └── setting/               # Settings (servers, apps, theme)
 ├── view_model/                # ViewModels (signals-based reactive state)
 │   ├── server_view_model.dart
-│   ├── game_view_model.dart   # Start orchestration and process watchdog
+│   ├── game_view_model.dart   # Instance-scoped service startup
 │   ├── mysqld_view_model.dart
 │   ├── world_server_view_model.dart
 │   ├── auth_server_view_model.dart
 │   └── ...
 ├── schema/                    # Data models (Server / Setting / Application)
 ├── model/                     # Service information model (ServiceInformation)
-├── util/                      # Process utils, YAML store, discovery, preferences
+├── util/                      # Process utils, YAML store, discovery, legacy theme reader
 ├── widget/                    # Shared widgets (buttons, cards, log views, forms, etc.)
 └── theme/                     # Theme and design tokens
 ```
 
 ## Requirements
 
-- Flutter SDK (Dart SDK **^3.7.2**, see `pubspec.yaml`)
+- Flutter **3.47+** with Dart **3.13+** (see `pubspec.yaml`)
 - Desktop toolchains: Windows (VS 2022 + C++), macOS (Xcode), Linux (CMake + GTK)
 
 ## Quick Start
@@ -83,33 +86,22 @@ flutter build macos --release
 flutter build linux --release
 ```
 
-## Config Files
+## Portable data and migration
 
-The app reads and writes the following YAML files in the **working directory** (written atomically via temp file + rename to survive crashes):
+The folder containing `arcane_launcher.exe` is the launcher root, even when a shortcut starts in another directory. Keep the full release folder together, including `data/` and the DLLs.
 
-### servers.yaml
-
-| Field | Description |
+| File | Contents |
 | --- | --- |
-| `name` / `description` / `version` | Server name, description, version |
-| `local` | Whether this is a local server |
-| `realm_list` | Login address written to the client's `realmlist.wtf` |
-| `mysqld_path` | Path to the mysqld executable |
-| `world_server_path` / `auth_server_path` | World / auth server executables |
-| `world_server_config` / `auth_server_config` | Corresponding conf file paths |
-| `world_server_log` / `auth_server_log` | Log file paths (polled by the log panels) |
-| `client_path` | Game client executable |
-| `active` | Whether this is the active server |
+| `config/settings.yaml` | Theme color and dark mode |
+| `config/instances.yaml` | Stable IDs, roots, profile locations, active ID and migration version |
+| `storage/profiles/<id>/instance.yaml` | Service, client, database and source paths for a registered installation |
+| `config/applications.yaml` | Local program shortcuts |
 
-### applications.yaml
+On first launch, review the migration preview for `servers.yaml`, `applications.yaml` and the old Windows theme. If the old working directory was elsewhere, use **Settings → Servers → Import legacy settings** and select that directory. Choose a default instance if prompted. Originals are preserved. Cancelling the preview makes no registration.
 
-| Field | Description |
-| --- | --- |
-| `name` | Display name |
-| `path` | Program path |
-| `description` | Description |
+Review **Settings → Portable paths**, stop all services and exit before copying the launcher. References inside the launcher or instance are relative. Rebind missing external locations in **Settings → Servers** or **Settings → Apps**. Imported directories are inspected without running scripts or changing files. A pre-existing `.arcane/instance.yaml` can supply mappings. Saving a registration writes the launcher-local profile. Unregistering leaves the installation and profile intact.
 
-> Theme color and dark mode are stored in `shared_preferences`.
+Launcher writes keep the previous revision in `.bak` files. After an interrupted transaction, the next startup checks `config/pending.json` and rolls back unchanged transaction outputs. A read-only launcher folder allows temporary selection and path edits. Move the entire folder to a writable location to save changes.
 
 ## Usage
 
@@ -120,7 +112,7 @@ The app reads and writes the following YAML files in the **working directory** (
 
 ## Troubleshooting
 
-- **Service fails to start?** Check the paths in `servers.yaml`. The database must be initialized before first use (initialization is outside this launcher's scope).
+- **Service fails to start?** Check the selected instance in **Settings → Servers**. The database must be initialized before first use (initialization is outside this launcher's scope).
 - **Cannot log in?** Make sure `realm_list` matches the auth server address and the client version matches the emulator.
 - **Log panels empty?** Ensure the world/auth servers are configured with log file paths and the paths are set on the server profile.
 

@@ -1,6 +1,6 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/switch.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ServiceTile extends StatelessWidget {
   const ServiceTile({

@@ -1,6 +1,6 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Form dialog: shared header (title + close button), radius, and width.
 class ArcaneFormDialog extends StatelessWidget {

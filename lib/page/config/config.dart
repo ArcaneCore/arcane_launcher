@@ -3,8 +3,8 @@ import 'package:arcane_launcher/page/config/component/world_server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ConfigPage extends StatefulWidget {
   const ConfigPage({super.key});
@@ -52,13 +52,12 @@ class _SettingState extends State<ConfigPage> {
         content: PageView.builder(
           controller: controller,
           physics: const NeverScrollableScrollPhysics(),
-          itemBuilder:
-              (context, index) => ArcaneCard(
-                child: switch (index) {
-                  0 => const WorldServerConfigPage(),
-                  _ => const AuthServerConfigPage(),
-                },
-              ),
+          itemBuilder: (context, index) => ArcaneCard(
+            child: switch (index) {
+              0 => const WorldServerConfigPage(),
+              _ => const AuthServerConfigPage(),
+            },
+          ),
           itemCount: 2,
           scrollDirection: Axis.vertical,
         ),

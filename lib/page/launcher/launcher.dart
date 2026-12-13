@@ -1,12 +1,14 @@
+import 'package:arcane_launcher/page/config/config.dart';
 import 'package:arcane_launcher/page/launcher/component/auth_server.dart';
 import 'package:arcane_launcher/page/launcher/component/mysqld.dart';
-import 'package:arcane_launcher/page/config/config.dart';
-import 'package:arcane_launcher/page/setting/setting.dart';
 import 'package:arcane_launcher/page/launcher/component/world_server.dart';
+import 'package:arcane_launcher/page/setting/component/migration.dart';
+import 'package:arcane_launcher/page/setting/setting.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
+import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
+import 'package:arcane_launcher/view_model/config_view_model.dart';
 import 'package:arcane_launcher/view_model/game_view_model.dart';
 import 'package:arcane_launcher/view_model/mysqld_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
@@ -14,11 +16,12 @@ import 'package:arcane_launcher/view_model/world_server_view_model.dart';
 import 'package:arcane_launcher/widget/dropdown.dart';
 import 'package:arcane_launcher/widget/log_view.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
+import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:arcane_launcher/widget/service_tile.dart';
 import 'package:arcane_launcher/widget/start_button.dart';
-import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 class LauncherPage extends StatelessWidget {
@@ -58,6 +61,7 @@ class LauncherPage extends StatelessWidget {
         ),
         content: Column(
           children: [
+            const PortableNotice(),
             Expanded(
               child: SignalBuilder(
                 builder: (context) {
@@ -70,24 +74,16 @@ class LauncherPage extends StatelessWidget {
             ),
             const SizedBox(height: Arcane.space16),
             Expanded(
-              child: SignalBuilder(
-                builder: (context) {
-                  return ArcaneLogView(
-                    watermark: 'WORLD SERVER',
-                    logs: GetIt.instance.get<WorldServerViewModel>().info.logs,
-                  );
-                },
+              child: _serviceLog(
+                'WORLD SERVER',
+                GetIt.instance<WorldServerViewModel>(),
               ),
             ),
             const SizedBox(height: Arcane.space16),
             Expanded(
-              child: SignalBuilder(
-                builder: (context) {
-                  return ArcaneLogView(
-                    watermark: 'AUTH SERVER',
-                    logs: GetIt.instance.get<AuthServerViewModel>().info.logs,
-                  );
-                },
+              child: _serviceLog(
+                'AUTH SERVER',
+                GetIt.instance<AuthServerViewModel>(),
               ),
             ),
           ],
@@ -96,16 +92,37 @@ class LauncherPage extends StatelessWidget {
     );
   }
 
+  Widget _serviceLog(String title, ConfigViewModel vm) {
+    return SignalBuilder(
+      builder: (context) {
+        final server = vm.servers.activeServer;
+        final logs = vm.info.logs;
+        if (server.id == null ||
+            vm.busy(server.id!) ||
+            logs.isNotEmpty ||
+            vm.log(server).isEmpty) {
+          return ArcaneLogView(watermark: title, logs: logs);
+        }
+        return FutureBuilder<List<String>>(
+          key: ValueKey((server.id, vm.log(server))),
+          future: vm.history(server),
+          builder: (context, snapshot) => ArcaneLogView(
+            watermark: '$title · HISTORY',
+            logs: snapshot.data ?? const [],
+          ),
+        );
+      },
+    );
+  }
+
   void navigateConfigPage(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (context) => const ConfigPage()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (context) => const ConfigPage()));
   }
 
   void navigateSettingPage(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (context) => const SettingPage()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (context) => const SettingPage()));
   }
 }
 
@@ -132,7 +149,7 @@ class _ApplicationTile extends StatelessWidget {
                     leading: const Icon(LucideIcons.blocks),
                     name: apps[index].name,
                     trailing: Icon(LucideIcons.externalLink, color: onSurface),
-                    onChanged: () => vm.start(index),
+                    onChanged: () => runAction(context, () => vm.start(index)),
                   );
                 },
                 itemCount: apps.length,
@@ -175,7 +192,11 @@ class _ServerSelectState extends State<_ServerSelect> {
               shrinkWrap: true,
               itemBuilder: (context, index) {
                 return ListTile(
-                  title: Text(list[index].name),
+                  title: Text(
+                    list[index].name,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  selected: list[index].active,
                   onTap: () => selectServer(list[index]),
                 );
               },
@@ -195,14 +216,19 @@ class _ServerSelectState extends State<_ServerSelect> {
             padding: const EdgeInsets.all(Arcane.space8),
             child: Row(
               children: [
-                SignalBuilder(
-                  builder: (context) {
-                    return Text(
-                      GetIt.instance.get<ServerViewModel>().activeServer.name,
-                    );
-                  },
+                Expanded(
+                  child: SignalBuilder(
+                    builder: (context) {
+                      final server = GetIt.instance
+                          .get<ServerViewModel>()
+                          .activeServer;
+                      return Text(
+                        server.id == null ? 'Select an instance' : server.name,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    },
+                  ),
                 ),
-                const Spacer(),
                 AnimatedRotation(
                   turns: controller.showOverlay ? 0.5 : 0,
                   duration: Arcane.duration,
@@ -217,7 +243,10 @@ class _ServerSelectState extends State<_ServerSelect> {
   }
 
   void selectServer(ServerEntity server) {
-    GetIt.instance.get<ServerViewModel>().activate(server);
+    runAction(
+      context,
+      () => GetIt.instance.get<ServerViewModel>().activate(server),
+    );
     controller.removeOverlayEntry();
   }
 }
@@ -231,36 +260,35 @@ class _GameStarter extends StatelessWidget {
       builder: (context) {
         final gameVM = GetIt.instance.get<GameViewModel>();
         return ArcaneStartButton(
-          onPlay: gameVM.startGame,
+          onPlay: () => runAction(context, gameVM.startGame),
           loading: gameVM.loading,
-          optionsBuilder:
-              (context, close) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    title: const Text('Start All Services'),
-                    onTap: () {
-                      gameVM.startServices();
-                      close();
-                    },
-                  ),
-                  ListTile(
-                    title: const Text('Stop All Services'),
-                    onTap: () {
-                      gameVM.stopServices();
-                      close();
-                    },
-                  ),
-                  const Divider(),
-                  ListTile(
-                    title: const Text('Launch Client'),
-                    onTap: () {
-                      gameVM.startClient();
-                      close();
-                    },
-                  ),
-                ],
+          optionsBuilder: (overlayContext, close) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: const Text('Start All Services'),
+                onTap: () {
+                  runAction(context, gameVM.startServices);
+                  close();
+                },
               ),
+              ListTile(
+                title: const Text('Stop All Services'),
+                onTap: () {
+                  gameVM.stopServices();
+                  close();
+                },
+              ),
+              const Divider(),
+              ListTile(
+                title: const Text('Launch Client'),
+                onTap: () {
+                  runAction(context, gameVM.startClient);
+                  close();
+                },
+              ),
+            ],
+          ),
         );
       },
     );

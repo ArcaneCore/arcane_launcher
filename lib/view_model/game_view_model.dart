@@ -1,131 +1,130 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/model/service_information.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/util/process_util.dart';
 import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
 import 'package:arcane_launcher/view_model/mysqld_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
+import 'package:arcane_launcher/view_model/service_view_model.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
-import 'package:get_it/get_it.dart';
 import 'package:signals/signals.dart';
 
 class GameViewModel {
-  final _loading = signal(false);
-  Timer? _watchTimer;
-  final _process = GetIt.instance.get<ProcessUtil>();
+  GameViewModel(
+    this.servers,
+    this.processes,
+    this.mysql,
+    this.auth,
+    this.world,
+  );
 
-  bool get loading => _loading.value;
+  final ServerViewModel servers;
+  final ProcessUtil processes;
+  final MysqldViewModel mysql;
+  final AuthServerViewModel auth;
+  final WorldServerViewModel world;
+  final _starting = signal(<String>{});
+  final _cancelled = <String>{};
+  final _clientLocks = <String>{};
 
-  void init() {
-    _watchTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
-      final processes = await _process.getProcessNames();
-      if (!processes.contains('mysqld.exe')) {
-        GetIt.instance.get<MysqldViewModel>().stop();
-      }
-      if (!processes.contains('worldserver.exe')) {
-        GetIt.instance.get<WorldServerViewModel>().stop();
-      }
-      if (!processes.contains('authserver.exe')) {
-        GetIt.instance.get<AuthServerViewModel>().stop();
-      }
-    });
-  }
+  bool get loading => _starting.value.contains(servers.activeServer.id);
+  bool isBusy(String id) =>
+      _starting.value.contains(id) ||
+      [mysql, auth, world].any((service) => service.busy(id));
 
-  void dispose() {
-    _watchTimer?.cancel();
-  }
+  Future<void> startGame() => _start(play: true);
+  Future<void> startServices() => _start(play: false);
+  Future<void> startClient() => _startClient(servers.activeServer.copyWith());
 
-  void startGame() {
-    _startServices();
-    Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (GetIt.instance.get<WorldServerViewModel>().info.status ==
-          ServiceStatus.running) {
-        _startClient(GetIt.instance.get<ServerViewModel>().activeServer);
-        timer.cancel();
-      }
-    });
-  }
-
-  void startClient() {
-    _startClient(GetIt.instance.get<ServerViewModel>().activeServer);
-  }
-
-  void _startClient(ServerEntity server) {
-    if (server.clientPath.isEmpty) return;
-    final patterns = server.clientPath.split(r'\');
-    final prefix = patterns.take(patterns.length - 1);
-    final cachePatterns = [...prefix, 'Cache'];
-    final directory = Directory(cachePatterns.join(r'\'));
-    directory.exists().then((exists) {
-      if (exists) directory.delete(recursive: true);
-    });
-    final realmListPatterns = [...prefix, 'realmlist.wtf'];
-    final file = File(realmListPatterns.join(r'\'));
-    file.exists().then((exists) {
-      if (!exists) file.create();
-    });
-    file.writeAsString('SET realmlist "${server.realmList}"');
-    _process.start(server.clientPath);
-  }
-
-  void startServices() {
-    _startServices();
-  }
-
-  void _startServices() {
-    final server = GetIt.instance.get<ServerViewModel>().activeServer;
-    final tasks = _createTasks(server);
-    if (tasks.isEmpty) return;
-    _loading.value = true;
-    if (tasks.contains('mysqld')) {
-      GetIt.instance.get<MysqldViewModel>().start(server);
-      tasks.remove('mysqld');
+  Future<void> _start({required bool play}) async {
+    final server = servers.activeServer.copyWith();
+    final id = server.id;
+    if (id == null) throw StateError('Choose an instance.');
+    if (loading) return;
+    if (play && (!server.local || server.worldServerPath.isEmpty)) {
+      return _startClient(server);
     }
-    Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (GetIt.instance.get<MysqldViewModel>().info.status !=
-          ServiceStatus.running) {
-        return;
+    final services = [
+      mysql,
+      auth,
+      world,
+    ].where((vm) => vm.executable(server).isNotEmpty).toList();
+    if (services.isEmpty) throw StateError('No services configured.');
+    _starting.value = {..._starting.value, id};
+    try {
+      final started = <ServiceViewModel>[];
+      for (final service in services) {
+        if (_cancelled.contains(id)) return;
+        await service.start(server);
+        started.add(service);
+        if (service != mysql && !play) continue;
+        final deadline = DateTime.now().add(const Duration(minutes: 3));
+        while (service.state(id).status != ServiceStatus.running) {
+          if (_cancelled.contains(id)) return;
+          if (started.any((vm) => !vm.busy(id)) ||
+              DateTime.now().isAfter(deadline)) {
+            throw StateError(
+              '${server.name} startup failed or timed out. Check service logs.',
+            );
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
       }
-      if (tasks.contains('worldserver')) {
-        GetIt.instance.get<WorldServerViewModel>().start(server);
-        tasks.remove('worldserver');
+      if (play &&
+          !_cancelled.contains(id) &&
+          started.every((vm) => vm.busy(id))) {
+        await _startClient(server);
       }
-      if (tasks.contains('authserver')) {
-        GetIt.instance.get<AuthServerViewModel>().start(server);
-        tasks.remove('authserver');
-      }
-      if (tasks.isEmpty) {
-        timer.cancel();
-        _loading.value = false;
-      }
-    });
+    } finally {
+      _starting.value = {..._starting.value}..remove(id);
+      _cancelled.remove(id);
+    }
   }
 
   void stopServices() {
-    GetIt.instance.get<WorldServerViewModel>().stop();
-    GetIt.instance.get<AuthServerViewModel>().stop();
-    GetIt.instance.get<MysqldViewModel>().stop();
+    final id = servers.activeServer.id;
+    if (id == null) return;
+    if (loading) _cancelled.add(id);
+    world.stop(id);
+    auth.stop(id);
+    mysql.stop(id);
   }
 
-  List<String> _createTasks(ServerEntity server) {
-    final tasks = <String>[];
-    if (server.mysqldPath.isEmpty) return tasks;
-    if (GetIt.instance.get<MysqldViewModel>().info.status ==
-        ServiceStatus.stopped) {
-      tasks.add('mysqld');
+  Future<void> _startClient(ServerEntity server) async {
+    final client = File(server.clientPath);
+    if (server.clientPath.isEmpty || !await client.exists()) {
+      throw StateError('Locate the client in Settings → Servers.');
     }
-    if (server.worldServerPath.isEmpty) return tasks;
-    if (GetIt.instance.get<WorldServerViewModel>().info.status ==
-        ServiceStatus.stopped) {
-      tasks.add('worldserver');
+    if (server.realmList.contains(RegExp(r'["\r\n]'))) {
+      throw const FormatException('Invalid realm address');
     }
-    if (server.authServerPath.isEmpty) return tasks;
-    if (GetIt.instance.get<AuthServerViewModel>().info.status ==
-        ServiceStatus.stopped) {
-      tasks.add('authserver');
+    servers.repository.paths.checkTarget(server.root, client.path);
+    final root = PortablePaths(client.parent.path);
+    final key = PortablePaths.key(root.root);
+    if (!_clientLocks.add(key)) throw StateError('Client is already starting.');
+    try {
+      final file = File(root.inside('realmlist.wtf'));
+      final content = await file.exists() ? await file.readAsString() : '';
+      final realm = RegExp(
+        r'^[ \t]*SET[ \t]+realmlist[ \t]+[^\r\n]*',
+        multiLine: true,
+        caseSensitive: false,
+      );
+      final line = 'SET realmlist "${server.realmList}"';
+      final updated = realm.hasMatch(content)
+          ? content.replaceFirst(realm, line)
+          : [if (content.isNotEmpty) content, line].join('\r\n');
+      await file.writeAsString(updated, flush: true);
+      if (server.clearCache) {
+        final cache = Directory(root.inside('Cache'));
+        if (await cache.exists()) await cache.delete(recursive: true);
+      }
+      await processes.startHidden(client.path);
+    } finally {
+      _clientLocks.remove(key);
     }
-    return tasks;
   }
 }

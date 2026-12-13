@@ -1,12 +1,14 @@
 import 'package:arcane_launcher/page/setting/component/application.dart';
+import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 class SettingPage extends StatefulWidget {
@@ -52,6 +54,11 @@ class _SettingState extends State<SettingPage> {
             ),
             const Divider(),
             ListTile(
+              leading: const Icon(LucideIcons.folderOpen),
+              title: const Text('Portable paths'),
+              onTap: () => showPortablePaths(context),
+            ),
+            ListTile(
               leading: const Icon(LucideIcons.info),
               title: const Text('About'),
               onTap: () => showAbout(context),
@@ -63,14 +70,13 @@ class _SettingState extends State<SettingPage> {
         content: PageView.builder(
           controller: controller,
           physics: const NeverScrollableScrollPhysics(),
-          itemBuilder:
-              (context, index) => ArcaneCard(
-                child: switch (selectedIndex) {
-                  0 => const ServersPage(),
-                  1 => const ApplicationsPage(),
-                  _ => const SizedBox(),
-                },
-              ),
+          itemBuilder: (context, index) => ArcaneCard(
+            child: switch (index) {
+              0 => const ServersPage(),
+              1 => const ApplicationsPage(),
+              _ => const SizedBox(),
+            },
+          ),
           itemCount: 2,
           scrollDirection: Axis.vertical,
         ),
@@ -121,12 +127,13 @@ class _ThemeTile extends StatelessWidget {
               }
               return IconButton(
                 icon: icon,
-                onPressed: () => vm.updateColor(color.toARGB32()),
+                onPressed: () =>
+                    runAction(context, () => vm.updateColor(color.toARGB32())),
                 style: ButtonStyle(backgroundColor: bg),
               );
             }),
             IconButton(
-              onPressed: () => vm.toggleBrightness(),
+              onPressed: () => runAction(context, vm.toggleBrightness),
               icon: Icon(iconData),
             ),
           ],

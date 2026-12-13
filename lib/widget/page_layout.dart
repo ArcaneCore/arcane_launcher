@@ -1,6 +1,6 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Page skeleton: [sidebarWidth] card on the left, content on the right;
 /// shared by launcher / config / setting pages.

@@ -1,5 +1,5 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ArcaneFormItem extends StatelessWidget {
   const ArcaneFormItem({super.key, required this.label, required this.child});

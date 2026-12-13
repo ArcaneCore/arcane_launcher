@@ -1,5 +1,5 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Surface card: color + radius + shadow + padding in one, replacing all
 /// hand-written BoxDecoration / BoxShadow combinations.

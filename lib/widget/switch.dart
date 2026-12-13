@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ArcaneSwitch extends StatelessWidget {
   const ArcaneSwitch({
@@ -126,11 +126,10 @@ class _ArcaneSwitchLoadingIndicatorPainter extends CustomPainter {
   final double startAngle;
   @override
   void paint(Canvas canvas, Size size) {
-    final paint =
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
     final rect = Rect.fromLTWH(0, 0, size.width, size.height);
     canvas.drawArc(rect, startAngle, pi / 2, false, paint);
   }

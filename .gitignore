@@ -49,6 +49,11 @@ app.*.map.json
 .claude/
 
 # Runtime config files
+/config/
+/storage/
+/instances/
+/cache/
+/logs/
 servers.yaml
 applications.yaml
 *.tmp

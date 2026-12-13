@@ -1,15 +1,11 @@
 import 'package:arcane_launcher/di.dart';
 import 'package:arcane_launcher/page/launcher/launcher.dart';
-import 'package:arcane_launcher/util/shared_preference_util.dart';
-import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
+import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
-import 'package:arcane_launcher/view_model/game_view_model.dart';
-import 'package:arcane_launcher/view_model/mysqld_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
-import 'package:arcane_launcher/view_model/world_server_view_model.dart';
-import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -17,28 +13,32 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await WindowInitializer.ensureInitialized();
   Di.instance.ensureInitialized();
-  await GetIt.instance.get<SharedPreferenceUtil>().init();
-
-  final serverVM = GetIt.instance.get<ServerViewModel>();
-  final settingVM = GetIt.instance.get<SettingViewModel>();
-
-  await Future.wait([
-    serverVM.fetch(),
-    GetIt.instance.get<ApplicationViewModel>().fetch(),
-    settingVM.fetch(),
-    GetIt.instance.get<MysqldViewModel>().init(),
-  ]);
-
-  final server = serverVM.activeServer;
-  // Config files are loaded lazily by the config page, not at startup.
-  await Future.wait([
-    GetIt.instance.get<AuthServerViewModel>().init(server),
-    GetIt.instance.get<WorldServerViewModel>().init(server),
-  ]);
-
-  GetIt.instance.get<GameViewModel>().init();
-
+  await loadPortableState();
   runApp(const ArcaneLauncher());
+}
+
+Future<void> loadPortableState() async {
+  final get = GetIt.instance;
+  final store = get<YamlStore>();
+  final errors = <String>[];
+  for (final load in [
+    store.recover,
+    get<ServerViewModel>().fetch,
+    get<ApplicationViewModel>().fetch,
+    get<SettingViewModel>().fetch,
+    store.checkWritable,
+  ]) {
+    try {
+      await load();
+    } catch (error) {
+      errors.add(error.toString());
+    }
+  }
+  if (errors.isNotEmpty) {
+    store.sessionOnly = false;
+    store.readOnlyReason =
+        'Read-only · ${store.paths.root}\n${errors.join('\n')}';
+  }
 }
 
 class ArcaneLauncher extends StatelessWidget {

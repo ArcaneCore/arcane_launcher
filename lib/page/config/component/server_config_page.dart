@@ -3,8 +3,8 @@ import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/view_model/config_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
-import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Loads the active server's config file when opened and edits it as a form.
 class ServerConfigPage extends StatefulWidget {
@@ -21,8 +21,10 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
   String? _error;
   bool _loading = true;
 
-  ServerEntity get _server =>
-      GetIt.instance.get<ServerViewModel>().activeServer;
+  late final ServerEntity _server = GetIt.instance
+      .get<ServerViewModel>()
+      .activeServer
+      .copyWith();
 
   @override
   void initState() {
@@ -32,10 +34,10 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
 
   Future<void> _load() async {
     try {
-      await widget.viewModel.fetchConfig(_server);
+      final document = await widget.viewModel.fetchConfig(_server);
       if (!mounted) return;
       setState(() {
-        _document = widget.viewModel.document;
+        _document = document;
         _loading = false;
       });
     } catch (error) {
@@ -60,7 +62,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
 
   Future<void> _save() async {
     try {
-      await widget.viewModel.storeConfig(_server);
+      await widget.viewModel.storeConfig(_server, _document!);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()

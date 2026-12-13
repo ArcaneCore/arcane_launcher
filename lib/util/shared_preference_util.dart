@@ -1,37 +1,36 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:arcane_launcher/schema/setting.dart';
+import 'package:path/path.dart' as p;
+
+/// Read the former Windows shared_preferences file directly. Calling the old
+/// plugin's getInstance() also created the application support directory.
 class SharedPreferenceUtil {
-  final _preferences = SharedPreferences.getInstance();
+  SharedPreferenceUtil({this.roamingDirectory});
 
-  static const _keyColor = 'color';
-  static const _keyDarkMode = 'dark_mode';
+  final String? roamingDirectory;
 
-  static const _defaultColor = 4288423856;
-  static const _defaultDarkMode = false;
-
-  Future<void> init() async {
-    final prefs = await _preferences;
-    if (!prefs.containsKey(_keyColor)) {
-      await prefs.setInt(_keyColor, _defaultColor);
+  Future<SettingEntity?> legacyTheme() async {
+    final base =
+        roamingDirectory ??
+        (Platform.isWindows ? Platform.environment['APPDATA'] : null);
+    if (base == null || !p.isAbsolute(base)) return null;
+    // CompanyName / ProductName of the legacy Windows runner.
+    final file = File(
+      p.join(base, 'com.example', 'arcane_launcher', 'shared_preferences.json'),
+    );
+    if (!await file.exists()) return null;
+    final text = await file.readAsString();
+    if (text.trim().isEmpty) return null;
+    final prefs = jsonDecode(text) as Map;
+    if (!prefs.containsKey('flutter.color') &&
+        !prefs.containsKey('flutter.dark_mode')) {
+      return null;
     }
-    if (!prefs.containsKey(_keyDarkMode)) {
-      await prefs.setBool(_keyDarkMode, _defaultDarkMode);
-    }
-  }
-
-  Future<int> getColor() async {
-    return (await _preferences).getInt(_keyColor) ?? _defaultColor;
-  }
-
-  Future<void> setColor(int value) async {
-    (await _preferences).setInt(_keyColor, value);
-  }
-
-  Future<bool> getDarkMode() async {
-    return (await _preferences).getBool(_keyDarkMode) ?? _defaultDarkMode;
-  }
-
-  Future<void> setDarkMode(bool value) async {
-    (await _preferences).setBool(_keyDarkMode, value);
+    return SettingEntity.fromMap({
+      'color': prefs['flutter.color'],
+      'dark_mode': prefs['flutter.dark_mode'],
+    });
   }
 }

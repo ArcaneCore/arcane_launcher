@@ -1,5 +1,6 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:arcane_launcher/widget/run_action.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Confirmation dialog: shared radius and Cancel / Confirm button layout.
 class ArcaneConfirmDialog extends StatelessWidget {
@@ -29,8 +30,8 @@ class ArcaneConfirmDialog extends StatelessWidget {
         ),
         TextButton(
           onPressed: () async {
-            await onConfirm();
-            if (context.mounted) Navigator.of(context).pop();
+            final ok = await runAction(context, onConfirm);
+            if (ok && context.mounted) Navigator.of(context).pop();
           },
           child: const Text('Confirm'),
         ),

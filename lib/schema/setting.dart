@@ -9,15 +9,11 @@ class SettingEntity {
     return SettingEntity(
       id: map['id'] as int?,
       color: map['color'] as int? ?? 4288423856,
-      darkMode: (map['dark_mode'] as int?) == 1,
+      darkMode: map['dark_mode'] == true || map['dark_mode'] == 1,
     );
   }
 
   Map<String, Object?> toMap() {
-    return {
-      if (id != null) 'id': id,
-      'color': color,
-      'dark_mode': darkMode ? 1 : 0,
-    };
+    return {if (id != null) 'id': id, 'color': color, 'dark_mode': darkMode};
   }
 }

@@ -1,7 +1,7 @@
 import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/dropdown.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('ArcaneCard provides an ink host for ListTile', (
@@ -31,9 +31,8 @@ void main() {
         home: Scaffold(
           body: Center(
             child: ArcaneDropdown(
-              builder:
-                  (context) =>
-                      ListTile(title: const Text('item'), onTap: () {}),
+              builder: (context) =>
+                  ListTile(title: const Text('item'), onTap: () {}),
               child: const SizedBox(
                 width: 120,
                 height: 40,

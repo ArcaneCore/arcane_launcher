@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:arcane_launcher/feature/instance/instance_repository.dart';
+import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
@@ -8,12 +11,11 @@ import 'package:arcane_launcher/widget/dialog/confirm_dialog.dart';
 import 'package:arcane_launcher/widget/dialog/form_dialog.dart';
 import 'package:arcane_launcher/widget/form_item.dart';
 import 'package:arcane_launcher/widget/input.dart';
-import 'package:arcane_launcher/widget/switch.dart';
-import 'package:arcane_launcher/widget/tag.dart';
+import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 class ServersPage extends StatelessWidget {
@@ -21,108 +23,83 @@ class ServersPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final vm = GetIt.instance<ServerViewModel>();
+    void edit([ServerEntity? server]) {
+      showDialog<void>(
+        context: context,
+        builder: (context) => _ServerForm(server: server ?? ServerEntity()),
+      );
+    }
+
     return SignalBuilder(
       builder: (context) {
-        final list = GetIt.instance.get<ServerViewModel>().servers;
-        return ListView.builder(
-          itemBuilder: (context, index) {
-            if (index == list.length) return const _CreateServerButton();
-            return _ServerTile(server: list[index]);
-          },
-          itemCount: list.length + 1,
+        final instances = vm.servers;
+        return ListView(
+          children: [
+            ListTile(
+              leading: const Icon(LucideIcons.folderPlus),
+              title: const Text('Add Server'),
+              subtitle: const Text(
+                'Import an existing directory or add a client manually',
+              ),
+              onTap: () => edit(),
+            ),
+            if (!vm.repository.migrated)
+              ListTile(
+                leading: const Icon(LucideIcons.fileInput),
+                title: const Text('Import legacy settings'),
+                subtitle: const Text(
+                  'Select the folder containing servers.yaml or applications.yaml',
+                ),
+                onTap: () => showMigration(context),
+              ),
+            const Divider(),
+            for (final s in instances)
+              ListTile(
+                leading: Icon(
+                  s.active ? LucideIcons.circleCheck : LucideIcons.server,
+                ),
+                title: Text('${s.name} · ${s.local ? s.mode.name : 'Remote'}'),
+                subtitle: Text(
+                  [
+                    if (s.description.isNotEmpty) s.description,
+                    if (s.version.isNotEmpty) s.version,
+                    if (s.root.isNotEmpty) ...[
+                      if (!Directory(s.root).existsSync())
+                        'Missing · select to relocate',
+                      vm.repository.paths.isExternal(s.root)
+                          ? 'External'
+                          : 'Portable',
+                      s.root,
+                    ],
+                    if (s.clientPath.isNotEmpty &&
+                        !File(s.clientPath).existsSync())
+                      'Client missing',
+                  ].join(' · '),
+                ),
+                onTap: () => edit(s),
+                trailing: IconButton(
+                  tooltip: 'Unregister',
+                  icon: const Icon(LucideIcons.trash2),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => ArcaneConfirmDialog(
+                      title: 'Unregister ${s.name}?',
+                      content: 'Only the registration will be removed. Programs, source, databases, backups, external files and the saved profile will be kept.',
+                      onConfirm: () => vm.destroy(s),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
   }
 }
 
-class _CreateServerButton extends StatelessWidget {
-  const _CreateServerButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [Icon(LucideIcons.plus), Text('Add Server')],
-      ),
-      onTap: () => _createServer(context),
-    );
-  }
-
-  void _createServer(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => _ServerForm(server: ServerEntity()),
-    );
-  }
-}
-
-class _ServerTile extends StatelessWidget {
-  const _ServerTile({required this.server});
-
-  final ServerEntity server;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget? subtitle;
-    if (server.description.isNotEmpty) subtitle = Text(server.description);
-    final label = server.local ? 'Local' : 'Remote';
-    final type =
-        server.local ? ArcaneTagType.secondary : ArcaneTagType.tertiary;
-    return ListTile(
-      leading: const Icon(LucideIcons.server),
-      subtitle: subtitle,
-      title: Row(
-        children: [
-          Text(server.name),
-          if (server.version.isNotEmpty) ...[
-            const SizedBox(width: Arcane.space8),
-            ArcaneTag(label: server.version, type: ArcaneTagType.primary),
-          ],
-          const SizedBox(width: Arcane.space8),
-          ArcaneTag(label: label, type: type),
-        ],
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(LucideIcons.chevronRight),
-          IconButton(
-            onPressed: () => _destroyDialog(context),
-            icon: const Icon(LucideIcons.trash2),
-          ),
-        ],
-      ),
-      onTap: () => _edit(context),
-    );
-  }
-
-  void _edit(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => _ServerForm(server: server),
-    );
-  }
-
-  void _destroyDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder:
-          (context) => ArcaneConfirmDialog(
-            title: 'Delete Server',
-            content:
-                'Are you sure you want to delete this server? This cannot be undone.',
-            onConfirm:
-                () => GetIt.instance.get<ServerViewModel>().destroy(server),
-          ),
-    );
-  }
-}
-
 class _ServerForm extends StatefulWidget {
   const _ServerForm({required this.server});
-
   final ServerEntity server;
 
   @override
@@ -130,399 +107,416 @@ class _ServerForm extends StatefulWidget {
 }
 
 class _ServerFormState extends State<_ServerForm> {
-  final nameCtrl = TextEditingController();
-  final versionCtrl = TextEditingController();
-  final descCtrl = TextEditingController();
-  final serverDirCtrl = TextEditingController();
-  final clientDirCtrl = TextEditingController();
-  final mysqldPathCtrl = TextEditingController();
-  final worldServerPathCtrl = TextEditingController();
-  final worldServerConfigCtrl = TextEditingController();
-  final worldServerLogCtrl = TextEditingController();
-  final authServerPathCtrl = TextEditingController();
-  final authServerConfigCtrl = TextEditingController();
-  final authServerLogCtrl = TextEditingController();
-  final realmListCtrl = TextEditingController();
-  final clientPathCtrl = TextEditingController();
-  late bool local = widget.server.local;
-  late bool advancedExpanded = widget.server.id != null;
-  bool discovering = false;
-  bool discovered = false;
-  List<String> warnings = [];
+  static const labels = {
+    'mysqld_path': 'Mysqld',
+    'mysql_config': 'MySQL Config',
+    'mysql_data': 'MySQL Data',
+    'world_server_path': 'World Server',
+    'world_server_config': 'World Server Config',
+    'world_server_log': 'World Server Log',
+    'auth_server_path': 'Auth Server',
+    'auth_server_config': 'Auth Server Config',
+    'auth_server_log': 'Auth Server Log',
+    'client_path': 'Client Executable',
+  };
+  final vm = GetIt.instance<ServerViewModel>();
+  final controllers = <String, TextEditingController>{};
+  final selected = <String, String>{};
+  late ServerEntity draft;
+  late bool expanded;
+  bool scanning = false;
+  bool saving = false;
+  int generation = 0;
   Timer? debounce;
+  String? error;
+  ServerDiscoveryResult? preview;
 
   @override
   void initState() {
     super.initState();
-    final s = widget.server;
-    nameCtrl.text = s.name;
-    versionCtrl.text = s.version;
-    descCtrl.text = s.description;
-    mysqldPathCtrl.text = s.mysqldPath;
-    worldServerPathCtrl.text = s.worldServerPath;
-    worldServerConfigCtrl.text = s.worldServerConfig;
-    worldServerLogCtrl.text = s.worldServerLog;
-    authServerPathCtrl.text = s.authServerPath;
-    authServerConfigCtrl.text = s.authServerConfig;
-    authServerLogCtrl.text = s.authServerLog;
-    realmListCtrl.text = s.realmList;
-    clientPathCtrl.text = s.clientPath;
+    draft = widget.server.copyWith();
+    expanded = draft.id != null;
+    final initial = {
+      'name': draft.name,
+      'version': draft.version,
+      'description': draft.description,
+      'realm': draft.realmList,
+      'root': draft.root,
+      'clientDir': '',
+      ...draft.paths,
+    };
+    for (final item in initial.entries) {
+      controllers[item.key] = TextEditingController(text: item.value);
+    }
   }
 
   @override
   void dispose() {
     debounce?.cancel();
-    nameCtrl.dispose();
-    versionCtrl.dispose();
-    descCtrl.dispose();
-    serverDirCtrl.dispose();
-    clientDirCtrl.dispose();
-    mysqldPathCtrl.dispose();
-    worldServerPathCtrl.dispose();
-    worldServerConfigCtrl.dispose();
-    worldServerLogCtrl.dispose();
-    authServerPathCtrl.dispose();
-    authServerConfigCtrl.dispose();
-    authServerLogCtrl.dispose();
-    realmListCtrl.dispose();
-    clientPathCtrl.dispose();
+    for (final ctrl in controllers.values) {
+      ctrl.dispose();
+    }
     super.dispose();
   }
 
+  String value(String field) => controllers[field]!.text.trim();
+
   @override
   Widget build(BuildContext context) {
+    final source = preview?.source;
     return ArcaneFormDialog(
-      title: 'Server Details',
+      title: widget.server.id == null ? 'Add Server' : 'Server Details',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Expanded(
-                child: ArcaneFormItem(
-                  label: 'Name',
-                  child: ArcaneInput(controller: nameCtrl),
-                ),
-              ),
-              Expanded(
-                child: ArcaneFormItem(
-                  label: 'Version',
-                  child: ArcaneInput(controller: versionCtrl),
-                ),
-              ),
+              Expanded(child: _field('name', 'Name')),
+              Expanded(child: _field('version', 'Version')),
             ],
           ),
-          ArcaneFormItem(
-            label: 'Description',
-            child: ArcaneInput(controller: descCtrl),
+          _field('description', 'Description'),
+          SwitchListTile(
+            title: const Text('Local services'),
+            value: draft.local,
+            onChanged: scanning ? null : (v) => setState(() => draft.local = v),
           ),
-          ArcaneFormItem(
-            label: 'Local',
-            child: Align(
+          if (draft.local)
+            _field('root', 'Server Directory', directory: true, scan: true),
+          _field('clientDir', 'Client Directory', directory: true, scan: true),
+          if (scanning) const LinearProgressIndicator(),
+          if (error != null)
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (draft.local && value('root').isNotEmpty) ...[
+            TextButton.icon(
+              onPressed: scanning
+                  ? null
+                  : () => _schedule('root', immediate: true),
+              icon: const Icon(LucideIcons.refreshCw),
+              label: const Text('Recheck paths'),
+            ),
+            Align(
               alignment: Alignment.centerLeft,
-              child: UnconstrainedBox(
-                child: ArcaneSwitch(
-                  value: local,
-                  onChanged: (v) => setState(() => local = v),
-                ),
+              child: Text(
+                [
+                  '${draft.adapter} · ${draft.mode.name}',
+                  if (draft.sourcePath.isNotEmpty &&
+                      draft.mode == InstanceMode.source)
+                    'Source · ${draft.sourcePath}',
+                  if (source != null && source.origin.isNotEmpty) source.origin,
+                  if (source != null && source.branch.isNotEmpty)
+                    'Branch · ${source.branch}',
+                  if (draft.buildPath.isNotEmpty)
+                    'Build cache · ${draft.buildPath}',
+                  if (source != null)
+                    for (final module in source.modules.entries)
+                      '${module.key} · ${module.value}',
+                  if (draft.mysqlPort != null) 'MySQL · ${draft.mysqlPort}',
+                  if (draft.authPort != null) 'Auth · ${draft.authPort}',
+                  if (draft.worldPort != null) 'World · ${draft.worldPort}',
+                ].join('\n'),
               ),
             ),
+            if (preview?.server.mode == InstanceMode.source &&
+                widget.server.id == null)
+              SwitchListTile(
+                title: const Text('Manage source'),
+                value: draft.mode == InstanceMode.source,
+                onChanged: (v) => setState(
+                  () => draft.mode = v
+                      ? InstanceMode.source
+                      : InstanceMode.prebuilt,
+                ),
+              ),
+            if (draft.mode == InstanceMode.source)
+              SwitchListTile(
+                title: const Text('Managed source policy'),
+                subtitle: const Text(
+                  'Off keeps the developer policy. Import never changes your checkout.',
+                ),
+                value: draft.sourcePolicy == 'managed',
+                onChanged: (v) => setState(
+                  () => draft.sourcePolicy = v ? 'managed' : 'developer',
+                ),
+              ),
+          ],
+          for (final warning in preview?.warnings ?? <String>[])
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                warning,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (draft.local) ...[
+            ListTile(
+              leading: Icon(
+                expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              ),
+              title: const Text('Advanced'),
+              onTap: () => setState(() => expanded = !expanded),
+            ),
+            if (expanded)
+              for (final key in labels.keys.where((k) => k != 'client_path'))
+                _field(
+                  key,
+                  labels[key]!,
+                  file: key != 'mysql_data',
+                  directory: key == 'mysql_data',
+                ),
+          ],
+          _field('realm', 'Realm List'),
+          _field('client_path', 'Client Executable', file: true),
+          CheckboxListTile(
+            title: const Text(
+              'Clear the selected client’s Cache folder before launch',
+            ),
+            value: draft.clearCache,
+            onChanged: (v) => setState(() => draft.clearCache = v == true),
           ),
-          if (local) ...[
-            _directoryField(
-              'Server Directory',
-              serverDirCtrl,
-              'Select the emulator root; config is auto-discovered',
-            ),
-            _directoryField(
-              'Client Directory',
-              clientDirCtrl,
-              'Select the client root; the executable is auto-discovered',
-            ),
-            _discoveryStatus(),
-            _advancedSection(),
-          ] else
-            ArcaneFormItem(
-              label: 'Address',
-              child: ArcaneInput(controller: realmListCtrl),
-            ),
-          ElevatedButton(onPressed: _store, child: const Text('Save')),
+          const SizedBox(height: Arcane.space8),
+          Text(
+            vm.repository.store.sessionOnly
+                ? 'Read-only folder. Changes apply to this session only.'
+                : 'Saving registers the paths in the launcher. No server files will be changed.',
+          ),
+          ElevatedButton(
+            onPressed: scanning || saving || error != null ? null : _save,
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
   }
 
-  /// Directory input row: path input (debounced discovery) + folder picker.
-  Widget _directoryField(
-    String label,
-    TextEditingController ctrl,
-    String placeholder,
-  ) {
+  Widget _field(
+    String key,
+    String label, {
+    bool directory = false,
+    bool file = false,
+    bool scan = false,
+  }) {
+    final ctrl = controllers[key]!;
+    final options = preview?.candidates[key] ?? [];
+    final path = value(key);
+    final external =
+        (directory || file) && vm.repository.paths.isExternal(path);
     return ArcaneFormItem(
-      label: label,
+      label: external ? '$label · External' : label,
       child: Row(
         children: [
           Expanded(
             child: ArcaneInput(
               controller: ctrl,
-              placeholder: placeholder,
-              onChanged: (_) => scheduleDiscover(),
+              onChanged: scan ? (_) => _schedule(key) : null,
             ),
           ),
-          const SizedBox(width: Arcane.space8),
-          IconButton(
-            onPressed: () => pickDirectory(ctrl),
-            icon: const Icon(LucideIcons.folder),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Discovery status row: in-progress hint, missing-item warnings, all-found.
-  Widget _discoveryStatus() {
-    final cs = Theme.of(context).colorScheme;
-    if (discovering) {
-      return const Padding(
-        padding: EdgeInsets.only(bottom: Arcane.space16),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: Arcane.space8),
-            Text('Discovering configuration...'),
-          ],
-        ),
-      );
-    }
-    if (!discovered) return const SizedBox.shrink();
-    if (warnings.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: Arcane.space16),
-        child: Row(
-          children: [
-            const Icon(LucideIcons.checkCircle2, size: 18, color: Colors.green),
-            const SizedBox(width: Arcane.space8),
-            const Text('All configuration items discovered'),
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Arcane.space16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final warning in warnings)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Arcane.space4),
-              child: Row(
-                children: [
-                  Icon(LucideIcons.alertTriangle, size: 16, color: cs.error),
-                  const SizedBox(width: Arcane.space8),
-                  Expanded(
-                    child: Text(
-                      warning,
-                      style: TextStyle(color: cs.error, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// Collapsible advanced section: all discovered fields, manually editable.
-  Widget _advancedSection() {
-    return Column(
-      children: [
-        InkWell(
-          onTap: () => setState(() => advancedExpanded = !advancedExpanded),
-          borderRadius: BorderRadius.circular(Arcane.radiusControl),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: Arcane.space4),
-            child: Row(
-              children: [
-                AnimatedRotation(
-                  turns: advancedExpanded ? 0.5 : 0,
-                  duration: Arcane.duration,
-                  child: const Icon(LucideIcons.chevronDown, size: 18),
-                ),
-                const SizedBox(width: Arcane.space4),
-                const Text('Advanced'),
+          if (options.length > 1)
+            PopupMenuButton<String>(
+              tooltip: 'Choose from ${options.length} candidates',
+              icon: const Icon(LucideIcons.list),
+              itemBuilder: (_) => [
+                for (final item in options)
+                  PopupMenuItem(value: item, child: Text(item)),
               ],
+              onSelected: (item) {
+                selected[key] = item;
+                if (key.endsWith('_server_path')) {
+                  selected.remove(key.replaceFirst('_path', '_config'));
+                }
+                _schedule(key, immediate: true, keepSelection: true);
+              },
             ),
-          ),
-        ),
-        ClipRect(
-          child: AnimatedSize(
-            duration: Arcane.duration,
-            curve: Arcane.curve,
-            child:
-                advancedExpanded
-                    ? Padding(
-                      padding: const EdgeInsets.only(left: Arcane.space16),
-                      child: Column(
-                        children: [
-                          _pathField(
-                            'Mysqld',
-                            mysqldPathCtrl,
-                            () => _pickFile(mysqldPathCtrl),
-                          ),
-                          _pathField(
-                            'World Server',
-                            worldServerPathCtrl,
-                            () => _pickFile(worldServerPathCtrl),
-                          ),
-                          _pathField(
-                            'World Server Config',
-                            worldServerConfigCtrl,
-                            () => _pickFile(worldServerConfigCtrl),
-                          ),
-                          _pathField(
-                            'World Server Log',
-                            worldServerLogCtrl,
-                            () => _pickFile(worldServerLogCtrl),
-                          ),
-                          _pathField(
-                            'Auth Server',
-                            authServerPathCtrl,
-                            () => _pickFile(authServerPathCtrl),
-                          ),
-                          _pathField(
-                            'Auth Server Config',
-                            authServerConfigCtrl,
-                            () => _pickFile(authServerConfigCtrl),
-                          ),
-                          _pathField(
-                            'Auth Server Log',
-                            authServerLogCtrl,
-                            () => _pickFile(authServerLogCtrl),
-                          ),
-                          ArcaneFormItem(
-                            label: 'Realm List',
-                            child: ArcaneInput(
-                              controller: realmListCtrl,
-                              placeholder: 'Default: 127.0.0.1',
-                            ),
-                          ),
-                          _pathField(
-                            'Client Executable',
-                            clientPathCtrl,
-                            () => _pickFile(clientPathCtrl),
-                          ),
-                        ],
-                      ),
-                    )
-                    : const SizedBox(width: double.infinity),
-          ),
-        ),
-        const SizedBox(height: Arcane.space8),
-      ],
-    );
-  }
-
-  Widget _pathField(
-    String label,
-    TextEditingController ctrl,
-    VoidCallback onPick,
-  ) {
-    return ArcaneFormItem(
-      label: label,
-      child: Row(
-        children: [
-          Expanded(child: ArcaneInput(controller: ctrl)),
-          const SizedBox(width: Arcane.space8),
-          IconButton(onPressed: onPick, icon: const Icon(LucideIcons.ellipsis)),
+          if (directory || file)
+            IconButton(
+              icon: Icon(directory ? LucideIcons.folder : LucideIcons.ellipsis),
+              onPressed: () async {
+                final path = directory
+                    ? await FilePicker.platform.getDirectoryPath()
+                    : (await FilePicker.platform.pickFiles())
+                          ?.files
+                          .single
+                          .path;
+                if (!mounted || path == null) return;
+                setState(() => ctrl.text = path);
+                if (scan) _schedule(key, immediate: true);
+              },
+            ),
         ],
       ),
     );
   }
 
-  void scheduleDiscover() {
+  void _schedule(
+    String field, {
+    bool immediate = false,
+    bool keepSelection = false,
+  }) {
     debounce?.cancel();
-    debounce = Timer(const Duration(milliseconds: 400), discover);
-  }
-
-  Future<void> pickDirectory(TextEditingController ctrl) async {
-    final path = await FilePicker.platform.getDirectoryPath();
-    if (path == null) return;
-    ctrl.text = path;
-    await discover();
-  }
-
-  Future<void> discover() async {
-    final serverDir = serverDirCtrl.text.trim();
-    final clientDir = clientDirCtrl.text.trim();
-    if (serverDir.isEmpty && clientDir.isEmpty) return;
-    setState(() => discovering = true);
-    final result = await GetIt.instance.get<ServerDiscovery>().discover(
-      serverDir: serverDir,
-      clientDir: clientDir,
-    );
-    if (!mounted) return;
+    final request = ++generation;
+    if (!keepSelection) {
+      if (field == 'clientDir') {
+        selected.remove('client_path');
+      } else {
+        selected.clear();
+      }
+    }
     setState(() {
-      discovering = false;
-      discovered = true;
-      warnings = result.warnings;
-      advancedExpanded = true;
-      applyDiscovery(result.server);
+      scanning = true;
+      error = null;
     });
+    debounce = Timer(
+      immediate ? Duration.zero : const Duration(milliseconds: 400),
+      () async {
+        try {
+          final input = vm.repository.paths.resolve(value('root'));
+          final clientOnly =
+              (field == 'clientDir' || field == 'client_path') &&
+              input == draft.root;
+          final root = clientOnly ? '' : input;
+          final client = vm.repository.paths.resolve(value('clientDir'));
+          ServerEntity? mapped;
+          if (root.isNotEmpty) {
+            if (!Directory(root).existsSync()) {
+              throw StateError('Choose an existing server directory.');
+            }
+            if (widget.server.id != null) {
+              // Rebase instance-relative paths while retaining explicit overrides.
+              mapped = vm.repository.parseProfile(
+                vm.repository.profile(widget.server),
+                root,
+              );
+            } else {
+              mapped = await vm.repository.embedded(root);
+            }
+          }
+          if (!mounted || request != generation) return;
+          final result = await GetIt.instance<ServerDiscovery>().discover(
+            serverDir: root,
+            clientDir: client,
+            mapped: mapped,
+            selected: Map.of(selected),
+            otherRoots: vm.servers.map((s) => s.root),
+          );
+          if (!mounted || request != generation) return;
+          final s = result.server;
+          setState(() {
+            scanning = false;
+            if (clientOnly) {
+              controllers['client_path']!.text = s.clientPath;
+              if (preview != null) {
+                preview!.candidates['client_path'] =
+                    result.candidates['client_path'] ?? [];
+              } else {
+                preview = result;
+              }
+              return;
+            }
+            preview = result;
+            expanded = true;
+            if (widget.server.id != null) {
+              s.mode = widget.server.mode;
+              s.id = widget.server.id;
+            }
+            final keepClient =
+                client.isEmpty &&
+                draft.root.isEmpty &&
+                value('client_path').isNotEmpty;
+            if (keepSelection) {
+              s.mode = draft.mode;
+              s.sourcePolicy = draft.sourcePolicy;
+              s.clearCache = draft.clearCache;
+            } else if (widget.server.id == null) {
+              // An embedded profile cannot opt the user into deleting files.
+              s.clearCache = false;
+            }
+            draft = s.copyWith();
+            if (value('name').isEmpty) controllers['name']!.text = s.name;
+            if (mapped != null && widget.server.id == null) {
+              controllers['description']!.text = s.description;
+              controllers['version']!.text = s.version;
+            }
+            controllers['realm']!.text = s.realmList;
+            for (final item in s.paths.entries) {
+              if (item.key == 'client_path' && keepClient) continue;
+              controllers[item.key]!.text = item.value;
+            }
+          });
+        } catch (e) {
+          if (mounted && request == generation) {
+            setState(() {
+              scanning = false;
+              error = e.toString();
+            });
+          }
+        }
+      },
+    );
   }
 
-  /// Applies discovery results to the form; only non-empty fields are
-  /// overwritten, and the name is filled only when empty.
-  void applyDiscovery(ServerEntity discovered) {
-    if (nameCtrl.text.isEmpty && discovered.name.isNotEmpty) {
-      nameCtrl.text = discovered.name;
-    }
-    void cover(TextEditingController ctrl, String value) {
-      if (value.isNotEmpty) ctrl.text = value;
-    }
-
-    cover(mysqldPathCtrl, discovered.mysqldPath);
-    cover(worldServerPathCtrl, discovered.worldServerPath);
-    cover(worldServerConfigCtrl, discovered.worldServerConfig);
-    cover(worldServerLogCtrl, discovered.worldServerLog);
-    cover(authServerPathCtrl, discovered.authServerPath);
-    cover(authServerConfigCtrl, discovered.authServerConfig);
-    cover(authServerLogCtrl, discovered.authServerLog);
-    if (discovered.realmList.isNotEmpty &&
-        discovered.realmList != '127.0.0.1') {
-      realmListCtrl.text = discovered.realmList;
-    }
-    cover(clientPathCtrl, discovered.clientPath);
-  }
-
-  void _pickFile(TextEditingController ctrl) async {
-    final result = await FilePicker.platform.pickFiles();
-    if (result == null) return;
-    ctrl.text = result.files.single.path!;
-  }
-
-  void _store() async {
-    final server = ServerEntity();
-    server.id = widget.server.id;
-    server.name = nameCtrl.text;
-    server.description = descCtrl.text;
-    server.version = versionCtrl.text;
-    server.local = local;
-    server.realmList = realmListCtrl.text;
-    server.mysqldPath = mysqldPathCtrl.text;
-    server.worldServerPath = worldServerPathCtrl.text;
-    server.worldServerConfig = worldServerConfigCtrl.text;
-    server.worldServerLog = worldServerLogCtrl.text;
-    server.authServerPath = authServerPathCtrl.text;
-    server.authServerConfig = authServerConfigCtrl.text;
-    server.authServerLog = authServerLogCtrl.text;
-    server.clientPath = clientPathCtrl.text;
-    await GetIt.instance.get<ServerViewModel>().store(server);
+  Future<void> _save() async {
+    setState(() => saving = true);
+    var committed = false;
+    final saved = await runAction(context, () async {
+      if (value('name').isEmpty) throw StateError('Enter an instance name.');
+      final server = draft.copyWith(
+        root: vm.repository.paths.resolve(value('root')),
+        name: value('name'),
+        version: value('version'),
+        description: value('description'),
+        realmList: value('realm'),
+        mysqldPath: value('mysqld_path'),
+        authServerPath: value('auth_server_path'),
+        authServerConfig: value('auth_server_config'),
+        authServerLog: value('auth_server_log'),
+        worldServerPath: value('world_server_path'),
+        worldServerConfig: value('world_server_config'),
+        worldServerLog: value('world_server_log'),
+        clientPath: value('client_path'),
+      );
+      server.mysqlConfig = value('mysql_config');
+      server.mysqlData = value('mysql_data');
+      var register = widget.server.id == null;
+      final existing = vm.servers.where((s) => s.id == server.id).firstOrNull;
+      if (register &&
+          existing != null &&
+          InstanceRepository.identity(existing) !=
+              InstanceRepository.identity(server)) {
+        final copy = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Instance ID already registered'),
+            content: Text(
+              '${existing.name} uses this ID. Check shared client and database paths and ports before running a copy.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Relocate original'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Register copy'),
+              ),
+            ],
+          ),
+        );
+        if (copy == null) return;
+        if (copy) server.id = null;
+        register = copy;
+      }
+      await vm.store(server, register: register);
+      committed = true;
+    });
     if (!mounted) return;
-    Navigator.of(context).pop();
+    setState(() => saving = false);
+    if (saved && committed) Navigator.pop(context);
   }
 }

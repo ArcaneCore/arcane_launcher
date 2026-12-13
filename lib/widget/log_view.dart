@@ -1,6 +1,6 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Service log card: a faint service-name watermark (signature element) plus
 /// a reversed log list.
@@ -20,16 +20,15 @@ class ArcaneLogView extends StatelessWidget {
             child: Text(
               watermark,
               maxLines: 1,
-              style: Arcane.watermark(
-                cs,
-              ).copyWith(overflow: TextOverflow.ellipsis),
+              style: Arcane.watermark(cs)
+                  .copyWith(overflow: TextOverflow.ellipsis),
             ),
           ),
           ListView.builder(
             reverse: true,
             itemCount: logs.length,
-            itemBuilder:
-                (context, index) => Text(logs[logs.length - 1 - index]),
+            itemBuilder: (context, index) =>
+                Text(logs[logs.length - 1 - index]),
           ),
         ],
       ),

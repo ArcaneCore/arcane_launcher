@@ -1,10 +1,11 @@
 import 'package:arcane_launcher/model/service_information.dart';
 import 'package:arcane_launcher/view_model/mysqld_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
+import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:arcane_launcher/widget/service_tile.dart';
-import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 class MysqldTile extends StatelessWidget {
@@ -22,9 +23,10 @@ class MysqldTile extends StatelessWidget {
           loading: info.status == ServiceStatus.starting,
           name: 'Mysqld',
           processIds: info.processIds,
-          onChanged:
-              () =>
-                  vm.toggle(GetIt.instance.get<ServerViewModel>().activeServer),
+          onChanged: () => runAction(
+            context,
+            () => vm.toggle(GetIt.instance.get<ServerViewModel>().activeServer),
+          ),
         );
       },
     );

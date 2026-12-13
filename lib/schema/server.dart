@@ -1,5 +1,18 @@
+enum InstanceMode { source, prebuilt }
+
 class ServerEntity {
-  int? id;
+  String? id;
+  String root;
+  String adapter;
+  InstanceMode mode;
+  String sourcePolicy;
+  String sourcePath;
+  String buildPath;
+  String mysqlData;
+  String mysqlConfig;
+  int? mysqlPort;
+  int? authPort;
+  int? worldPort;
   String name;
   String description;
   String version;
@@ -13,10 +26,22 @@ class ServerEntity {
   String authServerConfig;
   String authServerLog;
   String clientPath;
+  bool clearCache;
   bool active;
 
   ServerEntity({
     this.id,
+    this.root = '',
+    this.adapter = 'generic',
+    this.mode = InstanceMode.prebuilt,
+    this.sourcePolicy = 'developer',
+    this.sourcePath = '',
+    this.buildPath = '',
+    this.mysqlData = '',
+    this.mysqlConfig = '',
+    this.mysqlPort,
+    this.authPort,
+    this.worldPort,
     this.name = '',
     this.description = '',
     this.version = '',
@@ -30,16 +55,17 @@ class ServerEntity {
     this.authServerConfig = '',
     this.authServerLog = '',
     this.clientPath = '',
+    this.clearCache = false,
     this.active = false,
   });
 
   factory ServerEntity.fromMap(Map<String, Object?> map) {
     return ServerEntity(
-      id: map['id'] as int?,
+      id: map['id']?.toString(),
       name: map['name'] as String? ?? '',
       description: map['description'] as String? ?? '',
       version: map['version'] as String? ?? '',
-      local: map['local'] == 1 || map['local'] == true,
+      local: map['local'] == null || map['local'] == 1 || map['local'] == true,
       realmList: map['realm_list'] as String? ?? '127.0.0.1',
       mysqldPath: map['mysqld_path'] as String? ?? '',
       worldServerPath: map['world_server_path'] as String? ?? '',
@@ -53,28 +79,25 @@ class ServerEntity {
     );
   }
 
-  Map<String, Object?> toMap() {
-    return {
-      if (id != null) 'id': id,
-      'name': name,
-      'description': description,
-      'version': version,
-      'local': local,
-      'realm_list': realmList,
-      'mysqld_path': mysqldPath,
-      'world_server_path': worldServerPath,
-      'world_server_config': worldServerConfig,
-      'world_server_log': worldServerLog,
-      'auth_server_path': authServerPath,
-      'auth_server_config': authServerConfig,
-      'auth_server_log': authServerLog,
-      'client_path': clientPath,
-      'active': active,
-    };
-  }
+  Map<String, String> get paths => {
+    'mysqld_path': mysqldPath,
+    'world_server_path': worldServerPath,
+    'world_server_config': worldServerConfig,
+    'world_server_log': worldServerLog,
+    'auth_server_path': authServerPath,
+    'auth_server_config': authServerConfig,
+    'auth_server_log': authServerLog,
+    'client_path': clientPath,
+    'mysql_data': mysqlData,
+    'mysql_config': mysqlConfig,
+    'source': sourcePath,
+    'build': buildPath,
+  };
 
   ServerEntity copyWith({
-    int? id,
+    String? id,
+    String? root,
+    InstanceMode? mode,
     String? name,
     String? description,
     String? version,
@@ -92,6 +115,17 @@ class ServerEntity {
   }) {
     return ServerEntity(
       id: id ?? this.id,
+      root: root ?? this.root,
+      adapter: adapter,
+      mode: mode ?? this.mode,
+      sourcePolicy: sourcePolicy,
+      sourcePath: sourcePath,
+      buildPath: buildPath,
+      mysqlData: mysqlData,
+      mysqlConfig: mysqlConfig,
+      mysqlPort: mysqlPort,
+      authPort: authPort,
+      worldPort: worldPort,
       name: name ?? this.name,
       description: description ?? this.description,
       version: version ?? this.version,
@@ -105,6 +139,7 @@ class ServerEntity {
       authServerConfig: authServerConfig ?? this.authServerConfig,
       authServerLog: authServerLog ?? this.authServerLog,
       clientPath: clientPath ?? this.clientPath,
+      clearCache: clearCache,
       active: active ?? this.active,
     );
   }

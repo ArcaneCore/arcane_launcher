@@ -1,3 +1,5 @@
+import 'package:arcane_launcher/core/portable_paths.dart';
+import 'package:arcane_launcher/feature/instance/instance_repository.dart';
 import 'package:arcane_launcher/util/process_util.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
 import 'package:arcane_launcher/util/shared_preference_util.dart';
@@ -5,35 +7,45 @@ import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
 import 'package:arcane_launcher/view_model/game_view_model.dart';
+import 'package:arcane_launcher/view_model/migration_view_model.dart';
 import 'package:arcane_launcher/view_model/mysqld_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
 import 'package:get_it/get_it.dart';
 
-/// Central registration point for all application dependencies.
 class Di {
   static final Di instance = Di._();
-
-  final _getIt = GetIt.instance;
-
   Di._();
 
-  /// Registers all services and view models with the locator.
-  void ensureInitialized() {
-    _getIt.registerLazySingleton<ProcessUtil>(ProcessUtil.new);
-    _getIt.registerLazySingleton<ServerDiscovery>(ServerDiscovery.new);
-    _getIt.registerLazySingleton<YamlStore>(YamlStore.new);
-    _getIt.registerLazySingleton<SharedPreferenceUtil>(
-      SharedPreferenceUtil.new,
+  void ensureInitialized({
+    PortablePaths? paths,
+    ProcessUtil? processes,
+    SharedPreferenceUtil? preferences,
+  }) {
+    final get = GetIt.instance;
+    final root = get.registerSingleton(paths ?? PortablePaths());
+    final process = get.registerSingleton(processes ?? ProcessUtil());
+    final store = get.registerSingleton(YamlStore(root));
+    final repository = get.registerSingleton(InstanceRepository(store));
+    final servers = get.registerSingleton(ServerViewModel(repository));
+    final apps = get.registerSingleton(ApplicationViewModel(store, process));
+    final settings = get.registerSingleton(SettingViewModel(store));
+    get.registerSingleton(ServerDiscovery());
+    get.registerSingleton(
+      MigrationViewModel(
+        servers,
+        apps,
+        settings,
+        preferences ?? SharedPreferenceUtil(),
+      ),
     );
-
-    _getIt.registerSingleton(ServerViewModel());
-    _getIt.registerSingleton(ApplicationViewModel());
-    _getIt.registerSingleton(SettingViewModel());
-    _getIt.registerSingleton(MysqldViewModel());
-    _getIt.registerSingleton(AuthServerViewModel());
-    _getIt.registerSingleton(WorldServerViewModel());
-    _getIt.registerSingleton(GameViewModel());
+    final mysql = get.registerSingleton(MysqldViewModel(servers, process));
+    final auth = get.registerSingleton(AuthServerViewModel(servers, process));
+    final world = get.registerSingleton(WorldServerViewModel(servers, process));
+    final game = get.registerSingleton(
+      GameViewModel(servers, process, mysql, auth, world),
+    );
+    servers.isBusy = game.isBusy;
   }
 }

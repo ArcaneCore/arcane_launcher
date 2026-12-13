@@ -2,7 +2,7 @@ import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/input.dart';
 import 'package:arcane_launcher/widget/switch.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Form editor for an INI-style server config.
 ///
@@ -43,12 +43,11 @@ class _ConfigFormState extends State<ConfigForm> {
     final query = _query.trim().toLowerCase();
     final rows = <_ConfigRow>[];
     for (final section in widget.document.sections) {
-      final matches =
-          section.entries.where((entry) {
-            if (query.isEmpty) return true;
-            return entry.key.toLowerCase().contains(query) ||
-                entry.description.toLowerCase().contains(query);
-          }).toList();
+      final matches = section.entries.where((entry) {
+        if (query.isEmpty) return true;
+        return entry.key.toLowerCase().contains(query) ||
+            entry.description.toLowerCase().contains(query);
+      }).toList();
       if (matches.isEmpty) continue;
       rows.add(_SectionRow(section.title, matches.length));
       rows.addAll(matches.map(_EntryRow.new));
@@ -65,23 +64,22 @@ class _ConfigFormState extends State<ConfigForm> {
         _toolbar(context),
         const SizedBox(height: Arcane.space16),
         Expanded(
-          child:
-              rows.isEmpty
-                  ? const Center(child: Text('No matching settings'))
-                  : ListView.builder(
-                    itemCount: rows.length,
-                    itemBuilder: (context, index) {
-                      final row = rows[index];
-                      return switch (row) {
-                        _SectionRow() => _SectionHeader(row: row),
-                        _EntryRow() => _ConfigEntryTile(
-                          key: ValueKey(row.entry),
-                          entry: row.entry,
-                          onChanged: _handleChanged,
-                        ),
-                      };
-                    },
-                  ),
+          child: rows.isEmpty
+              ? const Center(child: Text('No matching settings'))
+              : ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    return switch (row) {
+                      _SectionRow() => _SectionHeader(row: row),
+                      _EntryRow() => _ConfigEntryTile(
+                        key: ValueKey(row.entry),
+                        entry: row.entry,
+                        onChanged: _handleChanged,
+                      ),
+                    };
+                  },
+                ),
         ),
       ],
     );
