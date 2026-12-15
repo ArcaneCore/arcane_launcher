@@ -57,6 +57,7 @@ void main() {
       'commit': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
       'input': 'key',
       'snapshot': 'hash',
+      'coreSnapshot': 'core-only-hash',
       'files': tree(root.inside('$stage/files')),
     });
     return Candidate.read(s, build);
@@ -171,6 +172,75 @@ void main() {
     expect(queue.log(task), isNot(contains('private;')));
     put('core/worldserver.exe', 'replaced');
     await expectLater(verifiedDeployment(s), throwsStateError);
+  });
+  test('module-only World deployment pairs SQL and missing templates and preserves live configuration', () async {
+    final full = await publish(await preview());
+    expect(full.error, isNull);
+    final previous = (await verifiedDeployment(s))!;
+    final auth = fileHash(root, 'core/authserver.exe');
+    const next = '1123456789abcdef01234567';
+    const stage = '.arcane/staging/$next';
+    for (final path in [
+      ...BuildTarget.world.requiredFiles,
+      'sql-source/data/sql/new.sql',
+      'configs/modules/mod.conf.dist',
+    ]) {
+      put('$stage/files/$path', 'new $path');
+    }
+    put('$stage/files/worldserver.exe', 'next World');
+    put(
+      '$stage/files/sql-source/modules/fresh/data/sql/update.sql',
+      'SELECT 8;',
+    );
+    put('$stage/files/configs/modules/fresh.conf.dist', 'Fresh = 1');
+    final manifest = {
+      ...candidate.manifest,
+      'build': next,
+      'snapshot': 'new-module-set',
+      'target': 'world',
+      'files': tree(root.inside('$stage/files')),
+      'modules': {
+        'fresh': {'enabled': true},
+        'mod': {'enabled': false},
+      },
+    };
+    saveJson(root, '$stage/manifest.json', {
+      ...manifest,
+      'coreSnapshot': 'other',
+    });
+    candidate = Candidate.read(s, next);
+    await expectLater(preview(), throwsStateError);
+    saveJson(root, '$stage/manifest.json', manifest);
+    candidate = Candidate.read(s, next);
+    final plan = await preview();
+    const fresh = 'core/configs/modules/fresh.conf';
+    expect(plan.configs.keys, [fresh]);
+    expect(fileHash(root, fresh), isNull);
+    expect(
+      plan.changes,
+      contains('core/sql-source/modules/mod/data/sql/mod.sql'),
+    );
+    final published = await publish(plan);
+    expect(published.error, isNull, reason: queue.log(published));
+    expect(read(moduleConfig), 'Enabled = 1');
+    expect(read(fresh), 'Fresh = 1');
+    expect(
+      fileHash(root, 'core/sql-source/modules/mod/data/sql/mod.sql'),
+      isNull,
+    );
+    expect(
+      read('core/sql-source/modules/fresh/data/sql/update.sql'),
+      'SELECT 8;',
+    );
+    expect(fileHash(root, 'core/authserver.exe'), auth);
+    final verified = (await verifiedDeployment(s))!;
+    expect(
+      verified['targets']['authserver'],
+      previous['targets']['authserver'],
+    );
+    expect(verified['modules']['fresh']['enabled'], true);
+    expect(verified['modules']['mod']['enabled'], false);
+    expect(read('backups/${published.id}/files/$moduleConfig'), 'Enabled = 1');
   });
   test(
     'candidate tampering and stale config or process invalidate confirmation',

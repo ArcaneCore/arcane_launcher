@@ -152,14 +152,36 @@ class DeploymentPlan {
     }
     for (final e in candidate.files.entries) {
       after['core/${e.key}'] = e.value;
+      if (target.hasWorld &&
+          e.key.startsWith('configs/modules/') &&
+          e.key.endsWith('.conf.dist')) {
+        final live = 'core/${e.key.substring(0, e.key.length - 5)}';
+        if (!before.containsKey(live)) {
+          final bytes = await File(
+            root.inside('${candidate.folder}/files/${e.key}'),
+          ).readAsBytes();
+          requireMatch(
+            sha256.convert(bytes).toString(),
+            e.value,
+            'Module template',
+          );
+          configs[live] = bytes;
+        }
+      }
     }
     for (final e in configs.entries) {
       after[e.key] = sha256.convert(e.value).toString();
     }
     if (target.server && target != BuildTarget.all) {
+      final coreHash = candidate.manifest['coreSnapshot'];
+      final moduleOnly =
+          target.hasWorld &&
+          coreHash != null &&
+          previous?['targets']?['authserver']?['coreSnapshot'] == coreHash;
       final shared = {...before.keys, ...after.keys}.where(
         (n) =>
-            n.startsWith('core/sql-source/') ||
+            n.startsWith('core/sql-source/') &&
+                !(moduleOnly && n.startsWith('core/sql-source/modules/')) ||
             libraries.contains(n.substring(n.lastIndexOf('/') + 1)),
       );
       final retained = target.hasWorld ? 'authserver' : 'worldserver';
@@ -167,11 +189,13 @@ class DeploymentPlan {
       if (commit == null ||
           commit == '' ||
           commit != candidate.commit ||
-          previous?['targets']?[retained]?['snapshot'] !=
-              candidate.manifest['snapshot'] ||
+          !moduleOnly &&
+              previous?['targets']?[retained]?['snapshot'] !=
+                  candidate.manifest['snapshot'] ||
           shared.any((name) => before[name] != after[name]) ||
           legacy ||
-          candidate.manifest['mode'] == 'local' &&
+          !moduleOnly &&
+              candidate.manifest['mode'] == 'local' &&
               candidate.manifest['source']['dirty'] == true) {
         throw StateError(
           'Cannot verify compatibility with $retained. Build all targets.',
@@ -270,7 +294,11 @@ Future<List<String>> _templateAudit(PortablePaths root, Candidate candidate) =>
         final path = 'core/${name.substring(0, name.length - 5)}';
         final current = File(root.inside(path));
         if (!current.existsSync()) {
-          summary.add('$path · template only, no live configuration');
+          summary.add(
+            path.startsWith('core/configs/modules/')
+                ? '$path · create missing configuration from template'
+                : '$path · template only, no live configuration',
+          );
           continue;
         }
         final template = keys(

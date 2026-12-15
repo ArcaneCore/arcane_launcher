@@ -97,6 +97,8 @@ class Candidate {
           'commit': commit,
           'mode': manifest['mode'],
           'snapshot': manifest['snapshot'],
+          'coreSnapshot': manifest['coreSnapshot'],
+          'manifest': hash,
         },
     },
     'modules': target.hasWorld ? manifest['modules'] : previous?['modules'],

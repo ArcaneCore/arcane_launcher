@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:arcane_launcher/emulator/azeroth_core.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/installation/data_panel.dart';
+import 'package:arcane_launcher/feature/modules/module_panel.dart';
+import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
+import 'package:arcane_launcher/feature/installation/wizard.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/feature/version/version_card.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
@@ -69,7 +73,33 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
     };
     return ListView(
       children: [
-        PageHeading(LauncherSection.instance.title(server)),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: [
+            PageHeading(LauncherSection.instance.title(server)),
+            if (server.local && server.root.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ArcaneButton(
+                  icon: const Icon(LucideIcons.blocks, size: 16),
+                  onPressed: () async {
+                    final create = await showPanel<bool>(
+                      context: context,
+                      builder: (_) => ModulePanel(
+                        server: server.copyWith(),
+                        discovery: _evidence,
+                      ),
+                    );
+                    if (create == true && context.mounted) {
+                      await openWizard(context, SetupMode.source, true);
+                    }
+                  },
+                  child: const Text('Modules'),
+                ),
+              ),
+          ],
+        ),
         LayoutBuilder(
           builder: (context, box) {
             final name = ArcaneHint(

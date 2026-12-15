@@ -9,6 +9,7 @@ import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/environment/package_cache.dart';
 import 'package:arcane_launcher/feature/installation/installation_manager.dart';
 import 'package:arcane_launcher/feature/instance/instance_repository.dart';
+import 'package:arcane_launcher/feature/modules/module_manager.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/feature/version/version_manager.dart';
 import 'package:arcane_launcher/platform/windows/toolchain.dart';
@@ -77,10 +78,11 @@ class Di {
     );
     get.registerSingleton(InstallationManager(environment, manager));
     get.registerSingleton(MysqldViewModel(servers, manager));
-    get.registerSingleton(
+    final versions = get.registerSingleton(
       VersionManager(environment, manager, catalog: catalog),
       dispose: (versions) => versions.dispose(),
     );
+    get.registerSingleton(ModuleManager(versions));
     get.registerSingleton(AuthServerViewModel(servers, manager));
     get.registerSingleton(WorldServerViewModel(servers, manager));
     final game = get.registerSingleton(

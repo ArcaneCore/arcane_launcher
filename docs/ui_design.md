@@ -4,11 +4,13 @@
 
 首期 Windows x64。下文是交互规格和线框示意，示例状态不代表实机运行结果。
 
-## P3 至 P6 已实现的入口
+## P3 至 P8 已实现的入口
 
 P6 界面以[桌面设计规范](../DESIGN.md)为准。顶栏依次提供 **Home**、**Console**、**Instance info** 或 **Source & paths**、**Configuration**、**External tools**。右侧保留 **Activity**、**Settings** 和主题切换。窄窗口使用图标、键盘提示与语义标签。控制台只对本地实例开放。没有活动实例时隐藏实例详情和配置。仅客户端实例未指定配置时也隐藏配置入口。
 
 空首页提供从源码安装、使用本地 ZIP、导入已有目录、登记客户端和预览旧设置。选中本地实例后可一键启动、单独管理服务，通过 **Service logs** 或 Alt+6 查看分页日志。预编译实例可以核验路径，并使用自备工具提取数据。源码实例可以查看本地源码、构建路径及检测到的模块。主题和工具固定状态随便携目录保存。
+
+**Settings → Extension sources** 管理目录来源和离线快照。**Alt+2 → Modules** 打开当前实例的模块面板。**Market** 可搜索、筛选兼容状态和比较多个条目。**Configs** 列出已有模块配置。源码实例另有 **My modules** 和 **Changes**，集中检查、复核变更和选择构建目标。详见 [P7](phase7_validation.md) 与 [P8 验收记录](phase8_validation.md)。
 
 任务抽屉展示本次会话的服务和客户端操作，以及跨会话保存的环境、构建和部署任务。**Settings → Environment** 可以选择工具路径、发起检查、核对来源和补装缺失组件。系统安装单独确认。关闭环境窗口后可在 **Activity** 查看步骤、日志、取消或重试。实测范围见 [P3 验收记录](phase3_validation.md)与 [P4 验收记录](phase4_validation.md)。
 

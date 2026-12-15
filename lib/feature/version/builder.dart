@@ -109,7 +109,12 @@ class CandidateBuilder {
     final mode = request.local ? 'local' : 'remote';
     ctx.step('Snapshotting $mode source and modules');
     final source = await repo.snapshot(state, local: request.local);
-    final initial = hashMap(await inspectTree(source, source: true));
+    final snapshotFiles = await inspectTree(source, source: true);
+    final initial = hashMap(snapshotFiles);
+    final coreSnapshot = hashMap({
+      for (final f in snapshotFiles.entries)
+        if (!RegExp(r'^modules/[^/]+/').hasMatch(f.key)) f.key: f.value,
+    });
     final key = taskDigest([
       source,
       generator,
@@ -244,6 +249,22 @@ class CandidateBuilder {
       state.enabled.toList(),
     );
     Candidate.validate(target, hashes);
+    if (target.hasWorld) {
+      for (final id in state.enabled) {
+        final module = state.modules[id]!;
+        for (final conf in module['templates']) {
+          if (!hashes.containsKey('configs/modules/$conf.dist')) {
+            throw StateError('Missing staged template · $id · $conf');
+          }
+        }
+        final staged = hashes.keys.where(
+          (key) => key.startsWith('sql-source/modules/$id/data/sql/'),
+        );
+        if (staged.length != module['sql'].length) {
+          throw StateError('Incomplete module SQL · $id');
+        }
+      }
+    }
     ctx.step('Verifying inputs after compilation');
     requireMatch(
       hashMap(await inspectTree(source, source: true)),
@@ -272,6 +293,8 @@ class CandidateBuilder {
       'commit': request.local ? state.core.head : state.remote,
       'localDigest': state.digest,
       'snapshot': initial,
+      'coreSnapshot': coreSnapshot,
+      if (target.hasWorld) 'compiledModules': state.enabled.toList(),
       'modules': state.modules,
       'toolchain': versions,
       'generator': generator,

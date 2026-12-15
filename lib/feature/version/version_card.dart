@@ -171,14 +171,16 @@ class _VersionCardState extends State<VersionCard> {
         ))
           'Remove old SQL · $name',
         for (final config in plan.configs.keys)
-          '$config · set SourceDirectory = "./sql-source"',
+          config.startsWith('core/configs/modules/')
+              ? '$config · create from reviewed module template'
+              : '$config · set SourceDirectory = "./sql-source"',
         'World modules · ${modules.keys.where((id) => modules[id]['enabled'] == true).join(', ')}',
         for (final name in modules.keys) '$name · ${modules[name]['digest']}',
       ] else
         'Tools only. No service restart or database migration.',
       'Back up to ${widget.server.root}/backups/<operation ID>/ · estimated ${sizeLabel(plan.bytes)}',
       if (plan.audit.isNotEmpty) ...[
-        'Template review · no automatic additions or removals',
+        'Template review · existing live settings preserved',
         ...plan.audit,
       ],
       '${changes.length} changes',

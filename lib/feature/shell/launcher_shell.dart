@@ -23,12 +23,17 @@ import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
 
-Future<void> openWizard(BuildContext context, [SetupMode? mode]) async {
+Future<void> openWizard(
+  BuildContext context, [
+  SetupMode? mode,
+  bool playerbots = false,
+]) async {
   final shell = context.findAncestorStateOfType<_LauncherShellState>();
   hideFeedback(context);
   final done = await Navigator.of(context).push<bool>(
     PageRouteBuilder(
-      pageBuilder: (_, _, _) => InstallationWizard(initial: mode),
+      pageBuilder: (_, _, _) =>
+          InstallationWizard(initial: mode, playerbots: playerbots),
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
     ),

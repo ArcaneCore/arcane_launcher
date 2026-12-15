@@ -91,7 +91,7 @@ build:
 | --- | --- |
 | `emulators` | 使用上述示例。仓库地址、分支、名称、平台和适配器必填。可省略 game、capabilities、build，沿用内置能力 |
 | `dependencies` | 下节所述 Windows x64 包描述 |
-| `modules` | 见[模块描述](module_management.md#扩展源里的模块描述)。仅展示声明，名称与介绍可按 `en_US`、`zh_CN` 等语言分列 |
+| `modules` | 见[模块描述](module_management.md#扩展源里的模块描述)。市场按仓库、分支和声明检查兼容性，名称与介绍可按 `en_US`、`zh_CN` 等语言分列 |
 | `tools` | 可提供 name、description、repository 和 topics 列表 |
 | `configs` | 在[配置示例](config_management.md#字段元数据)的顶层补上匹配索引的 id |
 | `locales` | locale 语言代码及 strings 键值文本表 |

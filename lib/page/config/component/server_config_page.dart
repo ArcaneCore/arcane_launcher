@@ -14,10 +14,12 @@ class ServerConfigPage extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.server,
+    this.module,
   });
 
   final ConfigViewModel viewModel;
   final ServerEntity server;
+  final String? module;
 
   @override
   State<ServerConfigPage> createState() => _ServerConfigPageState();
@@ -25,6 +27,7 @@ class ServerConfigPage extends StatefulWidget {
 
 class _ServerConfigPageState extends State<ServerConfigPage> {
   ConfigDocument? _document;
+  String _path = '';
   String? _error;
   bool _loading = true;
 
@@ -38,7 +41,11 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
 
   Future<void> _load() async {
     try {
-      final document = await widget.viewModel.fetchConfig(_server);
+      _path = widget.viewModel.documentPath(_server, widget.module);
+      final document = await widget.viewModel.fetchConfig(
+        _server,
+        module: widget.module,
+      );
       if (!mounted) return;
       setState(() {
         _document = document;
@@ -89,19 +96,24 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
         ),
       );
     }
-    final path = widget.viewModel.config(_server);
+    final path = _path;
     return ConfigForm(
       document: document,
       fileName: '${_server.name}  /  ${p.basename(path)}',
       path: path,
       onSave: _save,
-      onEdited: () => widget.viewModel.remember(_server, document),
+      onEdited: () =>
+          widget.viewModel.remember(_server, document, module: widget.module),
     );
   }
 
   Future<void> _save() async {
     try {
-      await widget.viewModel.storeConfig(_server, _document!);
+      await widget.viewModel.storeConfig(
+        _server,
+        _document!,
+        module: widget.module,
+      );
       if (!mounted) return;
       showFeedback(context, 'Saved · ${_server.name}');
     } catch (error) {

@@ -6,6 +6,7 @@ import 'package:arcane_launcher/core/task_queue.dart';
 import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/feature/modules/selection.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/platform/windows/toolchain.dart';
 import 'package:arcane_launcher/schema/server.dart';
@@ -193,6 +194,80 @@ class VersionManager {
         _checked.value = {..._checked.value, id: state};
         ctx.step(state.pause ?? 'Local snapshot checked · no network access');
       });
+
+  /// Module work shares the same instance lock and build receipts as core
+  /// updates. One approved batch always creates at most one candidate.
+  TaskRecord moduleTask(
+    String id,
+    String title,
+    Object inputs,
+    Future<void> Function(SourceRepository) work,
+  ) => _task(id, title, inputs, (s, ctx) async {
+    if (File(instanceRoot(s).inside(operationFile)).existsSync()) {
+      throw StateError('Complete deployment recovery first.');
+    }
+    await work(await _repository(s, ctx));
+  });
+
+  TaskRecord applyModules(
+    String id,
+    ModuleRows rows,
+    String baseline,
+    String approval, {
+    BuildTarget? target,
+  }) {
+    if (target != null && !target.hasWorld) {
+      throw StateError('Select World or all targets.');
+    }
+    return moduleTask(
+      id,
+      target == null ? 'Save module plan' : 'Build module plan',
+      [approval, target?.name],
+      (repo) async {
+        // Comparing only the proposed overlay would miss new edits in the
+        // checkout it replaces, especially after a long remote review.
+        final previous = await repo.inspect(managing: true);
+        requireMatch(previous.digest, baseline, 'Current modules');
+        final state = await repo.inspect(desired: rows);
+        requireMatch(
+          taskDigest([baseline, rows, state.digest]),
+          approval,
+          'Reviewed module plan',
+        );
+        state.requireBuildable(local: true);
+        final ctx = repo.context;
+        ctx.step('Recording approved module selection');
+        writeModules(repo.paths, rows, state.selection, ctx.task.id);
+        _checked.value = {..._checked.value}..remove(id);
+        final saved = await repo.inspect();
+        requireMatch(
+          taskDigest([
+            saved.selected,
+            saved.core.record,
+            saved.content,
+            saved.modules,
+          ]),
+          taskDigest([rows, state.core.record, state.content, state.modules]),
+          'Saved module selection',
+        );
+        _checked.value = {..._checked.value, id: saved};
+        final policy = metadata(id, 'automatic');
+        if (policy?['approved'] != null &&
+            policy!['approved'] != _approval(repo.server, saved)) {
+          _save(id, 'automatic', {...policy, 'approved': null});
+        }
+        if (target == null) {
+          ctx.step('Selection saved · rebuild and deploy to activate');
+        } else {
+          await _build(
+            repo,
+            saved,
+            BuildRequest(local: true, target: target, regenerate: true),
+          );
+        }
+      },
+    );
+  }
 
   TaskRecord check(String id, {bool automatic = false}) => _task(
     id,

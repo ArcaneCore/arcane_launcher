@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:arcane_launcher/feature/environment/task_tile.dart';
 import 'package:arcane_launcher/feature/installation/installation_manager.dart';
+import 'package:arcane_launcher/feature/modules/selection.dart';
+import 'package:arcane_launcher/feature/version/files.dart';
+import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/controls.dart';
@@ -52,11 +55,29 @@ class _CatalogPanelState extends State<_CatalogPanel> {
     );
   }
 
+  Iterable<String> _moduleReferences(
+    ServerEntity server,
+    CatalogSource source,
+  ) sync* {
+    try {
+      final selected = readModules(instanceRoot(server));
+      for (final m in selected?.values ?? <Json>[]) {
+        if (m['catalog']?.startsWith('${source.id}/') == true) {
+          yield '${server.name} · ${m["id"]} · ${m["catalog"]}';
+        }
+      }
+    } catch (_) {
+      yield '${server.name} · module references unavailable';
+    }
+  }
+
   Future<void> remove(CatalogSource source) async {
     final refs = [
       for (final s in manager.environment.servers.servers)
         if (s.catalog?.key.startsWith('${source.id}/') == true)
           '${s.name} · ${s.catalog!.key}',
+      for (final s in manager.environment.servers.servers.where(supportsBuild))
+        ..._moduleReferences(s, source),
       for (final record in GetIt.instance<InstallationManager>().pending)
         if (record['catalog']?['key']?.startsWith('${source.id}/') == true)
           '${record["name"]} · installation pending',

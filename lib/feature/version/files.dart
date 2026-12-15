@@ -109,7 +109,12 @@ String? fileHash(PortablePaths paths, String name) {
 
 /// Stable ordering, no links, no traversal into Git administrative data.
 /// Heavy file I/O is called from worker isolates.
-Hashes tree(String root, {bool source = false, String? copyTo}) {
+Hashes tree(
+  String root, {
+  bool source = false,
+  String? copyTo,
+  Map<String, String>? moduleRoots,
+}) {
   final paths = PortablePaths(root);
   final dest = copyTo == null ? null : PortablePaths(copyTo);
   final files = <String, String>{};
@@ -120,6 +125,7 @@ Hashes tree(String root, {bool source = false, String? copyTo}) {
       if (source && p.basename(entry.path).toLowerCase() == '.git') continue;
       final name = relative(entry.path, root);
       if (entry is Directory) {
+        if (moduleRoots != null && p.posix.dirname(name) == 'modules') continue;
         if (dest != null) {
           Directory(dest.inside(name)).createSync(recursive: true);
         }
@@ -144,6 +150,17 @@ Hashes tree(String root, {bool source = false, String? copyTo}) {
   }
   if (dest != null) Directory(dest.root).createSync(recursive: true);
   walk(dir);
+  // Preserve core-owned files such as modules/CMakeLists.txt. Only approved
+  // directories are overlaid into the isolated source snapshot.
+  if (moduleRoots != null) {
+    for (final e in moduleRoots.entries) {
+      final prefix = 'modules/${e.key}';
+      final part = tree(e.value, source: true, copyTo: dest?.inside(prefix));
+      for (final file in part.entries) {
+        files['$prefix/${file.key}'] = file.value;
+      }
+    }
+  }
   return files;
 }
 
@@ -151,7 +168,10 @@ Future<Hashes> inspectTree(
   String path, {
   bool source = false,
   String? copyTo,
-}) => Isolate.run(() => tree(path, source: source, copyTo: copyTo));
+  Map<String, String>? moduleRoots,
+}) => Isolate.run(
+  () => tree(path, source: source, copyTo: copyTo, moduleRoots: moduleRoots),
+);
 
 String hashMap(Map<String, dynamic> files) => taskDigest({
   for (final name in files.keys.toList()..sort()) name: files[name],

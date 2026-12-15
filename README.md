@@ -13,6 +13,7 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Instance isolation on Windows** — verifies the host, instance, executable, PID, creation time and listening port before reusing a service. Reopens a managed session after the launcher exits. Unknown listeners remain observation-only
 - **Full-window setup** — build AzerothCore from Git, unpack a local ZIP or review an existing server directory
 - **Resource catalog** — browse the bundled definitions and AzerothCore Catalogue offline, preview Git, HTTPS and local sources, and choose a compatible Fork for a new instance
+- **Module management** — compare listings, register local modules, check independent Git updates, pin revisions and build a reviewed selection in one pass
 - **Data extraction** — refresh maps, DBC, cameras, vmaps and mmaps from a local game client with matching tools
 - **Automatic discovery** — pick the server and client directories to detect programs, configs and logs. Fill in missing paths under **Advanced**
 - **Multiple instances** — find an installation by name, version, mode, directory or realm from any page
@@ -29,7 +30,7 @@ Use **Switch instance** beside Play on Home or the instance picker on management
 | Shortcut | Destination |
 | --- | --- |
 | Alt+1 | **Home** — Play, service controls, log access and pinned tools |
-| Alt+2 | **Instance info** or **Source & paths** — inspect paths, review source updates and deploy verified candidates |
+| Alt+2 | **Instance info** or **Source & paths** — inspect paths, manage modules, review source updates and deploy verified candidates |
 | Alt+3 | **Configuration** — filter, edit and save the selected server's files |
 | Alt+4 | **External tools** — launch, pin, edit or remove shortcuts |
 | Alt+5 | **Settings** — instances, appearance, build environment, extension sources, portable paths and keyboard shortcuts |
@@ -42,6 +43,14 @@ Only available destinations are shown. Use **Ctrl+I** to search instances, **Ent
 Open **Settings → Extension sources**. Refresh the official listings once for offline browsing, or choose **Add source** and point to a [v1 catalog](docs/catalog_design.md) in a local directory, a Git repository or an HTTPS index. Check the source and review changes before saving. A failed refresh leaves the last verified snapshot available.
 
 Use **Install from source → Choose emulator** to select a definition. **Fetch & review** shows the exact checkout and enabled modules before **Build instance**. Listings never grant permission to run code. Changing a catalog repository or branch pauses automatic builds for affected instances. Existing checkouts keep their own origin.
+
+### Modules
+
+Open **Alt+2 → Modules**. In **Market**, search names, repositories or translations, filter by compatibility and compare listings. **Configs** edits existing live module files, including those in prebuilt installations.
+
+For an AzerothCore source instance, use **My modules → Inspect modules** to review Git and local sources. Add listings, Git repositories or separate local folders. **Check updates** checks tracking branches independently of the core. Choose which changes to include, then open **Changes → Review changes**. The review fetches Git copies into a private workspace.
+
+**Save plan** records the desired selection. **Build World** and **Build all** save and compile the batch. Use all targets on first deployment or when the core and shared libraries need updating. Confirm deployment separately in **Source & paths**. Disabling or removing a module takes effect after rebuilding and deploying. Original source, configuration and database tables are retained. See the [module guide](docs/module_management.md).
 
 ## Tech Stack
 
@@ -69,6 +78,7 @@ lib/
 ├── emulator/                  # Read-only inspection and service preflight
 ├── feature/installation/      # Setup wizard, new databases, template generation and data extraction
 ├── feature/instance/          # Index, profile mapping, persistence and path inspection
+├── feature/modules/           # Market, selection, compatibility, updates and build evidence
 ├── feature/service/           # Per-instance lifecycle, readiness and recent operations
 ├── feature/shell/             # Navigation, instance picker and activity drawer
 ├── platform/windows/          # Host identity and TCP listener checks

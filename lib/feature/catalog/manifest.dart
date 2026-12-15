@@ -284,8 +284,7 @@ CatalogResource _resource(ResourceKind kind, Fields doc) {
     ResourceKind.emulators =>
       'adapter platforms game repository capabilities build',
     ResourceKind.dependencies => 'component version platform architecture toolset url sha256 bytes type folder files space_mib',
-    ResourceKind.modules =>
-      'repository compatibility conflicts installation configuration database',
+    ResourceKind.modules => 'repository compatibility conflicts installation configuration database manual_steps',
     ResourceKind.tools => 'repository topics',
     ResourceKind.configs => 'adapter document fields',
     ResourceKind.locales => 'locale strings',
@@ -363,11 +362,47 @@ CatalogResource _resource(ResourceKind kind, Fields doc) {
       return CatalogResource(kind, doc, dependency: _dependency(doc));
     case ResourceKind.modules:
       if (doc.containsKey('compatibility')) {
-        final c = _map(doc['compatibility'], 'compatibility', 'adapters');
-        if (_strings(c['adapters'], 'adapters').join(',') != 'azerothcore') {
+        final c = _map(
+          doc['compatibility'],
+          'compatibility',
+          'adapters repository branch commit verified',
+        );
+        final adapters = _strings(c['adapters'], 'adapters');
+        if (adapters.isEmpty ||
+            adapters.any(
+              (a) => !const {'azerothcore', 'trinitycore'}.contains(a),
+            )) {
           _fail('Unsupported adapter.');
         }
+        if (c.containsKey('repository')) catalogHttps(c['repository']);
+        if (c.containsKey('branch')) {
+          InstallSource.validateBranch(_text(c['branch'], 'core branch'));
+        }
+        void revision(dynamic value) {
+          if (!RegExp(r'^[a-f0-9]{40}$').hasMatch(_text(value, 'commit'))) {
+            _fail('Expected a full commit.');
+          }
+        }
+
+        if (c.containsKey('commit')) revision(c['commit']);
+        if (c.containsKey('verified')) {
+          final proof = _map(
+            c['verified'],
+            'verified',
+            'core_commit module_commit toolchain date',
+          );
+          if (c['repository'] == null || c['branch'] == null) {
+            _fail('Missing tested core or branch.');
+          }
+          revision(proof['core_commit']);
+          revision(proof['module_commit']);
+          _text(proof['toolchain'], 'toolchain');
+          if (DateTime.tryParse(_text(proof['date'], 'test date')) == null) {
+            _fail('Invalid test date.');
+          }
+        }
       }
+      _strings(doc['manual_steps'] ?? [], 'manual_steps');
       if (doc.containsKey('installation')) {
         final spec = _map(doc['installation'], 'installation', 'type rebuild');
         if (spec['type'] != 'source_module' || spec['rebuild'] != 'world') {

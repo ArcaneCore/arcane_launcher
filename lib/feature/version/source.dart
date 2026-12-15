@@ -4,9 +4,11 @@ import 'dart:isolate';
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/task_process.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/installation/checkout.dart';
+import 'package:arcane_launcher/feature/modules/requirements.dart';
+import 'package:arcane_launcher/feature/modules/selection.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 import 'files.dart';
 
@@ -34,15 +36,24 @@ class SourceState {
     this.content,
     this.selection,
     this.layout,
+    this.roots,
+    this.selected,
+    this.instance,
   );
   final Checkout core;
   final Map<String, Json> modules;
   final String content, layout;
   final String? selection;
+  final Map<String, String> roots;
+  final ModuleRows? selected;
+  final String instance;
+  List<String> problems({bool local = true}) =>
+      moduleProblems(modules, {...core.record, if (!local) 'commit': remote});
   String? remote, pause;
   int ahead = 0, behind = 0;
   bool get safe => remote != null && pause == null;
-  String get digest => taskDigest([core.record, content, modules, selection]);
+  String get digest =>
+      taskDigest([instance, core.record, content, modules, selection]);
   String get trust => taskDigest([core.identity, modules, selection]);
   String get revision => taskDigest([digest, remote]);
   Iterable<String> get enabled =>
@@ -52,8 +63,11 @@ class SourceState {
       throw StateError('Check the tracked origin first.');
     }
     if (core.problem != null) throw StateError(core.problem!);
+    final issues = problems(local: local);
+    if (issues.isNotEmpty) throw StateError(issues.join('\n'));
     for (final entry in modules.entries) {
       final m = entry.value;
+      if (m['enabled'] != true) continue;
       if (m['problem'] != null || (!local && m['dirty'] == true)) {
         throw StateError(
           '${entry.key} · ${m['problem'] ?? 'Build local changes explicitly.'}',
@@ -157,34 +171,17 @@ class SourceRepository {
     );
   }
 
-  Map<String, YamlMap>? _selection() {
-    final file = File(paths.inside(moduleFile));
-    if (!file.existsSync()) return null;
-    final doc = loadYaml(file.readAsStringSync());
-    if (doc['schema_version'] != 1) {
-      throw const FormatException('Unsupported modules.yaml');
-    }
-    final result = <String, YamlMap>{};
-    for (final m in doc['modules'] as List) {
-      final name = m['id'] as String;
-      if (m['path'] != 'code/modules/$name' || result.containsKey(name)) {
-        throw FormatException('Review module mapping · $name');
-      }
-      if (m['enabled'] is! bool) {
-        throw FormatException('Missing enabled flag · $name');
-      }
-      result[name] = m as YamlMap;
-    }
-    return result;
-  }
-
-  Future<SourceState> inspect() async {
+  Future<SourceState> inspect({
+    ModuleRows? desired,
+    bool managing = false,
+  }) async {
     final code = paths.inside('code');
     if (!File(paths.inside('code/CMakeLists.txt')).existsSync()) {
       throw StateError('Missing code/CMakeLists.txt');
     }
     final core = await _checkout(code);
-    final selected = _selection();
+    final baseline = fileHash(paths, moduleFile);
+    final selected = desired ?? readModules(paths);
     final cache = File(paths.inside('build/CMakeCache.txt'));
     final disabled = <String>{};
     if (selected == null && cache.existsSync()) {
@@ -194,68 +191,143 @@ class SourceRepository {
         if (entry != null) disabled.add(entry[1]!.toUpperCase());
       }
     }
-    final files = await inspectTree(code, source: true);
+    final files = await inspectTree(code, source: true, moduleRoots: const {});
     final modules = <String, Json>{};
+    final roots = <String, String>{};
     final dir = Directory(paths.inside('code/modules'));
+    final native = <String>{};
     if (dir.existsSync()) {
-      final folders =
-          dir.listSync(followLinks: false).whereType<Directory>().toList()
-            ..sort((a, b) => a.path.compareTo(b.path));
-      for (final folder in folders) {
-        final id = p.basename(folder.path);
-        if (id.startsWith('.')) continue;
-        if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id)) {
-          throw FormatException('Unsupported module name · $id');
-        }
-        final checkout = await _checkout(folder.path);
-        final members = {
-          for (final e in files.entries)
-            if (e.key.startsWith('modules/$id/')) e.key: e.value,
-        };
-        final spec = selected?[id];
-        final enabled = selected == null
-            ? Directory(p.join(folder.path, 'src')).existsSync() &&
-                  !disabled.contains(id.toUpperCase())
-            : spec?['enabled'] == true;
-        final type = checkout.head.isEmpty ? 'local' : 'git';
-        if (enabled &&
-            spec != null &&
-            ((spec['source'] != null && spec['source'] != type) ||
-                (spec['repository'] != null &&
-                    spec['repository'] != checkout.origin) ||
-                (spec['commit'] != null && spec['commit'] != checkout.head) ||
-                (spec['branch'] != null &&
-                    spec['branch'] != checkout.branch))) {
-          throw StateError('Module source or pinned revision changed · $id');
-        }
-        if (enabled && members.isEmpty) throw StateError('Empty module · $id');
+      for (final entry in dir.listSync(followLinks: false)) {
+        final id = p.basename(entry.path);
+        if (entry is Link) throw StateError('Linked module · $id');
+        if (entry is Directory && !id.startsWith('.')) native.add(moduleId(id));
+      }
+    }
+    final ids = {...native, ...?selected?.keys}.toList()..sort();
+    if (ids.map((key) => key.toLowerCase()).toSet().length != ids.length) {
+      throw StateError('Duplicate module names. Check folder casing.');
+    }
+    for (final id in ids) {
+      context.check();
+      final spec = selected?[id];
+      final path = spec == null
+          ? paths.inside('code/modules/$id')
+          : moduleRoot(paths, id, spec);
+      final enabled = selected == null
+          ? Directory(p.join(path, 'src')).existsSync() &&
+                !disabled.contains(id.toUpperCase())
+          : spec?['enabled'] == true;
+      final location = spec?['path'] ?? 'code/modules/$id';
+      if (!Directory(path).existsSync()) {
+        if (enabled && !managing) throw StateError('Missing module · $id');
         modules[id] = {
-          ...checkout.record,
-          'source': type,
+          ...?spec,
+          'path': location,
           'enabled': enabled,
-          'problem': checkout.problem,
-          'digest': hashMap(members),
+          'problem': 'Missing module',
+          'digest': '',
+          'templates': <String>[],
+          'sql': <String>[],
         };
+        continue;
       }
-    }
-    for (final id in selected?.keys ?? <String>[]) {
-      if (selected![id]!['enabled'] == true && !modules.containsKey(id)) {
-        throw StateError('Missing module · $id');
+      final checkout = await _checkout(path);
+      final type = checkout.head.isEmpty ? 'local' : 'git';
+      final members = await inspectTree(path, source: true);
+      final prefixed = {
+        for (final f in members.entries) 'modules/$id/${f.key}': f.value,
+      };
+      final digest = hashMap(prefixed);
+      String? problem = checkout.problem;
+      if (!Directory(PortablePaths(path).inside('src')).existsSync() ||
+          members.isEmpty) {
+        problem = 'Missing C++ module sources in src/';
       }
+      if (spec != null &&
+          ((spec['source'] != null && spec['source'] != type) ||
+              (spec['repository'] != null &&
+                  spec['repository'] != checkout.origin) ||
+              (spec['commit'] != null && spec['commit'] != checkout.head) ||
+              (spec['resolved'] != null && spec['resolved'] != checkout.head) ||
+              (spec['branch'] != null && spec['branch'] != checkout.branch) ||
+              (spec['managed'] != null &&
+                  (checkout.dirty ||
+                      spec['digest'] != null && spec['digest'] != digest)))) {
+        problem = 'Module source or pinned revision changed';
+      }
+      if (native.contains(id) && location != 'code/modules/$id') {
+        final original = paths.inside('code/modules/$id');
+        final originalGit = await _checkout(original);
+        final originalFiles = await inspectTree(original, source: true);
+        final guard = taskDigest([
+          originalGit.record,
+          hashMap({
+            for (final f in originalFiles.entries)
+              'modules/$id/${f.key}': f.value,
+          }),
+        ]);
+        if (originalGit.dirty ||
+            originalGit.head.isEmpty ||
+            originalGit.origin != checkout.origin ||
+            guard != spec?['original']) {
+          problem =
+              'Local directory takes precedence. Review code/modules/$id.';
+        }
+      }
+      if (enabled) {
+        roots[id] = path;
+        files.addAll(prefixed);
+      }
+      final templates = <String>[], sql = <String>[];
+      for (final name in members.keys) {
+        if (RegExp(r'^conf/[\w.-]+\.conf\.dist$').hasMatch(name)) {
+          templates.add(
+            p.basename(name).substring(0, p.basename(name).length - 5),
+          );
+        } else if (name.endsWith('.conf.dist') && name.startsWith('conf/')) {
+          problem = 'Unsupported template location · $name';
+        }
+        if (name.startsWith('data/sql/') &&
+            name.toLowerCase().endsWith('.sql')) {
+          sql.add(p.basename(name));
+        }
+      }
+      modules[id] = {
+        ...checkout.record,
+        'source': type,
+        'enabled': enabled,
+        'problem': problem,
+        'digest': digest,
+        'path': location,
+        'templates': templates,
+        'sql': sql,
+        if (spec?['catalog'] != null) 'catalog': spec!['catalog'],
+        if (spec?['rules'] != null) 'rules': spec!['rules'],
+      };
     }
+    requireMatch(fileHash(paths, moduleFile), baseline, 'Module selection');
     final state = SourceState(
       core,
       modules,
       hashMap(files),
-      fileHash(paths, moduleFile),
-      taskDigest([files.keys.toList(), disabled.toList()..sort()]),
+      baseline,
+      taskDigest([files.keys.toList(), roots.keys.toList()]),
+      roots,
+      selected,
+      taskDigest([server.id, paths.root]),
     );
     state.pause = core.problem;
     if (core.dirty) state.pause ??= 'Local changes · review and build locally.';
     for (final e in modules.entries) {
       final m = e.value;
+      if (m['enabled'] != true) continue;
       if (m['problem'] != null || m['dirty'] == true) {
         state.pause ??= 'Review changes in ${e.key}.';
+      }
+      if (selected?[e.key]?['digest'] != null &&
+          selected![e.key]!['digest'] != m['digest']) {
+        state.pause ??=
+            'Local module changed · ${e.key}. Review before automatic preparation.';
       }
     }
     if (core.branch.isEmpty || core.origin.isEmpty) {
@@ -281,6 +353,108 @@ class SourceRepository {
   String _mirror(Checkout repo) => paths.inside(
     '.arcane/workspace/objects/${repo.identity.substring(0, 16)}',
   );
+
+  Future<String> moduleHead(InstallSource source) async {
+    source.validate();
+    final ref = 'refs/heads/${source.branch}';
+    final result = await _git(paths.root, [
+      'ls-remote',
+      '--heads',
+      '--',
+      source.url,
+      ref,
+    ]);
+    final parts = result.split(RegExp(r'\s+'));
+    if (parts.length != 2 ||
+        parts[1] != ref ||
+        !RegExp(r'^[0-9a-f]{40}$').hasMatch(parts.first)) {
+      throw StateError('Cannot resolve module branch · ${source.branch}');
+    }
+    return parts.first;
+  }
+
+  /// An update always lands in a new private checkout. Never fetch, clean,
+  /// or reset a user's module, even after they approve a change.
+  Future<Json> stageModule(
+    String id,
+    InstallSource source, {
+    String? pin,
+    String? previous,
+    String? expected,
+  }) async {
+    source.validate();
+    for (final sha in [pin, previous, expected].whereType<String>()) {
+      if (!RegExp(r'^[0-9a-f]{40}$').hasMatch(sha)) {
+        throw FormatException('Expected a full Git commit · $id');
+      }
+    }
+    final path = managedPath(context.task.id, id);
+    final destination = Directory(paths.inside(path));
+    if (destination.existsSync()) {
+      throw StateError('Module staging folder already exists.');
+    }
+    destination.parent.createSync(recursive: true);
+    context.step('Preparing $id · ${pin ?? source.branch}');
+    final temp = destination.parent.createTempSync('.incoming-');
+    final dir = temp.path;
+    try {
+      await _git(paths.root, [
+        'clone',
+        '--no-local',
+        '--no-checkout',
+        '--no-recurse-submodules',
+        '--template=',
+        if (pin == null) ...['--single-branch', '--branch', source.branch],
+        '--',
+        source.url,
+        dir,
+      ]);
+      if (pin != null) {
+        await _git(dir, ['checkout', '--detach', pin]);
+      } else {
+        await _git(dir, ['checkout', source.branch]);
+      }
+      final checkout = await _checkout(dir);
+      if (checkout.dirty ||
+          checkout.problem != null ||
+          checkout.branch != (pin == null ? source.branch : '') ||
+          (p.isAbsolute(source.url)
+              ? !p.equals(source.url, checkout.origin)
+              : source.url != checkout.origin)) {
+        throw StateError('Unexpected module checkout · $id');
+      }
+      if (pin != null || expected != null) {
+        requireMatch(checkout.head, pin ?? expected, 'Module commit · $id');
+      }
+      if (previous != null && previous != checkout.head && pin == null) {
+        final base = await _git(dir, [
+          'merge-base',
+          previous,
+          checkout.head,
+        ], optional: true);
+        requireMatch(base, previous, 'Module history · $id');
+      }
+      context.check();
+      if (Directory(paths.inside(path)).existsSync()) {
+        throw StateError('Module staging folder changed.');
+      }
+      temp.renameSync(destination.path);
+      return {
+        'id': id,
+        'path': path,
+        'managed': context.task.id,
+        'source': 'git',
+        'repository': checkout.origin,
+        'resolved': checkout.head,
+        if (pin == null) 'branch': source.branch else 'commit': pin,
+        'auto_update': false,
+        'enabled': true,
+      };
+    } finally {
+      final incoming = Directory(paths.inside(relative(dir, paths.root)));
+      if (incoming.existsSync()) await incoming.delete(recursive: true);
+    }
+  }
 
   Future<void> checkRemote(SourceState state, {String? previous}) async {
     final repo = state.core;
@@ -370,7 +544,13 @@ class SourceRepository {
         'Cached snapshot',
       );
       if (local && previous != state.content) {
-        await _refreshFiles(server.sourcePath, source, existing, state.content);
+        await _refreshFiles(
+          server.sourcePath,
+          source,
+          existing,
+          state.content,
+          state.roots,
+        );
         File(paths.inside(marker))
             .writeAsStringSync(state.content, flush: true);
       }
@@ -382,6 +562,7 @@ class SourceRepository {
         server.sourcePath,
         source: true,
         copyTo: temp,
+        moduleRoots: state.roots,
       );
       requireMatch(hashMap(copy), state.content, 'Local source');
     } else {
@@ -409,11 +590,11 @@ class SourceRepository {
           'Remote includes module directories. Review and build locally.',
         );
       }
-      for (final id in state.modules.keys) {
+      for (final id in state.enabled) {
         context.check();
         final dest = PortablePaths(temp).inside('modules/$id');
         final copy = await inspectTree(
-          paths.inside('code/modules/$id'),
+          state.roots[id]!,
           source: true,
           copyTo: dest,
         );
@@ -441,10 +622,11 @@ Future<void> _refreshFiles(
   String source,
   Hashes previous,
   String expected,
+  Map<String, String> moduleRoots,
 ) => Isolate.run(() {
   final from = PortablePaths(code);
   final to = PortablePaths(source);
-  final current = tree(code, source: true);
+  final current = tree(code, source: true, moduleRoots: moduleRoots);
   requireMatch(hashMap(current), expected, 'Local tree');
   for (final e in current.entries) {
     if (previous[e.key] == e.value) continue;
@@ -452,7 +634,12 @@ Future<void> _refreshFiles(
     final temp = File(to.inside('${e.key}.arcane-tmp'));
     temp.createSync(exclusive: true);
     try {
-      File(from.inside(e.key)).copySync(temp.path);
+      final parts = e.key.split('/');
+      final path = parts.first == 'modules' && parts.length > 2
+          ? PortablePaths(moduleRoots[parts[1]]!)
+                .inside(parts.skip(2).join('/'))
+          : from.inside(e.key);
+      File(path).copySync(temp.path);
       temp.setLastModifiedSync(DateTime.now());
       temp.renameSync(file.path);
     } finally {

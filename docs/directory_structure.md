@@ -48,8 +48,10 @@ instances/AzerothCore/
 │   ├── operations/               未完成操作与恢复记录
 │   ├── cmake/                    启动器生成的依赖路径文件
 │   ├── workspace/
-│   │   ├── source/               后台构建的独立源码
-│   │   └── build/                后台专用构建目录
+│   │   ├── local/                本地源码快照及构建目录
+│   │   ├── remote/               远程源码快照及构建目录
+│   │   ├── objects/              隔离的核心 Git 对象
+│   │   └── modules/              逐次获取的 Git 模块副本
 │   ├── staging/<buildId>/        候选文件与 manifest.json
 │   └── logs/
 ├── code/                         用户可编辑的 Git 工作区，含 modules/
@@ -68,7 +70,7 @@ instances/AzerothCore/
 └── backups/<backupId>/           程序、配置、数据库与清单
 ```
 
-只有用到构建时才创建后台工作区和缓存。预编译实例不生成 `code/`、`build/`、后台源码或候选构建目录。导入外部安装时记录真实路径，保留现有 `deps-portable/` 和 `database/mysql-<version>/data/` 布局。
+获取 Git 模块或准备构建时才创建相应工作区。迁移时保留 `.arcane/modules.yaml` 及引用的受管副本，外部本地模块需另外保留并核对路径。预编译实例不生成 `code/`、`build/`、后台源码或候选构建目录。导入外部安装时记录真实路径，保留现有 `deps-portable/` 和 `database/mysql-<version>/data/` 布局。
 
 ## 路径规则
 

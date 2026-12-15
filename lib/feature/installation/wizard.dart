@@ -7,6 +7,7 @@ import 'package:arcane_launcher/feature/catalog/catalog_panel.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_dialog.dart';
 import 'package:arcane_launcher/feature/environment/task_tile.dart';
+import 'package:arcane_launcher/feature/modules/requirements.dart';
 import 'package:arcane_launcher/feature/version/candidate.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
@@ -46,8 +47,9 @@ enum SetupMode {
 }
 
 class InstallationWizard extends StatefulWidget {
-  const InstallationWizard({super.key, this.initial});
+  const InstallationWizard({super.key, this.initial, this.playerbots = false});
   final SetupMode? initial;
+  final bool playerbots;
   @override
   State<InstallationWizard> createState() => _InstallationWizardState();
 }
@@ -78,6 +80,18 @@ class _InstallationWizardState extends State<InstallationWizard> {
   void initState() {
     super.initState();
     reset();
+    if (widget.playerbots) {
+      binding = null;
+      ctrl('name').text = 'Playerbots';
+      ctrl('root').text = env.queue.paths.inside('instances/Playerbots');
+      ctrl('url').text = botsCore;
+      ctrl('branch').text = botsBranch;
+      modules = 1;
+      ctrl('module0').text = 'mod-playerbots';
+      ctrl('repo0').text =
+          'https://github.com/mod-playerbots/mod-playerbots.git';
+      ctrl('ref0').text = 'master';
+    }
   }
 
   void reset() {
