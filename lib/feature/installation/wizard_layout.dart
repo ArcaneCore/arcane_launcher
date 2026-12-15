@@ -1,10 +1,10 @@
+import 'dart:io';
+
 import 'package:arcane_launcher/page/launcher/launcher.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
-import 'package:arcane_launcher/widget/run_action.dart';
-import 'package:get_it/get_it.dart';
+import 'package:arcane_launcher/widget/window_chrome.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// A separate, opaque route replaces the shell. Only the body scrolls.
@@ -37,61 +37,55 @@ class WizardLayout extends StatelessWidget {
     final wide = size.width > 1000 * scale && size.height > 570 * scale;
     final short = size.height < 570 * scale;
     final inset = Arcane.sceneInset(size.width);
-    final dark = theme.colorScheme.dark;
     void close() => Navigator.pop(context, false);
-    final top = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: short ? 12 : 28,
-        vertical: short ? 4 : 14,
-      ),
-      child: Row(
-        children: [
-          const CustomPaint(
-            size: Size.square(28),
-            painter: ArcaneMark(Arcane.gold),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Arcane',
-              style: theme.textTheme.headlineSmall.copyWith(
-                fontSize: 22,
-                color: Arcane.imageInk,
-                letterSpacing: -.8,
+    final top = WindowDragArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          windowLeadingInset(compact: short),
+          short ? 4 : 14,
+          Platform.isWindows ? 12 : (short ? 12 : 28),
+          short ? 4 : 14,
+        ),
+        child: Row(
+          children: [
+            const CustomPaint(
+              size: Size.square(28),
+              painter: ArcaneMark(Arcane.gold),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Arcane',
+                style: theme.textTheme.headlineSmall.copyWith(
+                  fontSize: 22,
+                  color: Arcane.imageInk,
+                  letterSpacing: -.8,
+                ),
               ),
             ),
-          ),
-          ArcaneIconButton(
-            semanticLabel: dark ? 'Light mode' : 'Dark mode',
-            ink: Arcane.imageInk,
-            icon: Icon(dark ? LucideIcons.sun : LucideIcons.moon),
-            onPressed: () => runAction(
-              context,
-              GetIt.instance<SettingViewModel>().toggleBrightness,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Pressable(
-            onPressed: close,
-            semanticLabel: size.width > 520 * scale
-                ? null
-                : (busy ? 'Run in background' : 'Close'),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (size.width > 520 * scale) ...[
-                  Text(
-                    busy ? 'Run in background' : 'Close',
-                    style: const TextStyle(color: Arcane.imageInk),
-                  ),
-                  const SizedBox(width: 12),
+            Pressable(
+              onPressed: close,
+              semanticLabel: size.width > 520 * scale
+                  ? null
+                  : (busy ? 'Run in background' : 'Close'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (size.width > 520 * scale) ...[
+                    Text(
+                      busy ? 'Run in background' : 'Close',
+                      style: const TextStyle(color: Arcane.imageInk),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  const Icon(LucideIcons.x, size: 18, color: Arcane.imageInk),
                 ],
-                const Icon(LucideIcons.x, size: 18, color: Arcane.imageInk),
-              ],
+              ),
             ),
-          ),
-        ],
+            const WindowCaptionButtons(),
+          ],
+        ),
       ),
     );
     final progress = Column(

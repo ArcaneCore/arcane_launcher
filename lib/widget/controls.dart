@@ -176,8 +176,7 @@ class ArcaneButton extends StatelessWidget {
       minHeight: quiet ? 34 : 39,
       border: switch (tone) {
         ButtonTone.secondary => Arcane.stroke(cs),
-        ButtonTone.primary when onPressed != null =>
-          cs.dark ? const Color(0xffffe3b8) : const Color(0xffd6a15c),
+        ButtonTone.primary when onPressed != null => const Color(0xffffe3b8),
         _ => null,
       },
       padding: EdgeInsets.symmetric(

@@ -25,13 +25,12 @@ class LaunchArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Arcane.of(context).colorScheme.dark;
     final compact = MediaQuery.sizeOf(context).aspectRatio < 1.2;
     return Stack(
       fit: StackFit.expand,
       children: [
         Image.asset(
-          dark ? 'asset/frost.png' : 'asset/gateway.png',
+          'asset/frost.png',
           fit: BoxFit.cover,
           alignment: const Alignment(.65, -.80),
           excludeFromSemantics: true,
@@ -60,14 +59,8 @@ class LaunchArtwork extends StatelessWidget {
               end: Alignment.centerRight,
               stops: const [0, .44, .74],
               colors: [
-                Arcane.dusk.withValues(alpha: dark ? .53 : .83),
-                Arcane.dusk.withValues(
-                  alpha: compact
-                      ? .69
-                      : dark
-                      ? .27
-                      : .51,
-                ),
+                Arcane.dusk.withValues(alpha: .53),
+                Arcane.dusk.withValues(alpha: compact ? .69 : .27),
                 Arcane.dusk.withValues(alpha: compact ? .63 : 0),
               ],
             ),

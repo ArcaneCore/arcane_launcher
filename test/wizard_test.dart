@@ -10,7 +10,6 @@ import 'package:arcane_launcher/feature/installation/wizard_layout.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/schema/server.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter/widgets.dart';
@@ -54,11 +53,6 @@ void main() {
       expect(find.text('Home'), findsNothing);
       expect(tester.getSize(find.byType(WizardLayout)), const Size(1280, 720));
       await app.capture(tester, 'source-setup');
-      await tester.runAsync(
-        () => app.get<SettingViewModel>().toggleBrightness(),
-      );
-      await tester.pumpAndSettle();
-      await app.capture(tester, 'source-light');
       tester.view.physicalSize = const Size(480, 400);
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

@@ -256,7 +256,7 @@ Future<void> showMigration(
                   const Hairline(height: 24),
                   if (plan.theme != null)
                     Text(
-                      'Theme · ${plan.theme!.darkMode ? "Dark" : "Light"} · #${plan.theme!.color.toRadixString(16)}',
+                      'Theme · #${plan.theme!.color.toRadixString(16)}',
                     ),
                   for (final s in plan.servers) ...[
                     const SizedBox(height: 12),

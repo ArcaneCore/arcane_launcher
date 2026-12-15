@@ -7,7 +7,6 @@ import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/page/setting/component/licenses.dart';
 import 'package:arcane_launcher/schema/setting.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
@@ -73,34 +72,32 @@ void main() {
       return a > b ? a / b : b / a;
     }
 
-    for (final dark in [false, true]) {
-      for (final seed in [
-        const Color(SettingEntity.defaultColor),
-        ...ArcanePalette.accents,
+    for (final seed in [
+      const Color(SettingEntity.defaultColor),
+      ...ArcanePalette.accents,
+    ]) {
+      final cs = Arcane.theme(seed).colorScheme;
+      for (final color in [
+        cs.primary,
+        cs.onSurface,
+        cs.onSurfaceVariant,
+        Arcane.positive(cs),
+        Arcane.caution(cs),
+        cs.error,
       ]) {
-        final cs = Arcane.theme(seed, dark: dark).colorScheme;
-        for (final color in [
-          cs.primary,
-          cs.onSurface,
-          cs.onSurfaceVariant,
-          Arcane.positive(cs),
-          Arcane.caution(cs),
-          cs.error,
+        for (final fill in [
+          cs.surface,
+          cs.surfaceContainerLow,
+          cs.surfaceContainerLowest,
         ]) {
-          for (final fill in [
-            cs.surface,
-            cs.surfaceContainerLow,
-            cs.surfaceContainerLowest,
-          ]) {
-            expect(
-              contrast(color, fill),
-              greaterThanOrEqualTo(4.5),
-              reason: '$seed · $color on $fill',
-            );
-          }
+          expect(
+            contrast(color, fill),
+            greaterThanOrEqualTo(4.5),
+            reason: '$seed · $color on $fill',
+          );
         }
-        expect(contrast(cs.primary, cs.onPrimary), greaterThanOrEqualTo(4.5));
       }
+      expect(contrast(cs.primary, cs.onPrimary), greaterThanOrEqualTo(4.5));
     }
     expect(contrast(Arcane.gold, Arcane.onGold), greaterThanOrEqualTo(4.5));
   });
@@ -115,10 +112,7 @@ void main() {
       var saves = 0;
       await tester.pumpWidget(
         DesktopApp(
-          theme: Arcane.theme(
-            const Color(SettingEntity.defaultColor),
-            dark: true,
-          ),
+          theme: Arcane.theme(const Color(SettingEntity.defaultColor)),
           home: SizedBox.expand(
             child: ConfigForm(
               document: doc,
@@ -235,13 +229,8 @@ void main() {
         await app.capture(tester, 'environment');
         await tester.tap(find.text('Appearance'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Light mode').last);
-        await until(
-          tester,
-          () => !app.get<SettingViewModel>().setting.darkMode,
-        );
-        await tester.pumpAndSettle();
-        await app.capture(tester, 'settings-light');
+        expect(find.text('Light mode'), findsNothing);
+        expect(find.text('Dark mode'), findsNothing);
         await tester.tap(find.text('Instances'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'instances');

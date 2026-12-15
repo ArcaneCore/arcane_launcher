@@ -10,10 +10,7 @@ class SettingEntity {
     return SettingEntity(
       id: map['id'] as int?,
       color: map['color'] as int? ?? defaultColor,
-      darkMode:
-          map['dark_mode'] == null ||
-          map['dark_mode'] == true ||
-          map['dark_mode'] == 1,
+      darkMode: true,
     );
   }
 

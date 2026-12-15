@@ -287,25 +287,6 @@ class _AppearanceState extends State<_Appearance> {
         children: [
           Row(
             children: [
-              for (final dark in [false, true]) ...[
-                if (dark) const SizedBox(width: 18),
-                Expanded(
-                  child: _ModePreview(
-                    dark: dark,
-                    selected: settings.darkMode == dark,
-                    onTap: () {
-                      if (settings.darkMode != dark) {
-                        runAction(context, vm.toggleBrightness);
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const Hairline(height: 46),
-          Row(
-            children: [
               Expanded(
                 child: Text('Accent color', style: theme.textTheme.titleLarge),
               ),
@@ -373,87 +354,4 @@ class _AppearanceState extends State<_Appearance> {
       );
     },
   );
-}
-
-class _ModePreview extends StatelessWidget {
-  const _ModePreview({
-    required this.dark,
-    required this.selected,
-    required this.onTap,
-  });
-  final bool dark, selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final theme = Arcane.of(context);
-    final cs = theme.colorScheme;
-    return Pressable(
-      onPressed: onTap,
-      selected: selected,
-      child: AnimatedContainer(
-        duration: feedbackTime(context),
-        decoration: BoxDecoration(
-          borderRadius: Arcane.panelRadius,
-          border: Border.all(
-            width: 2,
-            color: selected ? cs.primary : cs.outlineVariant,
-          ),
-        ),
-        padding: const EdgeInsets.all(4),
-        child: ClipRRect(
-          borderRadius: Arcane.controlRadius,
-          child: Stack(
-            alignment: Alignment.bottomLeft,
-            children: [
-              AspectRatio(
-                aspectRatio: 1.75,
-                child: Image.asset(
-                  dark ? 'asset/frost.png' : 'asset/gateway.png',
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                ),
-              ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x00071020),
-                        Color(0x26071020),
-                        Color(0xf9071020),
-                      ],
-                      stops: [0, .53, 1],
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        dark ? 'Dark mode' : 'Light mode',
-                        style: theme.textTheme.titleMedium.copyWith(
-                          color: Arcane.imageInk,
-                        ),
-                      ),
-                    ),
-                    if (selected)
-                      const Icon(
-                        LucideIcons.circleCheck,
-                        size: 18,
-                        color: Arcane.gold,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

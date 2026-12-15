@@ -5,7 +5,6 @@ import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/catalog/source_editor.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/schema/server.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -128,7 +127,6 @@ repository:
         await manager.publish(
           await manager.preview(SourceType.local, root.path),
         );
-        await app.get<SettingViewModel>().toggleBrightness();
       });
       await app.open(tester);
       await tap(tester, 'Install from source');

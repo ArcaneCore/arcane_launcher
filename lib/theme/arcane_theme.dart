@@ -5,31 +5,30 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 export 'package:cupertino_ui/cupertino_ui.dart';
 
 class ArcanePalette {
-  ArcanePalette(Color seed, this.dark) : primary = _accent(seed, dark);
+  ArcanePalette(Color seed) : primary = _accent(seed);
 
-  final bool dark;
-  Brightness get brightness => dark ? Brightness.dark : Brightness.light;
+  Brightness get brightness => Brightness.dark;
   final Color primary;
-  Color get onPrimary => dark ? black : white;
-  Color get surface => Color(dark ? 0xff122238 : 0xffffffff);
-  Color get surfaceContainerLowest => Color(dark ? 0xff071220 : 0xfff6f1e8);
-  Color get surfaceContainerLow => Color(dark ? 0xff0c1a2c : 0xfffbf8f1);
-  Color get surfaceContainerHigh => Color(dark ? 0xff1c3049 : 0xffefe6d8);
-  Color get surfaceContainerHighest => Color(dark ? 0xff30445e : 0xffe1d6c4);
-  Color get onSurface => Color(dark ? 0xfff8f6f0 : 0xff25201b);
-  Color get onSurfaceVariant => Color(dark ? 0xffb6c7da : 0xff62594e);
-  Color get outline => Color(dark ? 0xff8b9fb8 : 0xff817563);
-  Color get outlineVariant => Color(dark ? 0xff2c4059 : 0xffe4dace);
-  Color get error => Color(dark ? 0xffff9591 : 0xffb0242a);
-  Color get onError => dark ? black : white;
+  Color get onPrimary => black;
+  Color get surface => const Color(0xff122238);
+  Color get surfaceContainerLowest => const Color(0xff071220);
+  Color get surfaceContainerLow => const Color(0xff0c1a2c);
+  Color get surfaceContainerHigh => const Color(0xff1c3049);
+  Color get surfaceContainerHighest => const Color(0xff30445e);
+  Color get onSurface => const Color(0xfff8f6f0);
+  Color get onSurfaceVariant => const Color(0xffb6c7da);
+  Color get outline => const Color(0xff8b9fb8);
+  Color get outlineVariant => const Color(0xff2c4059);
+  Color get error => const Color(0xffff9591);
+  Color get onError => black;
   Color get errorContainer =>
       Color.alphaBlend(error.withValues(alpha: .10), surface);
   Color get onErrorContainer => error;
 
-  Color get field => dark ? surfaceContainerLowest : surface;
-  Color get brass => dark ? Arcane.gold : const Color(0xff814915);
-  Color get edge => dark ? const Color(0x425e92bd) : const Color(0x48876435);
-  String get scene => dark ? 'asset/frost.png' : 'asset/gateway.png';
+  Color get field => surfaceContainerLowest;
+  Color get brass => Arcane.gold;
+  Color get edge => const Color(0x425e92bd);
+  String get scene => 'asset/frost.png';
 
   /// A quiet reading surface over the scene. Popovers must also work over text.
   BoxDecoration plate({bool floating = false}) => BoxDecoration(
@@ -39,9 +38,7 @@ class ArcanePalette {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        (dark ? surface : surfaceContainerLow).withValues(
-          alpha: floating ? 1 : .965,
-        ),
+        surface.withValues(alpha: floating ? 1 : .965),
         surfaceContainerLowest.withValues(alpha: floating ? 1 : .93),
       ],
     ),
@@ -54,14 +51,13 @@ class ArcanePalette {
 
   // Preserve the RGB accents saved in older portable profiles. Adjust only
   // their presentation, aiming for contrast on both raised and inset surfaces.
-  static Color _accent(Color seed, bool dark) {
+  static Color _accent(Color seed) {
     final opaque = seed.withValues(alpha: 1);
     for (var i = 0; i < 20; i++) {
-      final color = Color.lerp(opaque, dark ? white : black, i / 20)!;
-      final luminance = color.computeLuminance();
-      if (dark ? luminance >= .33 : luminance <= .125) return color;
+      final color = Color.lerp(opaque, white, i / 20)!;
+      if (color.computeLuminance() >= .33) return color;
     }
-    return dark ? white : black;
+    return white;
   }
 
   static const accents = [
@@ -139,7 +135,7 @@ class DesktopApp extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) {
-    final data = theme ?? Arcane.theme(Arcane.gold, dark: true);
+    final data = theme ?? Arcane.theme(Arcane.gold);
     final cs = data.colorScheme;
     return CupertinoApp(
       title: title,
@@ -215,12 +211,8 @@ abstract final class Arcane {
       : width < 960
       ? 24
       : 32;
-  static Color positive(ArcanePalette cs) => cs.brightness == Brightness.dark
-      ? const Color(0xff68dcb0)
-      : const Color(0xff006c4b);
-  static Color caution(ArcanePalette cs) => cs.brightness == Brightness.dark
-      ? const Color(0xffffca82)
-      : const Color(0xff8d5000);
+  static Color positive(ArcanePalette cs) => const Color(0xff68dcb0);
+  static Color caution(ArcanePalette cs) => const Color(0xffffca82);
   static List<BoxShadow> shadow(ArcanePalette cs) => [
     BoxShadow(
       blurRadius: 24,
@@ -229,8 +221,7 @@ abstract final class Arcane {
     ),
   ];
 
-  static DesktopTheme theme(Color accent, {required bool dark}) =>
-      DesktopTheme(ArcanePalette(accent, dark));
+  static DesktopTheme theme(Color accent) => DesktopTheme(ArcanePalette(accent));
   static DesktopTheme of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Scope>()!.theme;
 }

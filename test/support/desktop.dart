@@ -165,8 +165,6 @@ class DesktopFixture {
     await tester.runAsync(() async {
       final context = tester.element(find.byType(CupertinoApp).first);
       await precacheImage(const AssetImage('asset/frost.png'), context);
-      if (!context.mounted) return;
-      await precacheImage(const AssetImage('asset/gateway.png'), context);
     });
     await tester.pumpAndSettle();
   }

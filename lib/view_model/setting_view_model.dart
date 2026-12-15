@@ -26,9 +26,5 @@ class SettingViewModel {
     _setting.value = value;
   }
 
-  Future<void> updateColor(int color) =>
-      _save(SettingEntity(color: color, darkMode: setting.darkMode));
-
-  Future<void> toggleBrightness() =>
-      _save(SettingEntity(color: setting.color, darkMode: !setting.darkMode));
+  Future<void> updateColor(int color) => _save(SettingEntity(color: color));
 }

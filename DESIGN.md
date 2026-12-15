@@ -40,8 +40,8 @@ Windows x64 · 全应用界面规范
 
 ## 3. 视觉与交互检查
 
-- 所有页面共用[月夜雪山](asset/frost.png)和[日照石门](asset/gateway.png)。切换页面时保持导航、场景裁切和标题起点稳定。操作放在相应内容附近，右上方保留月亮或石门的轮廓。
-- 深色阅读面板从 `#122238` 过渡到 `#071220`，浅色面板从 `#FBF8F1` 过渡到 `#F6F1E8`。浮层使用不透明底色。弹窗的标题、主体、操作区分开排版。主体可以滚动，主要操作保持可见。任务抽屉和弹窗打开时将背景轻微虚化。
+- 所有页面共用[月夜雪山](asset/frost.png)。切换页面时保持导航、场景裁切和标题起点稳定。操作放在相应内容附近，右上方保留月亮的轮廓。
+- 深色阅读面板从 `#122238` 过渡到 `#071220`。浮层使用不透明底色。弹窗的标题、主体、操作区分开排版。主体可以滚动，主要操作保持可见。弹窗打开时将背景轻微虚化。
 - 导航、品牌和主要操作使用 `#FFD590`，按钮文字为 `#21190F`。用户选择的强调色用于焦点、选择和切换状态。危险操作明确写出将移除的对象，回车默认取消。兼容已保存的 Arcane blue 和自定义色值。
 - 所有页面标题、区域标题和对话框标题使用 Georgia。控件和正文使用 Segoe UI，中文回退到 Microsoft YaHei UI。日志、路径和标识符使用 Consolas，计数与时长使用等宽数字。桌面图标、顶栏和关于窗口使用同一枚 A 标志。
 - 宽窗按首页的 6.2% 留出左右边距，最高 108 个逻辑像素，管理页内容最大宽度 1440。小于 1050 时边距依次缩减到 32、24、16。章节目录、控制台侧栏、设置侧栏的内容宽度阈值分别为 855、895、810，随字号缩放。
@@ -64,7 +64,7 @@ flutter build windows --release --no-pub
 
 | 检查 | 复核截图 |
 | --- | --- |
-| 空实例、只读、两套主题、启动选项 | `empty`、`unconfigured`、`home`、`light`、`launch-menu` |
+| 空实例、只读、启动选项 | `empty`、`unconfigured`、`home`、`launch-menu` |
 | 服务页暂停后缩小，再切回原窗口 | `console`、`console-compact` |
 | 长中英文名称、125% 和 150% 缩放 | `scale-1.25`、`scale-1.5`、`scale-1.0` |
 | 说明只关联对应字段，窄窗仍可筛选和保存 | `sections`、`config`、`minimum-config` |
@@ -72,8 +72,8 @@ flutter build windows --release --no-pub
 | 登记实例、工具、弹窗与设置 | `instances`、`new-instance`、`new-small`、`tools`、`new-tool`、`settings` |
 | 实例详情、实例表单和路径 | `instance`、`edit-instance`、`advanced`、`missing-name`、`portable-paths` |
 | 工具、移除确认和错误反馈 | `tools-empty`、`missing-program`、`edit-tool`、`remove-tool`、`unregister` |
-| 辅助窗口和两种外观 | `about`、`licenses`、`settings-light`、`accents` |
-| 全窗口安装向导 | `setup`、`source-setup`、`source-light`、`setup-small`、`zip-review`、`directory`、`report`、`extract` |
+| 辅助窗口与强调色 | `about`、`licenses`、`accents` |
+| 全窗口安装向导 | `setup`、`source-setup`、`setup-small`、`zip-review`、`directory`、`report`、`extract` |
 | 安装、构建与任务复核 | `review-install`、`review-build`、`environment-check`、`task-log`、`missing-dependency` |
 
 ### 全应用验收 · 2026-12-15

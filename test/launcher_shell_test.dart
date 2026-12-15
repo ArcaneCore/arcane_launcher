@@ -79,13 +79,8 @@ void main() {
       await tester.tap(find.text('Database client'));
       await until(tester, () => app.programs.launched.isNotEmpty);
       expect(app.programs.launched.single, app.apps.applications.first.path);
-      await tester.runAsync(
-        () => app.get<SettingViewModel>().toggleBrightness(),
-      );
-      await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(1280, 720);
       await tester.pumpAndSettle();
-      await app.capture(tester, 'light');
       expect(tester.takeException(), isNull);
     },
   );
@@ -109,9 +104,8 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(DesktopPanel), findsNothing);
-    await tester.tap(find.byIcon(LucideIcons.sun));
-    await tester.pumpAndSettle();
-    expect(app.get<SettingViewModel>().setting.darkMode, isFalse);
+    expect(find.byIcon(LucideIcons.sun), findsNothing);
+    expect(find.byIcon(LucideIcons.moon), findsNothing);
     expect(app.root.listSync(), isEmpty);
   });
 
@@ -596,10 +590,8 @@ void main() {
         tester,
         () => theme.setting.color == const Color(0xff009688).toARGB32(),
       );
-      await tester.tap(find.byIcon(LucideIcons.sun));
-      await until(tester, () => !theme.setting.darkMode);
       await tester.runAsync(theme.fetch);
-      expect(theme.setting.darkMode, isFalse);
+      expect(theme.setting.darkMode, isTrue);
       expect(theme.setting.color, const Color(0xff009688).toARGB32());
     },
   );

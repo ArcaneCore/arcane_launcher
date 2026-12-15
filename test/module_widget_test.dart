@@ -11,7 +11,6 @@ import 'package:arcane_launcher/feature/modules/requirements.dart';
 import 'package:arcane_launcher/feature/modules/selection.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:flutter/services.dart';
@@ -160,7 +159,6 @@ repository: {url: https://github.com/mod-playerbots/mod-playerbots.git, branch: 
       expect(readModules(root)!['mod-extra']!['enabled'], true);
       expect(find.textContaining('Deployed unknown'), findsOneWidget);
       await app.capture(t, 'module-selection');
-      await t.runAsync(() => app.get<SettingViewModel>().toggleBrightness());
       t.view.physicalSize = const Size(480, 400);
       t.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);

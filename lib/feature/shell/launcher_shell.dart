@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:arcane_launcher/feature/instance/instance_info.dart';
 import 'package:arcane_launcher/feature/shell/instance_picker.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
@@ -11,9 +13,8 @@ import 'package:arcane_launcher/page/setting/setting.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
-import 'package:arcane_launcher/widget/run_action.dart';
+import 'package:arcane_launcher/widget/window_chrome.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
@@ -191,11 +192,11 @@ class _Navigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
-    final dark = theme.brightness == Brightness.dark;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     final width = MediaQuery.sizeOf(context).width;
     final home = current == LauncherSection.home;
-    final full = width >= scale * 1000;
+    final full =
+        width >= scale * (Platform.isMacOS || Platform.isWindows ? 1060 : 1000);
     final compact = width < 720 || width < scale * 540;
     const ink = ArcanePalette.white;
     const muted = Color(0xffd8e1ec);
@@ -244,14 +245,17 @@ class _Navigation extends StatelessWidget {
       );
     }
 
-    return ColoredBox(
-      color: ArcanePalette.transparent,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 8 : 28,
-          vertical: compact ? 8 : 12,
-        ),
-        child: Row(
+    return WindowDragArea(
+      child: ColoredBox(
+        color: ArcanePalette.transparent,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            windowLeadingInset(compact: compact),
+            compact ? 8 : 12,
+            Platform.isWindows ? 12 : (compact ? 8 : 28),
+            compact ? 8 : 12,
+          ),
+          child: Row(
           children: [
             if (!compact) ...[
               CustomPaint(
@@ -343,17 +347,10 @@ class _Navigation extends StatelessWidget {
                 color: const Color(0x44ffffff),
               ),
             tab(LauncherSection.settings),
-            ArcaneIconButton(
-              semanticLabel: dark ? 'Light mode' : 'Dark mode',
-              ink: muted,
-              icon: Icon(dark ? LucideIcons.sun : LucideIcons.moon),
-              onPressed: () => runAction(
-                context,
-                GetIt.instance<SettingViewModel>().toggleBrightness,
-              ),
-            ),
+            const WindowCaptionButtons(),
           ],
         ),
+      ),
       ),
     );
   }
