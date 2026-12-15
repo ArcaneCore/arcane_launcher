@@ -173,9 +173,7 @@ class _PortableNoticeState extends State<PortableNotice> {
   void initState() {
     super.initState();
     final store = GetIt.instance<YamlStore>();
-    if (store.readOnlyReason != null ||
-        store.exists(YamlStore.index) ||
-        store.exists(YamlStore.settings)) {
+    if (store.readOnlyReason != null || store.exists(YamlStore.index)) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -250,14 +248,8 @@ Future<void> showMigration(
                 children: [
                   DetailRow('Import from', plan.directory, mono: true),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Original YAML files and system preferences will be kept.',
-                  ),
+                  const Text('Original YAML files will be kept.'),
                   const Hairline(height: 24),
-                  if (plan.theme != null)
-                    Text(
-                      'Theme · #${plan.theme!.color.toRadixString(16)}',
-                    ),
                   for (final s in plan.servers) ...[
                     const SizedBox(height: 12),
                     Text(

@@ -5,7 +5,6 @@ import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/page/setting/component/licenses.dart';
-import 'package:arcane_launcher/schema/setting.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:arcane_launcher/widget/controls.dart';
@@ -65,40 +64,35 @@ void main() {
     });
   });
 
-  test('text and status colors remain legible with every accent', () {
+  test('text and status colors remain legible in the dark theme', () {
     double contrast(Color first, Color second) {
       final a = first.computeLuminance() + .05;
       final b = second.computeLuminance() + .05;
       return a > b ? a / b : b / a;
     }
 
-    for (final seed in [
-      const Color(SettingEntity.defaultColor),
-      ...ArcanePalette.accents,
+    final cs = Arcane.theme().colorScheme;
+    for (final color in [
+      cs.primary,
+      cs.onSurface,
+      cs.onSurfaceVariant,
+      Arcane.positive(cs),
+      Arcane.caution(cs),
+      cs.error,
     ]) {
-      final cs = Arcane.theme(seed).colorScheme;
-      for (final color in [
-        cs.primary,
-        cs.onSurface,
-        cs.onSurfaceVariant,
-        Arcane.positive(cs),
-        Arcane.caution(cs),
-        cs.error,
+      for (final fill in [
+        cs.surface,
+        cs.surfaceContainerLow,
+        cs.surfaceContainerLowest,
       ]) {
-        for (final fill in [
-          cs.surface,
-          cs.surfaceContainerLow,
-          cs.surfaceContainerLowest,
-        ]) {
-          expect(
-            contrast(color, fill),
-            greaterThanOrEqualTo(4.5),
-            reason: '$seed · $color on $fill',
-          );
-        }
+        expect(
+          contrast(color, fill),
+          greaterThanOrEqualTo(4.5),
+          reason: '$color on $fill',
+        );
       }
-      expect(contrast(cs.primary, cs.onPrimary), greaterThanOrEqualTo(4.5));
     }
+    expect(contrast(cs.primary, cs.onPrimary), greaterThanOrEqualTo(4.5));
     expect(contrast(Arcane.gold, Arcane.onGold), greaterThanOrEqualTo(4.5));
   });
 
@@ -112,7 +106,7 @@ void main() {
       var saves = 0;
       await tester.pumpWidget(
         DesktopApp(
-          theme: Arcane.theme(const Color(SettingEntity.defaultColor)),
+          theme: Arcane.theme(),
           home: SizedBox.expand(
             child: ConfigForm(
               document: doc,
@@ -223,14 +217,12 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         await openSection(tester, LauncherSection.settings);
+        expect(find.text('Appearance'), findsNothing);
+        expect(find.text('Manage instances'), findsOneWidget);
         await tester.tap(find.text('Environment'));
         await tester.pumpAndSettle();
         expect(find.byType(DesktopPanel), findsNothing);
         await app.capture(tester, 'environment');
-        await tester.tap(find.text('Appearance'));
-        await tester.pumpAndSettle();
-        expect(find.text('Light mode'), findsNothing);
-        expect(find.text('Dark mode'), findsNothing);
         await tester.tap(find.text('Instances'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'instances');
@@ -305,12 +297,13 @@ void main() {
 
         await openSection(tester, LauncherSection.settings);
         expect(find.text('Keyboard shortcuts'), findsNothing);
+        expect(find.text('Appearance'), findsNothing);
         await tester.tap(find.text('Portable paths'));
         await tester.pumpAndSettle();
         expect(find.byType(DesktopPanel), findsNothing);
         expect(find.text('Launcher folder'), findsOneWidget);
         await app.capture(tester, 'portable-paths');
-        await tester.tap(find.text('Appearance'));
+        await tester.tap(find.text('Instances'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('About'));
         await tester.pumpAndSettle();
@@ -328,14 +321,7 @@ void main() {
         await dismiss();
         expect(find.text('Licenses'), findsOneWidget);
         await dismiss();
-        expect(find.text('Theme').hitTestable(), findsOneWidget);
-        await tester.tap(find.text('All colors'));
-        await tester.pumpAndSettle();
-        expect(byLabel('Arcane blue'), findsOneWidget);
-        expect(byLabel('Arcane gold'), findsOneWidget);
-        await app.capture(tester, 'accents');
-        await tester.tap(find.text('Instances'));
-        await tester.pumpAndSettle();
+        expect(find.text('Manage instances').hitTestable(), findsOneWidget);
         await tester.tap(byLabel('Unregister'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'unregister');

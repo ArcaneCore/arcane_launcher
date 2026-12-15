@@ -14,7 +14,6 @@ class YamlStore {
   YamlStore([PortablePaths? paths]) : paths = paths ?? PortablePaths();
 
   static const index = 'config/instances.yaml';
-  static const settings = 'config/settings.yaml';
   static const applications = 'config/applications.yaml';
   static const environment = 'config/environment.yaml';
   static const sources = 'config/sources.yaml';
@@ -38,7 +37,6 @@ class YamlStore {
   static void _checkTarget(String name) {
     if (const {
       index,
-      settings,
       applications,
       environment,
       sources,

@@ -22,7 +22,6 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Configuration** — edit World, Auth and module files in Basic, Full or Source view. Review masked changes, compare local templates and keep a backup before saving
 - **Backups & recovery** — create per-instance restore points, inspect masked diffs, recover interrupted changes and select verified files for cleanup
 - **External tools** — manage local program shortcuts and pin favorites to Home
-- **Theming** — dark theme with selectable accent colors. New profiles start with Arcane gold
 
 ## Screens
 
@@ -35,7 +34,7 @@ Use **Switch instance** beside Play on Home or the instance picker on management
 | **Instance info** or **Source & paths** | Inspect paths, manage modules, review source updates and deploy verified candidates |
 | **Configuration** | Filter, edit and save the selected server's files |
 | **External tools** | Launch, pin, edit or remove shortcuts |
-| **Settings** | Instances, appearance, build environment, extension sources and portable paths |
+| **Settings** | Instances, build environment, extension sources and portable paths |
 
 Only available destinations are shown. Press **Enter** in the instance picker to select the first match, and **Esc** to dismiss dialogs and menus. Save configuration drafts before closing the launcher.
 
@@ -146,7 +145,6 @@ The folder containing `arcane_launcher.exe` is the launcher root, even when a sh
 
 | File | Contents |
 | --- | --- |
-| `config/settings.yaml` | Theme accent color |
 | `config/environment.yaml` | Preferred build tool folders for each source instance and the shared environment |
 | `storage/tasks/`, `logs/tasks/` | Environment, build and deployment task records and rotating logs |
 | `storage/versions/` | Per-instance source approvals, remote observations and candidate receipts |

@@ -42,7 +42,7 @@ class ServiceControl extends StatelessWidget {
       final info = manager.state(id, kind);
       final status = info.status;
       final cs = onArtwork
-          ? ArcanePalette(Arcane.gold)
+          ? const ArcanePalette()
           : Arcane.of(context).colorScheme;
       final running = manager.owns(id, kind);
       final observed = status == ServiceStatus.observing;

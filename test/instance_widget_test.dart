@@ -7,7 +7,6 @@ import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
-import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
@@ -44,10 +43,7 @@ void main() {
   late Directory temp;
   setUp(() {
     temp = Directory.systemTemp.createTempSync('Arcane widgets ');
-    Di.instance.ensureInitialized(
-      paths: PortablePaths(temp.path),
-      preferences: SharedPreferenceUtil(roamingDirectory: temp.path),
-    );
+    Di.instance.ensureInitialized(paths: PortablePaths(temp.path));
   });
 
   tearDown(() async {

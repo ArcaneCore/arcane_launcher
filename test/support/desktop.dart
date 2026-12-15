@@ -9,7 +9,6 @@ import 'package:arcane_launcher/schema/application.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/process_util.dart';
-import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
@@ -101,7 +100,6 @@ class DesktopFixture {
       paths: PortablePaths(root.path),
       processes: programs,
       platform: platform,
-      preferences: SharedPreferenceUtil(roamingDirectory: root.path),
     );
   }
 

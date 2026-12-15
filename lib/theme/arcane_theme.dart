@@ -5,10 +5,10 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 export 'package:cupertino_ui/cupertino_ui.dart';
 
 class ArcanePalette {
-  ArcanePalette(Color seed) : primary = _accent(seed);
+  const ArcanePalette();
 
   Brightness get brightness => Brightness.dark;
-  final Color primary;
+  Color get primary => Arcane.gold;
   Color get onPrimary => black;
   Color get surface => const Color(0xff122238);
   Color get surfaceContainerLowest => const Color(0xff071220);
@@ -48,39 +48,6 @@ class ArcanePalette {
   static const black = Color(0xff000000);
   static const white = Color(0xffffffff);
   static const transparent = Color(0x00000000);
-
-  // Preserve the RGB accents saved in older portable profiles. Adjust only
-  // their presentation, aiming for contrast on both raised and inset surfaces.
-  static Color _accent(Color seed) {
-    final opaque = seed.withValues(alpha: 1);
-    for (var i = 0; i < 20; i++) {
-      final color = Color.lerp(opaque, white, i / 20)!;
-      if (color.computeLuminance() >= .33) return color;
-    }
-    return white;
-  }
-
-  static const accents = [
-    Color(0xff4877ed),
-    Color(0xfff44336),
-    Color(0xffe91e63),
-    Color(0xff9c27b0),
-    Color(0xff673ab7),
-    Color(0xff3f51b5),
-    Color(0xff2196f3),
-    Color(0xff03a9f4),
-    Color(0xff00bcd4),
-    Color(0xff009688),
-    Color(0xff4caf50),
-    Color(0xff8bc34a),
-    Color(0xffcddc39),
-    Color(0xffffeb3b),
-    Color(0xffffc107),
-    Color(0xffff9800),
-    Color(0xffff5722),
-    Color(0xff795548),
-    Color(0xff607d8b),
-  ];
 }
 
 class DesktopTheme {
@@ -135,7 +102,7 @@ class DesktopApp extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) {
-    final data = theme ?? Arcane.theme(Arcane.gold);
+    final data = theme ?? Arcane.theme();
     final cs = data.colorScheme;
     return CupertinoApp(
       title: title,
@@ -221,7 +188,7 @@ abstract final class Arcane {
     ),
   ];
 
-  static DesktopTheme theme(Color accent) => DesktopTheme(ArcanePalette(accent));
+  static DesktopTheme theme() => DesktopTheme(const ArcanePalette());
   static DesktopTheme of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Scope>()!.theme;
 }

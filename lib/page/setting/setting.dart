@@ -3,21 +3,15 @@ import 'package:arcane_launcher/feature/environment/environment_dialog.dart';
 import 'package:arcane_launcher/page/setting/component/licenses.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
-import 'package:arcane_launcher/schema/setting.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
-import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry;
-import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:signals/signals_flutter.dart';
 
 enum _Section {
-  appearance('Appearance', 'Theme', LucideIcons.palette),
   instances('Instances', 'Manage instances', LucideIcons.layers),
   environment('Environment', 'Environment', LucideIcons.wrench),
   catalog('Extension sources', 'Extension sources', LucideIcons.library),
@@ -36,7 +30,7 @@ class SettingPage extends StatefulWidget {
 }
 
 class _SettingPageState extends State<SettingPage> {
-  _Section section = _Section.appearance;
+  _Section section = _Section.instances;
   @override
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
@@ -108,7 +102,6 @@ class _SettingPageState extends State<SettingPage> {
       about,
     ];
     Widget content() => switch (section) {
-      _Section.appearance => const _Appearance(),
       _Section.instances => const ServersPage(),
       _Section.environment => const EnvironmentView(),
       _Section.catalog => const CatalogView(),
@@ -235,123 +228,4 @@ class _SettingPageState extends State<SettingPage> {
       ),
     );
   }
-}
-
-class _Appearance extends StatefulWidget {
-  const _Appearance();
-
-  @override
-  State<_Appearance> createState() => _AppearanceState();
-}
-
-class _AppearanceState extends State<_Appearance> {
-  bool expanded = false;
-  static const _colors = [
-    'Arcane gold',
-    'Arcane blue',
-    'Red',
-    'Pink',
-    'Purple',
-    'Deep purple',
-    'Indigo',
-    'Blue',
-    'Light blue',
-    'Cyan',
-    'Teal',
-    'Green',
-    'Light green',
-    'Lime',
-    'Yellow',
-    'Amber',
-    'Orange',
-    'Deep orange',
-    'Brown',
-    'Blue grey',
-  ];
-  @override
-  Widget build(BuildContext context) => SignalBuilder(
-    builder: (context) {
-      final vm = GetIt.instance<SettingViewModel>();
-      final settings = vm.setting;
-      final colors = [
-        const Color(SettingEntity.defaultColor),
-        ...ArcanePalette.accents,
-      ];
-      final theme = Arcane.of(context);
-      final cs = theme.colorScheme;
-      final selected = colors.indexWhere(
-        (color) => color.toARGB32() == settings.color,
-      );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('Accent color', style: theme.textTheme.titleLarge),
-              ),
-              Text(
-                selected < 0 ? 'Custom' : _colors[selected],
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final (index, color) in colors.indexed)
-                if (expanded ||
-                    index == selected ||
-                    const {0, 1, 5, 9, 10, 17, 19}.contains(index))
-                  ArcaneIconButton(
-                    semanticLabel: _colors[index],
-                    selected: selected == index,
-                    icon: Container(
-                      width: 30,
-                      height: 30,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          width: 2,
-                          color: index == selected
-                              ? cs.onSurface
-                              : ArcanePalette.transparent,
-                        ),
-                      ),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                        ),
-                        child: index == selected
-                            ? Icon(
-                                LucideIcons.check,
-                                color: color.computeLuminance() > .32
-                                    ? ArcanePalette.black
-                                    : ArcanePalette.white,
-                                size: 14,
-                              )
-                            : null,
-                      ),
-                    ),
-                    onPressed: () => runAction(
-                      context,
-                      () => vm.updateColor(color.toARGB32()),
-                    ),
-                  ),
-              ArcaneButton(
-                tone: ButtonTone.quiet,
-                onPressed: () => setState(() => expanded = !expanded),
-                child: Text(expanded ? 'Fewer colors' : 'All colors'),
-              ),
-            ],
-          ),
-        ],
-      );
-    },
-  );
 }

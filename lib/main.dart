@@ -7,9 +7,7 @@ import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:get_it/get_it.dart';
-import 'package:signals/signals_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() async {
@@ -28,7 +26,6 @@ Future<void> loadPortableState() async {
     store.recover,
     get<ServerViewModel>().fetch,
     get<ApplicationViewModel>().fetch,
-    get<SettingViewModel>().fetch,
     store.checkWritable,
   ]) {
     try {
@@ -51,18 +48,11 @@ class ArcaneLauncher extends StatelessWidget {
   const ArcaneLauncher({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return SignalBuilder(
-      builder: (context) {
-        final s = GetIt.instance.get<SettingViewModel>().setting;
-        return DesktopApp(
-          title: 'Arcane Launcher',
-          home: const LauncherShell(),
-          theme: Arcane.theme(Color(s.color)),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => DesktopApp(
+    title: 'Arcane Launcher',
+    home: const LauncherShell(),
+    theme: Arcane.theme(),
+  );
 }
 
 class WindowInitializer {

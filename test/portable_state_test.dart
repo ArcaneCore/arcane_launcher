@@ -7,31 +7,18 @@ import 'package:arcane_launcher/feature/instance/instance_repository.dart';
 import 'package:arcane_launcher/main.dart';
 import 'package:arcane_launcher/schema/application.dart';
 import 'package:arcane_launcher/schema/server.dart';
-import 'package:arcane_launcher/schema/setting.dart';
-import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/migration_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as p;
-
-class _Legacy extends SharedPreferenceUtil {
-  int reads = 0;
-  @override
-  Future<SettingEntity?> legacyTheme() async {
-    reads++;
-    return SettingEntity(color: 0xff123456, darkMode: true);
-  }
-}
 
 void main() {
   late Directory temp;
   late String root;
   late PortablePaths paths;
-  late _Legacy legacy;
   final get = GetIt.instance;
   File put(String path, String text) {
     final file = File(p.normalize(p.join(root, path)));
@@ -42,43 +29,18 @@ void main() {
   Future<void> boot() async {
     await get.reset();
     paths = PortablePaths(root);
-    Di.instance.ensureInitialized(paths: paths, preferences: legacy);
+    Di.instance.ensureInitialized(paths: paths);
     await loadPortableState();
   }
 
   setUp(() async {
     temp = Directory.systemTemp.createTempSync('Arcane P1 ');
     root = (Directory(p.join(temp.path, '便携 目录'))..createSync()).path;
-    legacy = _Legacy();
     await boot();
   });
   tearDown(() async {
     await get.reset();
     temp.deleteSync(recursive: true);
-  });
-
-  test('legacy theme is read without initializing preferences or blocking later YAML import', () async {
-    final prefs = SharedPreferenceUtil(
-      roamingDirectory: paths.inside('roaming'),
-    );
-    expect(await prefs.legacyTheme(), isNull);
-    expect(Directory(paths.inside('roaming')).existsSync(), isFalse);
-    final old = put(
-      'roaming/com.example/arcane_launcher/shared_preferences.json',
-      '{"flutter.color":42,"flutter.dark_mode":true}',
-    );
-    final before = old.readAsBytesSync();
-    expect((await prefs.legacyTheme())!.color, 42);
-    expect((await prefs.legacyTheme())!.darkMode, isTrue);
-    expect(old.readAsBytesSync(), before);
-    final vm = get<MigrationViewModel>();
-    await vm.confirm((await vm.preview(root))!);
-    put('old/servers.yaml', '- id: 1\n  name: A\n  active: true\n');
-    final later = (await vm.preview(paths.inside('old')))!;
-    expect(later.theme, isNull);
-    await vm.confirm(later);
-    expect(vm.servers.activeServer.name, 'A');
-    expect(legacy.reads, 1);
   });
 
   test(
@@ -140,7 +102,7 @@ void main() {
       Link(p.join(root, 'config')).createSync(elsewhere.path);
       await expectLater(
         get<YamlStore>().commit({
-          YamlStore.settings: {'schema_version': 1},
+          YamlStore.applications: {'schema_version': 1, 'applications': []},
         }),
         throwsA(isA<FileSystemException>()),
       );
@@ -215,9 +177,7 @@ void main() {
     expect(oldApps.readAsBytesSync(), appBytes);
     expect(await migration.preview(root), isNull);
     await migration.confirm(preview);
-    expect(legacy.reads, 1);
 
-    await get<SettingViewModel>().updateColor(0xff445566);
     final initialCwd = Directory.current;
     final oldRoot = root;
     // Use the checkout volume as destination (D: on the Windows test host)
@@ -259,14 +219,11 @@ void main() {
       );
       expect(vm.activeServer.clientPath, p.normalize(client.path));
       expect(vm.servers.last.local, isFalse);
-      expect(get<SettingViewModel>().setting.darkMode, isTrue);
-      expect(get<SettingViewModel>().setting.color, 0xff445566);
       expect(
         get<ApplicationViewModel>().applications.single.path,
         paths.inside('tools/编辑 器.exe'),
       );
       expect(await get<MigrationViewModel>().preview(root), isNull);
-      expect(legacy.reads, 1);
       final rebound = p.join(temp.path, 'new client.exe');
       await vm.store(
         vm.activeServer.copyWith(clientPath: rebound, name: 'Renamed'),
@@ -350,11 +307,13 @@ void main() {
   test(
     'future version remains read-only while other records stay viewable',
     () async {
-      put(YamlStore.settings, 'schema_version: 1\ndark_mode: true\n');
+      await get<ApplicationViewModel>().store(
+        ApplicationEntity(name: 'Tool', path: paths.inside('tool.exe')),
+      );
       final file = put(YamlStore.index, 'schema_version: 100\ninstances: []');
       await boot();
       expect(get<YamlStore>().readOnlyReason, contains('instances.yaml'));
-      expect(get<SettingViewModel>().setting.darkMode, isTrue);
+      expect(get<ApplicationViewModel>().applications.single.name, 'Tool');
       await expectLater(
         get<ServerViewModel>().store(ServerEntity(name: 'New')),
         throwsStateError,
@@ -371,7 +330,6 @@ void main() {
     final obstruction = put('storage', 'regular file');
     await expectLater(vm.confirm(plan), throwsA(isA<FileSystemException>()));
     for (final path in [
-      YamlStore.settings,
       YamlStore.applications,
       YamlStore.index,
       'config/pending.json',

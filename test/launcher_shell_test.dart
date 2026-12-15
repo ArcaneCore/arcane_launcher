@@ -7,7 +7,6 @@ import 'package:arcane_launcher/model/service_activity.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/game_view_model.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/input.dart';
@@ -384,9 +383,6 @@ void main() {
     (tester) async {
       await tester.runAsync(app.tools);
       final store = app.get<YamlStore>();
-      await tester.runAsync(
-        () => app.get<SettingViewModel>().updateColor(0xff4877ed),
-      );
       await app.open(tester);
       await openSection(tester, LauncherSection.tools);
       expect(find.text('Search tools'), findsOneWidget);
@@ -567,7 +563,7 @@ void main() {
   );
 
   testWidgets(
-    'service failures stay visible and switching themes persists the accent',
+    'service failures stay visible and settings open directly to instances',
     (tester) async {
       await tester.runAsync(app.register);
       await app.open(tester);
@@ -584,15 +580,8 @@ void main() {
       await tester.tap(find.byIcon(LucideIcons.settings));
       await tester.pumpAndSettle();
       await app.capture(tester, 'settings');
-      final theme = app.get<SettingViewModel>();
-      await tester.tap(byLabel('Teal'));
-      await until(
-        tester,
-        () => theme.setting.color == const Color(0xff009688).toARGB32(),
-      );
-      await tester.runAsync(theme.fetch);
-      expect(theme.setting.darkMode, isTrue);
-      expect(theme.setting.color, const Color(0xff009688).toARGB32());
+      expect(find.text('Manage instances'), findsOneWidget);
+      expect(find.text('Appearance'), findsNothing);
     },
   );
 }
