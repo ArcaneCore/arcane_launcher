@@ -90,7 +90,6 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
                           ArcaneButton(
                             tone: ButtonTone.primary,
                             onPressed: () => _edit(context),
-                            icon: const Icon(LucideIcons.plus, size: 17),
                             child: const Text('Add tool'),
                           ),
                         ],
@@ -180,7 +179,6 @@ class _Tool extends StatelessWidget {
           onPressed: missing
               ? null
               : () => runAction(context, () => vm.launch(app)),
-          icon: const Icon(LucideIcons.arrowUpRight, size: 16),
           child: const Text('Launch'),
         ),
         const SizedBox(width: 8),
@@ -269,21 +267,12 @@ class PinnedTools extends StatelessWidget {
             child: Pressable(
               onPressed: first ? () => _edit(context) : onManage,
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(LucideIcons.plus, size: 16, color: muted),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      first ? 'Add a quick tool' : 'Pin tools to Home',
-                      style: const TextStyle(
-                        color: Arcane.imageInk,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Text(
+                first ? 'Add a quick tool' : 'Pin tools to Home',
+                style: const TextStyle(
+                  color: Arcane.imageInk,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           );
@@ -301,31 +290,18 @@ class PinnedTools extends StatelessWidget {
               Pressable(
                 onPressed: () => runAction(context, () => vm.launch(app)),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 180),
-                        child: Text(
-                          app.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Arcane.imageInk,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(
+                    app.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Arcane.imageInk,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 6),
-                    const Icon(
-                      LucideIcons.arrowUpRight,
-                      color: muted,
-                      size: 14,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             if (apps.length > 5)

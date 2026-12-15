@@ -132,7 +132,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Detected'), findsOneWidget);
       expect(find.text('generic · prebuilt'), findsOneWidget);
-      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(get<ServerViewModel>().servers, isEmpty);
       expect(get<YamlStore>().exists(YamlStore.index), isFalse);

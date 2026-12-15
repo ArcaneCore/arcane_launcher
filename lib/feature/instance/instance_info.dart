@@ -85,7 +85,6 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
             PageHeading(LauncherSection.instance.title(server)),
             if (server.local && server.root.isNotEmpty)
               ArcaneButton(
-                icon: const Icon(LucideIcons.history, size: 16),
                 onPressed: () => showPanel<void>(
                   context: context,
                   builder: (_) => RecoveryPanel(server: server.copyWith()),
@@ -96,7 +95,6 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: ArcaneButton(
-                  icon: const Icon(LucideIcons.blocks, size: 16),
                   onPressed: () async {
                     final create = await showPanel<bool>(
                       context: context,
@@ -128,7 +126,6 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
                   ? ButtonTone.secondary
                   : ButtonTone.primary,
               onPressed: () => showServerEditor(context, server: server),
-              icon: const Icon(LucideIcons.pencil, size: 16),
               child: const Text('Edit instance'),
             );
             final mode = Wrap(
@@ -304,7 +301,6 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
                 'Paths',
                 action: ArcaneButton(
                   tone: ButtonTone.quiet,
-                  icon: const Icon(LucideIcons.refreshCw, size: 16),
                   onPressed: () => setState(() => _evidence = _inspect()),
                   child: const Text('Recheck paths'),
                 ),

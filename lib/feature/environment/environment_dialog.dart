@@ -60,7 +60,6 @@ class _EnvironmentViewState extends State<EnvironmentView> {
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: ArcaneButton(
                 tone: ButtonTone.primary,
-                icon: const Icon(LucideIcons.scanSearch),
                 onPressed: busy || !Platform.isWindows
                     ? null
                     : () => runAction(context, () async {

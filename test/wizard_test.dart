@@ -45,7 +45,7 @@ void main() {
     (tester) async {
       await app.open(tester, size: const Size(1280, 720));
       await openSection(tester, LauncherSection.settings);
-      await tester.tap(byLabel('Add instance'));
+      await tester.tap(find.text('Add instance'));
       await tester.pumpAndSettle();
       await app.capture(tester, 'setup');
       await tap(tester, 'Install from source');
@@ -114,6 +114,7 @@ void main() {
         },
       );
       await app.open(tester);
+      await tap(tester, 'Add instance');
       await tap(tester, 'Install from source');
       await tap(tester, 'Resume Frosthold');
       await tap(tester, 'Review setup');
@@ -147,6 +148,7 @@ void main() {
       final prior = tree(root.path);
       await app.open(tester);
       for (final cancel in [true, false]) {
+        await tap(tester, 'Add instance');
         await tap(tester, 'Import directory');
         await enter(tester, 'root', root.path);
         await app.capture(tester, 'directory');
@@ -195,6 +197,7 @@ void main() {
         ..writeAsBytesSync(ZipEncoder().encode(archive));
       final root = p.join(app.root.path, 'Local');
       await app.open(tester, size: const Size(1280, 720));
+      await tap(tester, 'Add instance');
       await tap(tester, 'Local ZIP');
       await enter(tester, 'archive', zip.path);
       await enter(tester, 'root', root);

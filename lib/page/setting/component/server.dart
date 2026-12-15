@@ -83,14 +83,12 @@ class ServersPage extends StatelessWidget {
                 children: [
                   ArcaneButton(
                     tone: ButtonTone.primary,
-                    icon: const Icon(LucideIcons.plus),
                     onPressed: () => openWizard(context),
                     child: const Text('Add instance'),
                   ),
                   if (!vm.repository.migrated)
                     ArcaneButton(
                       tone: ButtonTone.quiet,
-                      icon: const Icon(LucideIcons.fileInput),
                       onPressed: () => showMigration(context),
                       child: const Text('Import legacy settings'),
                     ),
@@ -318,7 +316,6 @@ class _ServerFormState extends State<ServerForm> {
               onPressed: scanning
                   ? null
                   : () => _schedule('root', immediate: true),
-              icon: const Icon(LucideIcons.refreshCw),
               child: const Text('Recheck paths'),
             ),
           ),
@@ -389,10 +386,7 @@ class _ServerFormState extends State<ServerForm> {
               expanded: expanded,
               child: ArcaneButton(
                 tone: ButtonTone.quiet,
-                icon: Icon(
-                  expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                ),
-                child: const Text('Advanced'),
+                child: Text(expanded ? 'Hide advanced' : 'Advanced'),
                 onPressed: () => setState(() => expanded = !expanded),
               ),
             ),
@@ -780,14 +774,14 @@ class _ServerFormState extends State<ServerForm> {
       await vm.store(
         server,
         register: register,
-        activate: widget.report != null,
+        activate: widget.layout != null,
       );
       committed = true;
     });
     if (!mounted) return;
     setState(() => saving = false);
     if (saved && committed) {
-      if (widget.report != null) {
+      if (widget.layout != null) {
         Navigator.pop(context, true);
       } else {
         Navigator.pop(context);

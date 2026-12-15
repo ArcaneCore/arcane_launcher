@@ -327,8 +327,7 @@ class _CatalogViewState extends State<CatalogView> {
                 ArcaneButton(
                   tone: ButtonTone.quiet,
                   onPressed: () => setState(() => sourceFilter = null),
-                  icon: const Icon(LucideIcons.x, size: 16),
-                  child: Text('Source · $sourceFilter'),
+                  child: Text('Clear filter · $sourceFilter'),
                 ),
               if (!widget.selectEmulator)
                 Wrap(

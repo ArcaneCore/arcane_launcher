@@ -408,7 +408,6 @@ class _ConfigFormState extends State<ConfigForm> {
               if (wide)
                 ArcaneButton(
                   tone: ButtonTone.quiet,
-                  icon: const Icon(LucideIcons.files),
                   onPressed: widget.onTemplates,
                   child: const Text('Templates'),
                 )
@@ -530,7 +529,6 @@ class _ConfigFormState extends State<ConfigForm> {
                 Flexible(
                   child: ArcaneButton(
                     tone: ButtonTone.quiet,
-                    icon: const Icon(LucideIcons.x, size: 14),
                     onPressed: () => _filterRows(() => _section = null),
                     child: Text(
                       _section!.title,

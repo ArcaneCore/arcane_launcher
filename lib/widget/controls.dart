@@ -146,13 +146,11 @@ class ArcaneButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.child,
-    this.icon,
     this.autofocus = false,
     this.tone = ButtonTone.secondary,
   });
   final VoidCallback? onPressed;
   final Widget child;
-  final Widget? icon;
   final bool autofocus;
   final ButtonTone tone;
   @override
@@ -183,24 +181,14 @@ class ArcaneButton extends StatelessWidget {
         horizontal: quiet ? 9 : 17,
         vertical: quiet ? 7 : 8,
       ),
-      child: IconTheme.merge(
-        data: IconThemeData(color: fg, size: 16),
-        child: DefaultTextStyle(
-          style: theme.textTheme.titleSmall.copyWith(
-            color: fg,
-            fontWeight: tone == ButtonTone.primary
-                ? FontWeight.w700
-                : FontWeight.w600,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[icon!, const SizedBox(width: 7)],
-              Flexible(child: child),
-            ],
-          ),
+      child: DefaultTextStyle(
+        style: theme.textTheme.titleSmall.copyWith(
+          color: fg,
+          fontWeight: tone == ButtonTone.primary
+              ? FontWeight.w700
+              : FontWeight.w600,
         ),
+        child: child,
       ),
     );
   }

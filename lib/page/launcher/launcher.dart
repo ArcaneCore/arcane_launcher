@@ -1,12 +1,10 @@
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
-import 'package:arcane_launcher/feature/installation/wizard.dart';
 import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/feature/shell/instance_picker.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/model/service_information.dart';
 import 'package:arcane_launcher/page/setting/component/application.dart';
-import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
@@ -15,7 +13,6 @@ import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/service_tile.dart';
 import 'package:arcane_launcher/widget/start_button.dart';
 import 'package:get_it/get_it.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
 
 /// Keep the scene fixed as pages change. Shade the reading area below the title.
@@ -230,7 +227,6 @@ class _Identity extends StatelessWidget {
             ArcaneStartButton(server: server),
             _SceneAction(
               label: 'Switch instance',
-              icon: LucideIcons.chevronsUpDown,
               action: () => pickInstance(context),
             ),
           ],
@@ -241,13 +237,8 @@ class _Identity extends StatelessWidget {
 }
 
 class _SceneAction extends StatelessWidget {
-  const _SceneAction({
-    required this.label,
-    required this.icon,
-    required this.action,
-  });
+  const _SceneAction({required this.label, required this.action});
   final String label;
-  final IconData icon;
   final VoidCallback action;
 
   @override
@@ -257,22 +248,13 @@ class _SceneAction extends StatelessWidget {
     border: Arcane.imageInk.withValues(alpha: .35),
     minHeight: 50,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: Arcane.imageInk, size: 17),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Arcane.imageInk,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: Arcane.imageInk,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
     ),
   );
 }
@@ -290,7 +272,7 @@ class _Setup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          first ? 'Welcome to Arcane' : 'Choose an instance',
+          first ? 'Welcome to Arcane Launcher' : 'Choose an instance',
           style: Arcane.display(compact ? 38 : 64),
         ),
         const SizedBox(height: 16),
@@ -306,70 +288,14 @@ class _Setup extends StatelessWidget {
           runSpacing: 12,
           children: [
             LaunchAction(
-              label: first ? 'Import directory' : 'Choose instance',
-              icon: first ? LucideIcons.folderOpen : LucideIcons.layers,
-              onPressed: () => first
-                  ? openWizard(context, SetupMode.existing)
-                  : pickInstance(context),
+              label: first ? 'Add instance' : 'Choose instance',
+              onPressed: () =>
+                  first ? openWizard(context) : pickInstance(context),
             ),
-            if (first) ...[
-              _SceneAction(
-                label: 'Local ZIP',
-                icon: LucideIcons.archive,
-                action: () => openWizard(context, SetupMode.zip),
-              ),
-              _SceneAction(
-                label: 'Install from source',
-                icon: LucideIcons.gitBranch,
-                action: () => openWizard(context, SetupMode.source),
-              ),
-            ] else
+            if (!first)
               _SceneAction(
                 label: 'Add instance',
-                icon: LucideIcons.plus,
                 action: () => openWizard(context),
-              ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Wrap(
-          spacing: 22,
-          runSpacing: 6,
-          children: [
-            if (first)
-              Pressable(
-                onPressed: () => showServerEditor(context, clientOnly: true),
-                child: const Text(
-                  'Add client only',
-                  style: TextStyle(
-                    color: Arcane.imageInk,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            if (!vm.repository.migrated)
-              Pressable(
-                onPressed: () => showMigration(context),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Import legacy settings',
-                        style: TextStyle(
-                          color: Arcane.imageInk,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 7),
-                    Icon(
-                      LucideIcons.arrowRight,
-                      color: Arcane.imageInk,
-                      size: 15,
-                    ),
-                  ],
-                ),
               ),
           ],
         ),
@@ -405,7 +331,6 @@ class _ServiceDock extends StatelessWidget {
           children: [
             _SceneAction(
               label: 'Set up local services',
-              icon: LucideIcons.slidersHorizontal,
               action: () => showServerEditor(
                 context,
                 server: server,
@@ -415,23 +340,12 @@ class _ServiceDock extends StatelessWidget {
             Pressable(
               onPressed: open,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Service logs',
-                    style: TextStyle(
-                      color: Arcane.imageInk,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(width: 8),
-                  Icon(
-                    LucideIcons.arrowUpRight,
-                    size: 16,
-                    color: Arcane.imageInk,
-                  ),
-                ],
+              child: const Text(
+                'Service logs',
+                style: TextStyle(
+                  color: Arcane.imageInk,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -441,50 +355,37 @@ class _ServiceDock extends StatelessWidget {
     final console = Pressable(
       onPressed: open,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Service logs',
-                  style: TextStyle(
-                    color: Arcane.imageInk,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                SignalBuilder(
-                  builder: (context) {
-                    final ready = configured
-                        .where(
-                          (kind) =>
-                              manager.state(server.id, kind).status ==
-                              ServiceStatus.running,
-                        )
-                        .length;
-                    return Text(
-                      '$ready of ${configured.length} ready',
-                      style: const TextStyle(
-                        color: Color(0xffbdccda),
-                        fontSize: 13,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    );
-                  },
-                ),
-              ],
+          const Text(
+            'Service logs',
+            style: TextStyle(
+              color: Arcane.imageInk,
+              fontWeight: FontWeight.w600,
+              fontSize: 16,
             ),
           ),
-          const SizedBox(width: 16),
-          const Icon(
-            LucideIcons.arrowUpRight,
-            size: 18,
-            color: Arcane.imageInk,
+          const SizedBox(height: 5),
+          SignalBuilder(
+            builder: (context) {
+              final ready = configured
+                  .where(
+                    (kind) =>
+                        manager.state(server.id, kind).status ==
+                        ServiceStatus.running,
+                  )
+                  .length;
+              return Text(
+                '$ready of ${configured.length} ready',
+                style: const TextStyle(
+                  color: Color(0xffbdccda),
+                  fontSize: 13,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -560,11 +461,7 @@ class _RemoteDock extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Flexible(
-          child: _SceneAction(
-            label: 'View instance',
-            icon: LucideIcons.arrowRight,
-            action: onOpen,
-          ),
+          child: _SceneAction(label: 'View instance', action: onOpen),
         ),
       ],
     ),

@@ -93,11 +93,7 @@ class _LauncherShellState extends State<LauncherShell> {
           ),
           Column(
             children: [
-              _Navigation(
-                server: server,
-                current: current,
-                onSelect: _go,
-              ),
+              _Navigation(server: server, current: current, onSelect: _go),
               const PortableNotice(),
               Expanded(child: _workspace(server, current)),
             ],
@@ -256,101 +252,77 @@ class _Navigation extends StatelessWidget {
             compact ? 8 : 12,
           ),
           child: Row(
-          children: [
-            if (!compact) ...[
-              CustomPaint(
-                size: const Size.square(28),
-                painter: const ArcaneMark(Arcane.gold),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                'Arcane',
-                style: theme.textTheme.headlineSmall.copyWith(
-                  fontSize: 22,
-                  color: ink,
-                  letterSpacing: -.8,
+            children: [
+              if (!compact) ...[
+                CustomPaint(
+                  size: const Size.square(28),
+                  painter: const ArcaneMark(Arcane.gold),
                 ),
-              ),
-              SizedBox(width: full ? 38 : 14),
-            ],
-            for (final section in const [
-              LauncherSection.home,
-              LauncherSection.console,
-              LauncherSection.instance,
-              LauncherSection.config,
-              LauncherSection.tools,
-            ])
-              if (section.visible(server)) tab(section),
-            const SizedBox(width: 8),
-            Expanded(
-              child: home
-                  ? const SizedBox.shrink()
-                  : Align(
-                      alignment: Alignment.centerRight,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 182),
-                        child: Pressable(
-                          onPressed: () => pickInstance(context),
-                          border: const Color(0x50ffffff),
-                          fill: const Color(0x99071020),
-                          minHeight: 36,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
-                          ),
-                          child: Row(
-                            children: [
-                              if (!compact) ...[
-                                Icon(
-                                  LucideIcons.layers,
-                                  size: 15,
-                                  color: muted,
-                                ),
-                                const SizedBox(width: 9),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  server.id == null
-                                      ? 'Select an instance'
-                                      : server.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelLarge.copyWith(
-                                    color: ink,
+                SizedBox(width: full ? 38 : 14),
+              ],
+              for (final section in const [
+                LauncherSection.home,
+                LauncherSection.console,
+                LauncherSection.instance,
+                LauncherSection.config,
+                LauncherSection.tools,
+              ])
+                if (section.visible(server)) tab(section),
+              const SizedBox(width: 8),
+              Expanded(
+                child: home
+                    ? const SizedBox.shrink()
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 182),
+                          child: Pressable(
+                            onPressed: () => pickInstance(context),
+                            border: const Color(0x50ffffff),
+                            fill: const Color(0x99071020),
+                            minHeight: 36,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    server.id == null
+                                        ? 'Select an instance'
+                                        : server.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge.copyWith(
+                                      color: ink,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 5),
-                              const Icon(
-                                LucideIcons.chevronsUpDown,
-                                size: 14,
-                                color: muted,
-                              ),
-                            ],
+                                const SizedBox(width: 5),
+                                const Icon(
+                                  LucideIcons.chevronsUpDown,
+                                  size: 14,
+                                  color: muted,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-            ),
-            if (!home)
-              ArcaneIconButton(
-                semanticLabel: 'Add instance',
-                ink: muted,
-                icon: const Icon(LucideIcons.plus),
-                onPressed: () => openWizard(context),
               ),
-            if (!home && !compact)
-              Container(
-                height: 22,
-                width: 1,
-                margin: const EdgeInsets.symmetric(horizontal: 7),
-                color: const Color(0x44ffffff),
-              ),
-            tab(LauncherSection.settings),
-            const WindowCaptionButtons(),
-          ],
+              if (!home && !compact)
+                Container(
+                  height: 22,
+                  width: 1,
+                  margin: const EdgeInsets.symmetric(horizontal: 7),
+                  color: const Color(0x44ffffff),
+                ),
+              tab(LauncherSection.settings),
+              const WindowCaptionButtons(),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

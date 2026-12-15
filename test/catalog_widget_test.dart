@@ -129,6 +129,7 @@ repository:
         );
       });
       await app.open(tester);
+      await tap(tester, 'Add instance');
       await tap(tester, 'Install from source');
       await tap(tester, 'Choose emulator');
       expect(find.text('AzerothCore').hitTestable(), findsNWidgets(2));

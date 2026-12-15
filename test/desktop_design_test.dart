@@ -226,7 +226,7 @@ void main() {
         await tester.tap(find.text('Instances'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'instances');
-        await tester.tap(byLabel('Add instance'));
+        await tester.tap(find.text('Add instance'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Enter paths manually'));
         await tester.pumpAndSettle();
@@ -237,7 +237,7 @@ void main() {
           findsOneWidget,
         );
         await app.capture(tester, 'new-instance');
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
@@ -280,7 +280,8 @@ void main() {
         expect(find.text('Add tool').hitTestable(), findsOneWidget);
         expect(app.apps.applications, isEmpty);
 
-        await tester.tap(byLabel('Add instance'));
+        await openSection(tester, LauncherSection.settings);
+        await tester.tap(find.text('Add instance'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Enter paths manually'));
         await tester.pumpAndSettle();
@@ -293,7 +294,9 @@ void main() {
         tester.testTextInput.enterText('New instance');
         await tester.pumpAndSettle();
         expect(find.text('Enter an instance name.'), findsNothing);
-        await dismiss();
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
 
         await openSection(tester, LauncherSection.settings);
         expect(find.text('Keyboard shortcuts'), findsNothing);
@@ -437,8 +440,8 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       await app.open(tester, size: const Size(480, 400));
-      await openSection(tester, LauncherSection.instance);
-      await tester.tap(byLabel('Add instance'));
+      await openSection(tester, LauncherSection.settings);
+      await tester.tap(find.text('Add instance'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Enter paths manually'));
       await tester.pumpAndSettle();
@@ -446,8 +449,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Save').hitTestable(), findsOneWidget);
       await app.capture(tester, 'new-small');
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(byLabel('Close'));
       await tester.pumpAndSettle();
+      await openSection(tester, LauncherSection.instance);
       await tester.ensureVisible(find.text('Build options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Build options'));

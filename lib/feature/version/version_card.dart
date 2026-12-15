@@ -333,7 +333,6 @@ class _VersionCardState extends State<VersionCard> {
                 children: [
                   ArcaneButton(
                     tone: ButtonTone.primary,
-                    icon: const Icon(LucideIcons.refreshCw),
                     onPressed: busy
                         ? null
                         : () => runAction(context, () async {

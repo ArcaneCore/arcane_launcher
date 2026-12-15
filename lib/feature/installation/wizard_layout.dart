@@ -69,19 +69,16 @@ class WizardLayout extends StatelessWidget {
                   ? null
                   : (busy ? 'Run in background' : 'Close'),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (size.width > 520 * scale) ...[
-                    Text(
+              child: size.width > 520 * scale
+                  ? Text(
                       busy ? 'Run in background' : 'Close',
                       style: const TextStyle(color: Arcane.imageInk),
+                    )
+                  : const Icon(
+                      LucideIcons.x,
+                      size: 18,
+                      color: Arcane.imageInk,
                     ),
-                    const SizedBox(width: 12),
-                  ],
-                  const Icon(LucideIcons.x, size: 18, color: Arcane.imageInk),
-                ],
-              ),
             ),
             const WindowCaptionButtons(),
           ],
@@ -210,7 +207,6 @@ class WizardLayout extends StatelessWidget {
                     ArcaneButton(
                       tone: ButtonTone.quiet,
                       onPressed: back,
-                      icon: const Icon(LucideIcons.chevronLeft, size: 16),
                       child: const Text('Back'),
                     ),
                   if (back != null) const SizedBox(width: 10),
