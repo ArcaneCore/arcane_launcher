@@ -49,7 +49,7 @@ class DesktopPanel extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    final cs = Arcane.of(context).colorScheme;
+    final plate = Arcane.of(context).colorScheme.plate(floating: true);
     return SafeArea(
       child: Padding(
         padding: MediaQuery.viewInsetsOf(context) + const EdgeInsets.all(16),
@@ -57,9 +57,12 @@ class DesktopPanel extends StatelessWidget {
           child: Semantics(
             scopesRoute: true,
             explicitChildNodes: true,
-            child: DecoratedBox(
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              padding: plate.padding,
               decoration: BoxDecoration(
-                borderRadius: Arcane.panelRadius,
+                borderRadius: plate.borderRadius,
+                gradient: plate.gradient,
                 boxShadow: [
                   BoxShadow(
                     color: ArcanePalette.black.withValues(alpha: .24),
@@ -68,11 +71,12 @@ class DesktopPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: cs.plate(floating: true),
-                child: child,
+              // Paint above the header and footer where they meet the corners.
+              foregroundDecoration: BoxDecoration(
+                borderRadius: plate.borderRadius,
+                border: plate.border,
               ),
+              child: child,
             ),
           ),
         ),

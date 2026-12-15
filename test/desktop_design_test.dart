@@ -9,8 +9,10 @@ import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/menu.dart';
 import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,6 +20,49 @@ import 'support/desktop.dart';
 
 void main() {
   setUpAll(desktopFonts);
+
+  testWidgets('opaque panel content leaves all four rounded borders visible', (
+    tester,
+  ) async {
+    final boundary = GlobalKey();
+    await tester.pumpWidget(
+      DesktopApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 96,
+            child: RepaintBoundary(
+              key: boundary,
+              child: const DesktopPanel(
+                child: SizedBox.expand(
+                  child: ColoredBox(color: ArcanePalette.white),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final panel = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(boundary),
+    );
+    await tester.runAsync(() async {
+      final image = await panel.toImage(pixelRatio: 4);
+      addTearDown(image.dispose);
+      final pixels = (await image.toByteData())!;
+      int pixel(int x, int y) => pixels.getUint32(4 * (y * image.width + x));
+
+      // At 4x, sample halfway through the stroke at 45° on each 12px corner.
+      const edge = 16 * 4;
+      const corner = edge + 15;
+      final stroke = pixel(image.width ~/ 2, edge + 2);
+      for (final x in [corner, image.width - 1 - corner]) {
+        for (final y in [corner, image.height - 1 - corner]) {
+          expect(pixel(x, y), stroke, reason: 'corner at ($x, $y)');
+        }
+      }
+    });
+  });
 
   test('text and status colors remain legible with every accent', () {
     double contrast(Color first, Color second) {
