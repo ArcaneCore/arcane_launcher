@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/environment/dependency_installer.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/environment/package_cache.dart';
@@ -54,6 +55,7 @@ class Di {
         DependencyInstaller(PackageCache(root), WindowsToolchain(root)),
       ),
     );
+    final catalog = get.registerSingleton(CatalogManager(environment));
     final apps = get.registerSingleton(ApplicationViewModel(store, process));
     final settings = get.registerSingleton(SettingViewModel(store));
     get.registerSingleton(ServerDiscovery());
@@ -76,7 +78,7 @@ class Di {
     get.registerSingleton(InstallationManager(environment, manager));
     get.registerSingleton(MysqldViewModel(servers, manager));
     get.registerSingleton(
-      VersionManager(environment, manager),
+      VersionManager(environment, manager, catalog: catalog),
       dispose: (versions) => versions.dispose(),
     );
     get.registerSingleton(AuthServerViewModel(servers, manager));

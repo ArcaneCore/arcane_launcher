@@ -123,6 +123,14 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
                   DetailRow('Realm', server.realmList, mono: true),
                 if (server.hasSource)
                   DetailRow('Source policy', server.sourcePolicy),
+                if (server.hasSource && server.catalog != null) ...[
+                  DetailRow('Installed from', server.catalog!.key, mono: true),
+                  DetailRow(
+                    'Original repository',
+                    '${server.catalog!.repository} · ${server.catalog!.branch}',
+                    mono: true,
+                  ),
+                ],
               ],
             );
             final summary = ArcaneCard(

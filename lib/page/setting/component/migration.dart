@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
@@ -14,6 +15,7 @@ import 'package:arcane_launcher/widget/tag.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:path/path.dart' as p;
 
 void showPortablePaths(BuildContext context) {
   final vm = GetIt.instance<MigrationViewModel>();
@@ -43,6 +45,11 @@ void showPortablePaths(BuildContext context) {
   }
   for (final app in vm.apps.applications) {
     check('Apps · ${app.name}', app.path);
+  }
+  for (final source in GetIt.instance<CatalogManager>().sources) {
+    if (p.isAbsolute(source.address)) {
+      check('Catalog · ${source.id}', source.address);
+    }
   }
   final environment = GetIt.instance<EnvironmentManager>();
   for (final (id, name) in [

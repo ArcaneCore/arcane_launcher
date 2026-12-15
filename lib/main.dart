@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/di.dart';
+import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/feature/version/version_manager.dart';
@@ -54,6 +55,7 @@ Future<void> loadPortableState() async {
         'Read-only · ${store.paths.root}\n${errors.join('\n')}';
   }
   await get<EnvironmentManager>().load();
+  await get<CatalogManager>().load();
   get<VersionManager>().start();
 }
 

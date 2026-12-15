@@ -17,6 +17,7 @@ class YamlStore {
   static const settings = 'config/settings.yaml';
   static const applications = 'config/applications.yaml';
   static const environment = 'config/environment.yaml';
+  static const sources = 'config/sources.yaml';
   static const _journal = 'config/pending.json';
   static final _id = RegExp(r'^[a-zA-Z0-9_-]{1,80}$');
 
@@ -35,7 +36,13 @@ class YamlStore {
   bool exists(String name) => _file(name).existsSync();
 
   static void _checkTarget(String name) {
-    if (const {index, settings, applications, environment}.contains(name)) {
+    if (const {
+      index,
+      settings,
+      applications,
+      environment,
+      sources,
+    }.contains(name)) {
       return;
     }
     final parts = name.split('/');

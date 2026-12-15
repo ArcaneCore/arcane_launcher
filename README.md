@@ -12,6 +12,7 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Real-time logs** — switch between services, pause or scroll back, copy selected output, jump to the latest line and open the original log
 - **Instance isolation on Windows** — verifies the host, instance, executable, PID, creation time and listening port before reusing a service. Reopens a managed session after the launcher exits. Unknown listeners remain observation-only
 - **Full-window setup** — build AzerothCore from Git, unpack a local ZIP or review an existing server directory
+- **Resource catalog** — browse the bundled definitions and AzerothCore Catalogue offline, preview Git, HTTPS and local sources, and choose a compatible Fork for a new instance
 - **Data extraction** — refresh maps, DBC, cameras, vmaps and mmaps from a local game client with matching tools
 - **Automatic discovery** — pick the server and client directories to detect programs, configs and logs. Fill in missing paths under **Advanced**
 - **Multiple instances** — find an installation by name, version, mode, directory or realm from any page
@@ -31,10 +32,16 @@ Use **Switch instance** beside Play on Home or the instance picker on management
 | Alt+2 | **Instance info** or **Source & paths** — inspect paths, review source updates and deploy verified candidates |
 | Alt+3 | **Configuration** — filter, edit and save the selected server's files |
 | Alt+4 | **External tools** — launch, pin, edit or remove shortcuts |
-| Alt+5 | **Settings** — instances, appearance, build environment, portable paths and keyboard shortcuts |
+| Alt+5 | **Settings** — instances, appearance, build environment, extension sources, portable paths and keyboard shortcuts |
 | Alt+6 | **Console** — select a local service, inspect its output, pause or resume following logs |
 
 Only available destinations are shown. Use **Ctrl+I** to search instances, **Enter** to select the first match, **Ctrl+N** to add an instance and **Ctrl+J** to open Activity. Use **Ctrl+F** in tools or configuration, **Ctrl+S** in editors and **Esc** to dismiss a dialog. Save configuration drafts before closing the launcher.
+
+### Resource catalog
+
+Open **Settings → Extension sources**. Refresh the official listings once for offline browsing, or choose **Add source** and point to a [v1 catalog](docs/catalog_design.md) in a local directory, a Git repository or an HTTPS index. Check the source and review changes before saving. A failed refresh leaves the last verified snapshot available.
+
+Use **Install from source → Choose emulator** to select a definition. **Fetch & review** shows the exact checkout and enabled modules before **Build instance**. Listings never grant permission to run code. Changing a catalog repository or branch pauses automatic builds for affected instances. Existing checkouts keep their own origin.
 
 ## Tech Stack
 
@@ -57,6 +64,7 @@ lib/
 ├── main.dart                  # Entry: window init, DI setup, data preloading
 ├── di.dart                    # get_it registration
 ├── core/                      # Executable-relative paths, task queue, process and log handling
+├── feature/catalog/           # Source review, manifest validation, offline cache and resource browser
 ├── feature/environment/       # Pinned dependencies, verified cache, installation and task UI
 ├── emulator/                  # Read-only inspection and service preflight
 ├── feature/installation/      # Setup wizard, new databases, template generation and data extraction

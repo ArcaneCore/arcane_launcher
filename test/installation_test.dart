@@ -481,7 +481,21 @@ RealmID = 1
         modules: {'mod-test': InstallSource(paths.inside('module'), 'main')},
       );
       db = _Database(plan.server);
-      await success(manager.build(plan));
+      plan.server.catalog = CatalogBinding(
+        'test/emulators/core',
+        plan.source.url,
+        'main',
+        'sample',
+      );
+      await success(manager.build(plan, previewOnly: true));
+      final proof = manager.pending.single['checkout'];
+      expect(proof['commit'], hasLength(40));
+      expect(proof['modules']['mod-test']['commit'], hasLength(40));
+      expect(manager.pending.single['build'], isNull);
+      final mismatch = manager.build(plan, reviewed: 'stale');
+      await queue.wait(mismatch);
+      expect(mismatch.error, contains('Reviewed checkout'));
+      await success(manager.build(plan, reviewed: taskDigest(proof)));
       final saved = Setup.read(manager.pending.single);
       expect(() => manager.review(saved), throwsStateError);
       expect(Directory(paths.inside('fresh/core')).existsSync(), isFalse);
@@ -530,6 +544,7 @@ RealmID = 1
       expect(tools, hasLength(4));
       expect((await verifiedDeployment(resumed.server))!['manifest'], c.hash);
       expect(env.servers.activeServer.mode, InstanceMode.source);
+      expect(env.servers.activeServer.catalog!.key, 'test/emulators/core');
       expect(services.busy(resumed.id), isFalse);
       expect(manager.pending, isEmpty);
     },

@@ -28,6 +28,10 @@ class InstallSource {
         'Use an HTTPS Git URL without credentials or a local repository.',
       );
     }
+    validateBranch(branch);
+  }
+
+  static void validateBranch(String branch) {
     if (!RegExp(r'^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$').hasMatch(branch) ||
         branch.contains('..') ||
         branch

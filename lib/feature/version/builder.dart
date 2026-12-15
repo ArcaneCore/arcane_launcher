@@ -27,11 +27,19 @@ class BuildRequest {
   final BuildTarget target;
   final bool local, clean, regenerate;
   final int jobs;
-  Json get options => {
-    'configuration': 'RelWithDebInfo',
+  static const _options = {
     'SCRIPTS': 'static',
     'MODULES': 'static',
     'TOOLS_BUILD': 'all',
+  };
+  static const definition = {
+    'system': 'cmake',
+    'configuration': 'RelWithDebInfo',
+    'options': _options,
+  };
+  Json get options => {
+    'configuration': definition['configuration'],
+    ..._options,
     'WITHOUT_GIT': '1',
   };
 }
@@ -63,6 +71,7 @@ class CandidateBuilder {
     SourceState state, {
     bool automatic = false,
     bool Function(Candidate candidate)? validReceipt,
+    void Function()? checkApproval,
   }) async {
     final ctx = repo.context;
     final s = repo.server;
@@ -164,6 +173,7 @@ class CandidateBuilder {
       ...moduleOptions,
     };
     Future<void> run(List<String> arguments) async {
+      checkApproval?.call();
       await runTool(
         ctx,
         cmake,

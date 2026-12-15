@@ -1,3 +1,4 @@
+import 'package:arcane_launcher/feature/catalog/catalog_panel.dart';
 import 'package:arcane_launcher/feature/environment/environment_dialog.dart';
 import 'package:arcane_launcher/page/setting/component/licenses.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
@@ -67,6 +68,11 @@ class _SettingPageState extends State<SettingPage> {
         margin: const EdgeInsets.symmetric(vertical: 16),
       ),
       option(LucideIcons.wrench, 'Environment', () => showEnvironment(context)),
+      option(
+        LucideIcons.library,
+        'Extension sources',
+        () => showCatalog(context),
+      ),
       option(
         LucideIcons.folderOpen,
         'Portable paths',

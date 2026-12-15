@@ -33,6 +33,7 @@ class Setup {
     'root': server.root,
     'url': source.url,
     'branch': source.branch,
+    if (server.catalog != null) 'catalog': server.catalog!.toJson(),
     'modules': {
       for (final m in modules.entries) m.key: [m.value.url, m.value.branch],
     },
@@ -48,6 +49,13 @@ class Setup {
       throw StateError('Enter a name and destination.');
     }
     source.validate();
+    final binding = server.catalog;
+    if (binding != null &&
+        (binding.repository != source.url || binding.branch != source.branch)) {
+      throw StateError(
+        'Catalog definition and installation source do not match.',
+      );
+    }
     final names = <String>{};
     for (final m in modules.entries) {
       if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(m.key) ||
@@ -67,6 +75,7 @@ class Setup {
     required String name,
     required String root,
     required InstallSource source,
+    CatalogBinding? catalog,
     Map<String, InstallSource> modules = const {},
     String client = '',
     List<int> ports = const [3306, 3724, 8085],
@@ -79,6 +88,7 @@ class Setup {
       name: name,
       mode: InstanceMode.source,
       sourcePolicy: 'managed',
+      catalog: catalog,
       adapter: 'azerothcore',
       sourcePath: paths.inside('code'),
       buildPath: paths.inside('.arcane/workspace/local/build'),
@@ -104,6 +114,9 @@ class Setup {
       name: data['name'],
       root: data['root'],
       source: InstallSource(data['url'], data['branch']),
+      catalog: data['catalog'] == null
+          ? null
+          : CatalogBinding.read(data['catalog']),
       id: data['id'],
       client: data['client'],
       ports: List<int>.from(data['ports']),
@@ -229,7 +242,8 @@ class InstallationManager {
     resources: {
       'source:${taskDigest(PortablePaths.key(s.root))}',
       'environment:${s.id}',
-      if (action == 'Build new instance') 'environment:$shared',
+      if (action == 'Build new instance' || action == 'Review new checkout')
+        'environment:$shared',
     },
     run: work,
   );
@@ -248,97 +262,132 @@ class InstallationManager {
     });
   }
 
-  TaskRecord build(Setup input) {
+  TaskRecord build(Setup input, {bool previewOnly = false, String? reviewed}) {
     final setup = Setup(input.server.copyWith(), input.source, input.modules);
     final s = setup.server;
+    if (s.catalog != null && !previewOnly && reviewed == null) {
+      throw StateError('Review the catalog checkout before building.');
+    }
     final tools = {
       for (final c in Component.values) c: environment.result(shared, c),
     };
     if (tools.values.any((e) => e?.ready != true)) {
       throw StateError('Check all build tools first.');
     }
-    return _submit(s, 'Build new instance', setup.inputs, (ctx) async {
-      preflight(setup);
-      final chain = BuildTools.from(tools);
-      for (final c in Component.values) {
-        ctx.step('Rechecking ${c.title}');
-        final found = await environment.installer.tools.find(
-          c,
-          ctx,
-          selected: environment.preference(shared, c),
+    return _submit(
+      s,
+      previewOnly ? 'Review new checkout' : 'Build new instance',
+      [setup.inputs, reviewed],
+      (ctx) async {
+        preflight(setup);
+        final chain = BuildTools.from(tools);
+        for (final c in Component.values) {
+          ctx.step('Rechecking ${c.title}');
+          final found = await environment.installer.tools.find(
+            c,
+            ctx,
+            selected: environment.preference(shared, c),
+          );
+          if (!found.ready ||
+              found.path != chain[c]!.path ||
+              found.version != chain[c]!.version) {
+            throw StateError(
+              '${c.title} changed. Check the environment again.',
+            );
+          }
+        }
+        s.mysqldPath = p.join(
+          chain[Component.mysql]!.path,
+          'bin',
+          'mysqld.exe',
         );
-        if (!found.ready ||
-            found.path != chain[c]!.path ||
-            found.version != chain[c]!.version) {
-          throw StateError('${c.title} changed. Check the environment again.');
+        final path = s.root;
+        final previous = saved(path);
+        if (previous?['build'] != null) {
+          throw StateError('Already built. Resume the installation preview.');
         }
-      }
-      s.mysqldPath = p.join(chain[Component.mysql]!.path, 'bin', 'mysqld.exe');
-      final path = s.root;
-      final previous = saved(path);
-      if (previous?['build'] != null) {
-        throw StateError('Already built. Resume the installation preview.');
-      }
-      if (previous == null) {
-        checkDestination(path, 0);
-        Directory(path).createSync(recursive: true);
-        saveJson(instanceRoot(s), marker, {'id': s.id});
-      }
-      final root = instanceRoot(s);
-      final progress = <String, dynamic>{
-        ...?previous,
-        ...setup.inputs,
-        'id': setup.id,
-        'client': s.clientPath,
-        'ports': setup.ports,
-        'mysql': s.mysqldPath,
-      };
-      void checkpoint() => saveJson(queue.paths, _receipt(path), progress);
-      checkpoint();
-      final git = chain[Component.git]!.path;
-      for (final e in {
-        'code': setup.source,
-        for (final m in setup.modules.entries) 'code/modules/${m.key}': m.value,
-      }.entries) {
-        if (!Directory(root.inside(e.key)).existsSync()) {
-          await e.value.clone(ctx, git, root, e.key);
+        if (previous == null) {
+          checkDestination(path, 0);
+          Directory(path).createSync(recursive: true);
+          saveJson(instanceRoot(s), marker, {'id': s.id});
         }
-      }
-      final repo = SourceRepository(s, git, ctx);
-      ctx.step('Checking source and module identities');
-      final state = await repo.inspect();
-      void check(String url, String branch, InstallSource expected) {
-        final local = p.isAbsolute(expected.url);
-        if ((local ? !p.equals(url, expected.url) : url != expected.url) ||
-            branch != expected.branch) {
+        final root = instanceRoot(s);
+        final progress = <String, dynamic>{
+          ...?previous,
+          ...setup.inputs,
+          'id': setup.id,
+          'client': s.clientPath,
+          'ports': setup.ports,
+          'mysql': s.mysqldPath,
+        };
+        void checkpoint() => saveJson(queue.paths, _receipt(path), progress);
+        checkpoint();
+        final git = chain[Component.git]!.path;
+        for (final e in {
+          'code': setup.source,
+          for (final m in setup.modules.entries)
+            'code/modules/${m.key}': m.value,
+        }.entries) {
+          if (!Directory(root.inside(e.key)).existsSync()) {
+            await e.value.clone(ctx, git, root, e.key);
+          }
+        }
+        final repo = SourceRepository(s, git, ctx);
+        ctx.step('Checking source and module identities');
+        final state = await repo.inspect();
+        void check(String url, String branch, InstallSource expected) {
+          final local = p.isAbsolute(expected.url);
+          if ((local ? !p.equals(url, expected.url) : url != expected.url) ||
+              branch != expected.branch) {
+            throw StateError(
+              'Repository or branch changed. Check the checkout before retrying.',
+            );
+          }
+        }
+
+        check(state.core.origin, state.core.branch, setup.source);
+        for (final m in setup.modules.entries) {
+          final actual = state.modules[m.key];
+          if (actual == null || actual['enabled'] != true) {
+            throw StateError('Missing module sources · ${m.key}');
+          }
+          check(actual['repository'], actual['branch'], m.value);
+        }
+        if (state.core.dirty ||
+            state.modules.values.any((m) => m['dirty'] == true)) {
           throw StateError(
-            'Repository or branch changed. Check the checkout before retrying.',
+            'Unexpected local changes in new checkout. Inspect the source directory.',
           );
         }
-      }
-
-      check(state.core.origin, state.core.branch, setup.source);
-      for (final m in setup.modules.entries) {
-        final actual = state.modules[m.key];
-        if (actual == null || actual['enabled'] != true) {
-          throw StateError('Missing module sources · ${m.key}');
+        final proof = {
+          'digest': state.digest,
+          'commit': state.core.head,
+          'modules': {
+            for (final name in state.enabled) name: state.modules[name],
+          },
+        };
+        if (previewOnly) {
+          progress['checkout'] = proof;
+          checkpoint();
+          ctx.step('Review exact commits before building');
+          return;
         }
-        check(actual['repository'], actual['branch'], m.value);
-      }
-      if (state.core.dirty ||
-          state.modules.values.any((m) => m['dirty'] == true)) {
-        throw StateError(
-          'Unexpected local changes in new checkout. Inspect the source directory.',
-        );
-      }
-      final candidate = (await CandidateBuilder(
-        repo,
-        chain,
-        const BuildRequest(local: true),
-      ).build(state))!;
-      progress.addAll({'build': candidate.id, 'hash': candidate.hash});
-      checkpoint();
-    });
+        if (reviewed != null) {
+          requireMatch(
+            taskDigest(proof),
+            reviewed,
+            'Reviewed checkout and modules',
+          );
+        }
+        final candidate = (await CandidateBuilder(
+          repo,
+          chain,
+          const BuildRequest(local: true),
+        ).build(state))!;
+        progress.addAll({'build': candidate.id, 'hash': candidate.hash});
+        checkpoint();
+      },
+    );
   }
 
   Candidate review(Setup setup) {

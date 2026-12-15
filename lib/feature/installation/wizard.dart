@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/catalog/catalog.dart';
+import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
+import 'package:arcane_launcher/feature/catalog/catalog_panel.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_dialog.dart';
 import 'package:arcane_launcher/feature/environment/task_tile.dart';
@@ -51,6 +54,9 @@ class InstallationWizard extends StatefulWidget {
 
 class _InstallationWizardState extends State<InstallationWizard> {
   final manager = GetIt.instance<InstallationManager>();
+  final catalog = GetIt.instance<CatalogManager>();
+  CatalogBinding? binding;
+  Json? checkout;
   late final env = manager.environment;
   late final vm = env.servers;
   late SetupMode? mode = widget.initial;
@@ -80,8 +86,6 @@ class _InstallationWizardState extends State<InstallationWizard> {
     }
     final initial = {
       'name': 'AzerothCore',
-      'url': InstallSource.official,
-      'branch': 'master',
       'mysql': '3306',
       'auth': '3724',
       'world': '8085',
@@ -91,6 +95,8 @@ class _InstallationWizardState extends State<InstallationWizard> {
     };
     initial.forEach((key, value) => ctrl(key).text = value);
     modules = 0;
+    bind(catalog.lookup('arcane/emulators/azerothcore-wotlk')!);
+    checkout = null;
     index = 0;
     error = null;
     task = null;
@@ -101,6 +107,26 @@ class _InstallationWizardState extends State<InstallationWizard> {
     space = null;
     unpacked = false;
     locked = false;
+  }
+
+  void bind(CatalogEntry entry) {
+    final r = entry.resource;
+    binding = CatalogBinding(entry.key, r.repository!, r.branch!, r.digest);
+    ctrl('url').text = r.repository!;
+    ctrl('branch').text = r.branch!;
+  }
+
+  Future<void> chooseDefinition() async {
+    final choice = await showCatalog(context, selectEmulator: true);
+    if (mounted && choice != null) setState(() => bind(choice));
+  }
+
+  void checkBinding() {
+    if (binding != null &&
+        (binding!.repository != value('url') ||
+            binding!.branch != value('branch'))) {
+      setState(() => binding = null);
+    }
   }
 
   @override
@@ -197,6 +223,7 @@ class _InstallationWizardState extends State<InstallationWizard> {
       name: value('name'),
       root: path('root'),
       source: InstallSource(value('url'), value('branch')),
+      catalog: binding,
       modules: selected,
       ports: ports,
       client: path('client'),
@@ -217,6 +244,8 @@ class _InstallationWizardState extends State<InstallationWizard> {
       record = manager.saved(s.root) ?? record;
     }
     draft = Setup.read(record);
+    binding = draft!.server.catalog;
+    checkout = record['checkout'];
     locked = true;
     final restored = draft!;
     ctrl('root').text = s.root;
@@ -279,14 +308,22 @@ class _InstallationWizardState extends State<InstallationWizard> {
       case 2:
         draft = setup();
         draft!.validate();
-        final ok = await track(manager.build(draft!));
+        final reviewing = checkout == null;
+        final ok = await track(
+          manager.build(
+            draft!,
+            previewOnly: reviewing,
+            reviewed: reviewing ? null : taskDigest(checkout!),
+          ),
+        );
         if (!mounted) return;
         final record = manager.saved(draft!.server.root);
         if (record != null) {
           locked = true;
           draft = Setup.read(record);
+          checkout = ok ? record['checkout'] : null;
         }
-        if (ok) go(3);
+        if (ok) go(reviewing ? 2 : 3);
       case 3:
         draft = setup();
         candidate = manager.review(draft!);
@@ -327,6 +364,7 @@ class _InstallationWizardState extends State<InstallationWizard> {
     child: ArcaneInput(
       key: ValueKey(id),
       controller: ctrl(id),
+      onChanged: id == 'url' || id == 'branch' ? (_) => checkBinding() : null,
       placeholder: hint,
       autofocus: focus,
       trailing: file || directory
@@ -342,7 +380,10 @@ class _InstallationWizardState extends State<InstallationWizard> {
                           ?.files
                           .single
                           .path;
-                if (mounted && selected != null) ctrl(id).text = selected;
+                if (mounted && selected != null) {
+                  ctrl(id).text = selected;
+                  if (id == 'url') checkBinding();
+                }
               },
             )
           : null,
@@ -459,6 +500,13 @@ class _InstallationWizardState extends State<InstallationWizard> {
       case 0:
         return [
           ...savedBuilds(),
+          ActionRow(
+            title: const Text('Choose emulator'),
+            subtitle: Text(binding?.key ?? 'Custom repository'),
+            leading: const Icon(LucideIcons.library),
+            trailing: const Icon(LucideIcons.chevronRight, size: 18),
+            onTap: chooseDefinition,
+          ),
           field('name', 'Instance name', focus: true),
           field(
             'url',
@@ -496,56 +544,75 @@ class _InstallationWizardState extends State<InstallationWizard> {
       case 2:
         return [
           DetailRow(s!.name, s.root, mono: true),
+          if (binding != null)
+            DetailRow('Definition', binding!.key, mono: true),
           DetailRow(
             'AzerothCore',
             '${draft!.source.url} · ${draft!.source.branch}',
             mono: true,
           ),
           const Hairline(height: 22),
-          const Text(
-            'Optional modules are cloned into code/modules and compiled with this build.',
-          ),
-          for (var i = 0; i < modules; i++) ...[
-            const SizedBox(height: 14),
-            if (locked)
+          if (checkout != null) ...[
+            DetailRow('Core commit', checkout!['commit'], mono: true),
+            for (final m in (checkout!['modules'] as Map).entries)
               DetailRow(
-                value('module$i'),
-                '${value("repo$i")} · ${value("ref$i")}',
-              )
-            else ...[
-              field('module$i', 'Module folder'),
-              field(
-                'repo$i',
-                'Module repository',
-                directory: true,
-                hint: 'HTTPS URL or local Git folder',
+                m.key,
+                '${m.value["repository"]} · ${m.value["branch"]}\n${m.value["commit"] == "" ? m.value["digest"] : m.value["commit"]}',
+                mono: true,
               ),
-              field('ref$i', 'Module branch'),
-            ],
-          ],
-          if (!locked)
-            Wrap(
-              spacing: 12,
-              children: [
-                ArcaneButton(
-                  tone: ButtonTone.quiet,
-                  onPressed: () => setState(() {
-                    ctrl('ref$modules').text = 'master';
-                    modules++;
-                  }),
-                  child: const Text('Add module'),
+            if ((checkout!['modules'] as Map).isEmpty)
+              const Text('No enabled modules.'),
+          ] else ...[
+            const Text(
+              'Optional modules are cloned into code/modules and compiled with this build.',
+            ),
+            for (var i = 0; i < modules; i++) ...[
+              const SizedBox(height: 14),
+              if (locked)
+                DetailRow(
+                  value('module$i'),
+                  '${value("repo$i")} · ${value("ref$i")}',
+                )
+              else ...[
+                field('module$i', 'Module folder'),
+                field(
+                  'repo$i',
+                  'Module repository',
+                  directory: true,
+                  hint: 'HTTPS URL or local Git folder',
                 ),
-                if (modules > 0)
+                field('ref$i', 'Module branch'),
+              ],
+            ],
+            if (!locked)
+              Wrap(
+                spacing: 12,
+                children: [
                   ArcaneButton(
                     tone: ButtonTone.quiet,
-                    onPressed: () => setState(() => modules--),
-                    child: const Text('Remove last module'),
+                    onPressed: () => setState(() {
+                      ctrl('ref$modules').text = 'master';
+                      modules++;
+                    }),
+                    child: const Text('Add module'),
                   ),
-              ],
+                  if (modules > 0)
+                    ArcaneButton(
+                      tone: ButtonTone.quiet,
+                      onPressed: () => setState(() => modules--),
+                      child: const Text('Remove last module'),
+                    ),
+                ],
+              ),
+          ],
+          if (checkout == null)
+            const Notice(
+              'Fetch into the new instance and review the exact commits before compiling.',
+            )
+          else
+            const Notice(
+              'Build runs code from these repositories with your account permissions. Continue only if you trust them. Services and databases are prepared later.',
             ),
-          const Notice(
-            'Build runs code from these repositories with your account permissions. Continue only if you trust them. Services and databases are prepared later.',
-          ),
         ];
       case 3:
         return [
@@ -666,7 +733,7 @@ class _InstallationWizardState extends State<InstallationWizard> {
     SetupMode.source => [
       'Check environment',
       ready ? 'Continue' : 'Check again',
-      'Build instance',
+      checkout == null ? 'Fetch & review' : 'Build instance',
       'Review setup',
       'Confirm installation',
       'Register & go home',

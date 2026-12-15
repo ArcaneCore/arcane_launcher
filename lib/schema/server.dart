@@ -1,11 +1,32 @@
 enum InstanceMode { source, prebuilt }
 
+/// Installation evidence. Refreshing a catalog must never rewrite a checkout.
+class CatalogBinding {
+  const CatalogBinding(this.key, this.repository, this.branch, this.digest);
+  final String key, repository, branch, digest;
+
+  Map<String, String> toJson() => {
+    'key': key,
+    'repository': repository,
+    'branch': branch,
+    'digest': digest,
+  };
+
+  factory CatalogBinding.read(Map data) => CatalogBinding(
+    data['key'],
+    data['repository'],
+    data['branch'],
+    data['digest'],
+  );
+}
+
 class ServerEntity {
   String? id;
   String root;
   String adapter;
   InstanceMode mode;
   String sourcePolicy;
+  CatalogBinding? catalog;
   String sourcePath;
   String buildPath;
   String mysqlData;
@@ -35,6 +56,7 @@ class ServerEntity {
     this.adapter = 'generic',
     this.mode = InstanceMode.prebuilt,
     this.sourcePolicy = 'developer',
+    this.catalog,
     this.sourcePath = '',
     this.buildPath = '',
     this.mysqlData = '',
@@ -119,6 +141,7 @@ class ServerEntity {
       adapter: adapter,
       mode: mode ?? this.mode,
       sourcePolicy: sourcePolicy,
+      catalog: catalog,
       sourcePath: sourcePath,
       buildPath: buildPath,
       mysqlData: mysqlData,

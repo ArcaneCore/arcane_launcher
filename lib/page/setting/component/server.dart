@@ -645,6 +645,7 @@ class _ServerFormState extends State<ServerForm> {
             if (keepSelection) {
               s.mode = draft.mode;
               s.sourcePolicy = draft.sourcePolicy;
+              s.catalog = draft.catalog;
               s.clearCache = draft.clearCache;
             } else if (widget.server.id == null) {
               // An embedded profile cannot opt the user into deleting files.

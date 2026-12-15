@@ -17,6 +17,7 @@ Future<String> runTool(
   bool quiet = false,
   bool allowMissing = false,
   int captureLimit = 32768,
+  BytesBuilder? stdoutBytes,
   bool streamLog = false,
   Duration timeout = const Duration(seconds: 30),
 }) async {
@@ -37,7 +38,11 @@ Future<String> runTool(
     timedOut = true;
     process.kill();
   });
-  Future<String> consume(Stream<List<int>> stream) async {
+  var truncated = false;
+  Future<String> consume(
+    Stream<List<int>> stream, {
+    BytesBuilder? binary,
+  }) async {
     if (streamLog && !quiet) {
       await for (final line
           in stream
@@ -47,12 +52,16 @@ Future<String> runTool(
       }
       return '';
     }
-    final out = BytesBuilder(copy: false);
+    final out = binary ?? BytesBuilder(copy: false);
     await for (final data in stream) {
+      if (binary != null && out.length + data.length > captureLimit) {
+        truncated = true;
+      }
       if (out.length < captureLimit) {
         out.add(data.take(captureLimit - out.length).toList());
       }
     }
+    if (binary != null) return '';
     return utf8.decode(out.takeBytes(), allowMalformed: true).trim();
   }
 
@@ -60,7 +69,7 @@ Future<String> runTool(
     unawaited(process.stdin.close());
     final result = await (
       process.exitCode,
-      consume(process.stdout),
+      consume(process.stdout, binary: stdoutBytes),
       consume(process.stderr),
     ).wait;
     final (exit, output, errors) = result;
@@ -72,6 +81,7 @@ Future<String> runTool(
     }
     context.check();
     if (timedOut) throw TimeoutException('$name timed out', timeout);
+    if (truncated) throw StateError('$name output exceeds the size limit.');
     if (allowMissing && exit == 1) return '';
     if (exit != 0) throw StateError('$name exited with $exit. See task log.');
     return output;

@@ -92,6 +92,8 @@ class InstanceRepository {
       'adapter': s.adapter,
       'mode': s.mode.name,
       if (s.mode == InstanceMode.source) 'source_policy': s.sourcePolicy,
+      if (s.mode == InstanceMode.source && s.catalog != null)
+        'catalog': s.catalog!.toJson(),
       'paths': {
         if (s.mode == InstanceMode.source) 'source': ref(s.sourcePath),
         if (s.mode == InstanceMode.source) 'build': ref(s.buildPath),
@@ -145,6 +147,9 @@ class InstanceRepository {
       adapter: adapter,
       mode: InstanceMode.values.byName(data['mode'] as String),
       sourcePolicy: data['source_policy'] as String? ?? 'developer',
+      catalog: data['catalog'] == null
+          ? null
+          : CatalogBinding.read(data['catalog'] as Map),
       sourcePath: resolve(locations['source']),
       buildPath: resolve(locations['build']),
       mysqlData: resolve(locations['mysql_data']),

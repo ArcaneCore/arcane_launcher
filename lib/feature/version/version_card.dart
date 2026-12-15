@@ -120,6 +120,8 @@ class _VersionCardState extends State<VersionCard> {
       [
         'This runs third-party source and module build logic with your user permissions. Only build trusted code.',
         if (origin.isNotEmpty) origin,
+        if (widget.server.catalog != null)
+          'Installed from ${widget.server.catalog!.key}. Trust applies to the checkout above. Catalog updates cannot redirect it.',
         local
             ? 'Local snapshot with current edits · ${state.content}'
             : 'Remote commit · ${state.remote}',
@@ -396,6 +398,10 @@ class _VersionCardState extends State<VersionCard> {
                     onChanged: (v) => setState(() => regenerate = v),
                   ),
                   if (widget.server.sourcePolicy == 'managed') ...[
+                    if (manager.catalogPaused(widget.server, auto))
+                      const Notice(
+                        'Automatic preparation paused. The catalog source changed or is unavailable. Disable preparation, check the checkout and approve it again.',
+                      ),
                     if (!active) ...[
                       _choice('Interval', minutes, {
                         15: '15 min',

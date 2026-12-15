@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
@@ -18,7 +19,8 @@ import 'plan.dart';
 import 'source.dart';
 
 class VersionManager {
-  VersionManager(this.environment, this.services);
+  VersionManager(this.environment, this.services, {this.catalog});
+  final CatalogManager? catalog;
   final EnvironmentManager environment;
   final ServiceManager services;
   TaskQueue get queue => environment.queue;
@@ -52,10 +54,20 @@ class VersionManager {
     s.paths,
     s.root,
     s.sourcePolicy,
+    if (s.catalog != null) s.catalog!.toJson(),
     for (final c in Component.values) environment.preference(s.id!, c),
   ]);
-  String _approval(ServerEntity s, SourceState state) =>
-      taskDigest([_identity(s), state.trust]);
+  String _approval(ServerEntity s, SourceState state) => taskDigest([
+    _identity(s),
+    state.trust,
+    if (s.catalog != null) _authority(s),
+  ]);
+
+  String? _authority(ServerEntity s) =>
+      s.catalog == null ? null : catalog?.authority(s.catalog!.key);
+
+  bool catalogPaused(ServerEntity s, Json? policy) =>
+      policy?['approved'] != null && policy?['catalog'] != _authority(s);
 
   void automate(
     String id,
@@ -72,6 +84,7 @@ class VersionManager {
     }
     _save(id, 'automatic', {
       'approved': state == null ? null : _approval(s, state),
+      if (s.catalog != null) 'catalog': _authority(s),
       'anchor': state?.remote,
       'minutes': minutes.clamp(15, 1440),
       'jobs': jobs.clamp(1, 16),
@@ -101,6 +114,7 @@ class VersionManager {
       try {
         final policy = metadata(id, 'automatic');
         if (policy?['approved'] == null ||
+            catalogPaused(server, policy) ||
             (policy!['defer'] == true && services.busy(id)) ||
             File(instanceRoot(server).inside(operationFile)).existsSync()) {
           continue;
@@ -185,6 +199,11 @@ class VersionManager {
     automatic ? 'Automatic preparation' : 'Check source updates',
     [automatic],
     (s, ctx) async {
+      if (automatic && catalogPaused(s, metadata(id, 'automatic'))) {
+        throw StateError(
+          'Catalog source changed. Review automatic preparation.',
+        );
+      }
       final repo = await _repository(s, ctx);
       final state = await repo.inspect();
       _checked.value = {..._checked.value, id: state};
@@ -222,6 +241,11 @@ class VersionManager {
       }
       ctx.step(state.pause ?? '${state.ahead} ahead · ${state.behind} behind');
       if (!automatic || !state.safe) return;
+      requireMatch(
+        policy?['approved'],
+        _approval(s, state),
+        'Automatic preparation authorization',
+      );
       _save(id, 'automatic', {...policy!, 'anchor': state.remote});
       await _build(
         repo,
@@ -269,6 +293,13 @@ class VersionManager {
     final candidate = await CandidateBuilder(repo, chain, request).build(
       state,
       automatic: automatic,
+      checkApproval: automatic
+          ? () => requireMatch(
+              metadata(repo.server.id!, 'automatic')?['approved'],
+              _approval(repo.server, state),
+              'Automatic preparation authorization',
+            )
+          : null,
       validReceipt: (c) =>
           metadata(repo.server.id!, 'candidate-${c.id}')?['hash'] == c.hash,
     );

@@ -20,19 +20,20 @@ Arcane/
 │   ├── instances.yaml            实例索引与选中 ID
 │   ├── applications.yaml         外部工具
 │   ├── environment.yaml          编译环境首选目录
-│   └── sources.yaml              扩展源与本地授权记录
+│   └── sources.yaml              扩展源、启用状态及有效快照摘要
 ├── instances/                    默认实例根
 ├── tools/                        按版本存放 Git、CMake 等
 ├── libraries/                    按组件、版本、架构区分共享只读文件
 ├── storage/
 │   ├── tasks/                    每项环境任务的 JSON 记录
 │   ├── locks/                    任务所有权及并发资源锁
+│   ├── versions/                 各实例的自动构建授权和版本证据
 │   └── profiles/                 外部实例无法写入元数据时的本地记录
 ├── cache/                        下载、资源目录缓存及临时文件
 └── logs/                         启动器日志
 ```
 
-以 `Platform.resolvedExecutable` 所在目录确定根。现有 [YamlStore](../lib/util/yaml_store.dart) 按 `Directory.current` 寻址，快捷方式的起始位置可能改变结果。统一交给路径服务解析，进程始终带明确的工作目录和参数列表。
+以 `Platform.resolvedExecutable` 所在目录确定根。[YamlStore](../lib/util/yaml_store.dart) 和资源目录使用路径服务。迁移时保留 `cache/catalog/`，断网时仍可根据 `config/sources.yaml` 的摘要读取已确认的目录。便携路径报告包含本地扩展源和本地 Git 仓库。
 
 启动器管理的持久化数据全部归入便携目录。迁移 [SharedPreferenceUtil](../lib/util/shared_preference_util.dart) 中的主题与深色选项后，日常读写使用 `settings.yaml`。根目录不可写时说明失败路径，保留只读查看和重新定位，不静默切换到用户系统目录。
 

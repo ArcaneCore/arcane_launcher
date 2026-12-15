@@ -21,8 +21,9 @@ Future<void> reviewInstall(
   EnvironmentManager manager,
   TaskRecord task, {
   File? local,
+  Dependency? catalogPackage,
 }) async {
-  final def = manager.componentFor(task)!.definition;
+  final def = catalogPackage ?? manager.componentFor(task)!.definition;
   final accepted = await showPanel<bool>(
     context: context,
     builder: (context) => ReviewPanel(
@@ -39,6 +40,10 @@ Future<void> reviewInstall(
               style: Arcane.of(context).textTheme.titleMedium,
             ),
             CopyText(task.instanceId, style: Arcane.code),
+            if (catalogPackage != null)
+              const Notice(
+                'Verify this publisher and digest independently. Installation may run tools with your permissions. Select the installed folder separately in Environment.',
+              ),
             const Hairline(height: 20),
             const SizedBox(height: 12),
             Text(
