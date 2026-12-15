@@ -13,6 +13,7 @@ class ArcaneInput extends StatefulWidget {
     this.onSubmitted,
     this.focusNode,
     this.autofocus = false,
+    this.obscureText = false,
     this.icon,
     this.errorText,
     this.trailing,
@@ -22,6 +23,7 @@ class ArcaneInput extends StatefulWidget {
   final ValueChanged<String>? onChanged, onSubmitted;
   final FocusNode? focusNode;
   final bool autofocus;
+  final bool obscureText;
   final IconData? icon;
   final Widget? trailing;
   @override
@@ -95,6 +97,9 @@ class _ArcaneInputState extends State<ArcaneInput> {
                         controller: ctrl,
                         focusNode: node,
                         autofocus: widget.autofocus,
+                        obscureText: widget.obscureText,
+                        autocorrect: !widget.obscureText,
+                        enableSuggestions: !widget.obscureText,
                         placeholder: widget.placeholder,
                         placeholderStyle: theme.textTheme.bodySmall,
                         decoration: null,

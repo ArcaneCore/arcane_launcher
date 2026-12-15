@@ -13,6 +13,7 @@ typedef Hashes = Map<String, String>;
 
 const deploymentFile = '.arcane/deployment.json';
 const operationFile = '.arcane/operations/pending.json';
+const configPending = '.arcane/operations/config.json';
 const moduleFile = '.arcane/modules.yaml';
 
 bool supportsBuild(ServerEntity s) =>

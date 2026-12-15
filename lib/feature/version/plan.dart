@@ -4,7 +4,9 @@ import 'dart:isolate';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/config/review.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
+import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/platform/windows/installer.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:crypto/crypto.dart';
@@ -281,41 +283,56 @@ class DeploymentPlan {
 
 /// Only show key names. Never include database credentials or default
 /// passwords in an operation log or approval dialog.
-Future<List<String>> _templateAudit(PortablePaths root, Candidate candidate) =>
-    Isolate.run(() {
-      final summary = <String>[];
-      Set<String> keys(File f) => RegExp(
-        r'^[ \t]*([\w.-]+)[ \t]*=',
-        multiLine: true,
-      ).allMatches(f.readAsStringSync()).map((m) => m[1]!).toSet();
-      for (final name in candidate.files.keys.where(
-        (name) => name.endsWith('.conf.dist'),
-      )) {
-        final path = 'core/${name.substring(0, name.length - 5)}';
-        final current = File(root.inside(path));
-        if (!current.existsSync()) {
-          summary.add(
-            path.startsWith('core/configs/modules/')
-                ? '$path · create missing configuration from template'
-                : '$path · template only, no live configuration',
-          );
-          continue;
-        }
-        final template = keys(
-          File(root.inside('${candidate.folder}/files/$name')),
-        );
-        final active = keys(current);
-        final missing = template.difference(active);
-        final extra = active.difference(template);
-        if (missing.isNotEmpty) {
-          summary.add('$path · missing keys · ${missing.join(', ')}');
-        }
-        if (extra.isNotEmpty) {
-          summary.add('$path · preserved custom keys · ${extra.join(', ')}');
-        }
-      }
-      return summary;
-    });
+Future<List<String>> _templateAudit(
+  PortablePaths root,
+  Candidate candidate,
+) => Isolate.run(() {
+  final summary = <String>[];
+  final names = <String>{};
+  ConfigDocument read(String path) {
+    final doc = ConfigDocument.parseBytes(
+      File(root.inside(path)).readAsBytesSync(),
+    );
+    final problems = configProblems(doc);
+    if (problems.isNotEmpty) {
+      throw StateError('$path · ${problems.join(" · ")}');
+    }
+    return doc;
+  }
+
+  for (final name in candidate.files.keys.where(
+    (n) => n.endsWith('.conf.dist'),
+  )) {
+    if (!names.add(p.basename(name).toLowerCase())) {
+      throw StateError('Duplicate template name · $name');
+    }
+    final path = 'core/${name.substring(0, name.length - 5)}';
+    final template = read('${candidate.folder}/files/$name');
+    if (!File(root.inside(path)).existsSync()) {
+      summary.add(
+        path.startsWith('core/configs/modules/')
+            ? '$path · create missing configuration from template'
+            : '$path · template only, no live configuration',
+      );
+      continue;
+    }
+    final diff = TemplateDiff(read(path), template);
+    if (diff.missing.isNotEmpty) {
+      summary.add(
+        '$path · missing keys · ${diff.missing.map((e) => e.key).join(", ")}',
+      );
+    }
+    if (diff.extra.isNotEmpty) {
+      summary.add(
+        '$path · preserved custom keys · ${diff.extra.map((e) => e.key).join(", ")}',
+      );
+    }
+    for (final hint in diff.renames) {
+      summary.add('$path · possible rename · $hint · compare manually');
+    }
+  }
+  return summary;
+});
 
 /// Include live module configs and the old deployment record even when
 /// the candidate does not change them. Ignore logs, maps and client data.

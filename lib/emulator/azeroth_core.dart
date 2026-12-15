@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
+import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:path/path.dart' as p;
 
@@ -102,10 +103,32 @@ class AzerothCore {
       );
     }
     try {
+      if (!mysql) {
+        final doc = ConfigDocument.parseBytes(await File(file).readAsBytes());
+        for (final key in doc.duplicates) {
+          if (const {
+            'LoginDatabaseInfo',
+            'WorldDatabaseInfo',
+            'CharacterDatabaseInfo',
+            'Updates.EnableDatabases',
+            'WorldServerPort',
+            'RealmServerPort',
+            'SourceDirectory',
+            'MySQLExecutable',
+          }.contains(key)) {
+            final lines = doc.byKey[key]!.map((e) => e.number).join(', ');
+            warnings.add('Duplicate $key in $file · lines $lines');
+          }
+        }
+        for (final entry in doc.entries) {
+          result[entry.key] = entry.displayValue;
+        }
+        return result;
+      }
       var enabled = true;
       for (final raw in await File(file).readAsLines()) {
         final line = raw.trim();
-        if (mysql && line.startsWith('[')) {
+        if (line.startsWith('[')) {
           enabled = line.toLowerCase() == '[mysqld]';
         }
         if (!enabled || line.startsWith('#') || line.startsWith(';')) continue;

@@ -44,7 +44,10 @@ void main() {
         'configs/modules/mod.conf.dist',
       ],
     ]) {
-      put('$stage/files/$name', 'new $name');
+      put(
+        '$stage/files/$name',
+        name.endsWith('.conf.dist') ? 'DefaultKey = 1' : 'new $name',
+      );
     }
     saveJson(root, '$stage/manifest.json', {
       'instance': 'test',
@@ -185,7 +188,10 @@ void main() {
       'sql-source/data/sql/new.sql',
       'configs/modules/mod.conf.dist',
     ]) {
-      put('$stage/files/$path', 'new $path');
+      put(
+        '$stage/files/$path',
+        path.endsWith('.conf.dist') ? 'DefaultKey = 1' : 'new $path',
+      );
     }
     put('$stage/files/worldserver.exe', 'next World');
     put(

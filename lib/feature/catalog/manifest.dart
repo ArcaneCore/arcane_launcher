@@ -286,7 +286,7 @@ CatalogResource _resource(ResourceKind kind, Fields doc) {
     ResourceKind.dependencies => 'component version platform architecture toolset url sha256 bytes type folder files space_mib',
     ResourceKind.modules => 'repository compatibility conflicts installation configuration database manual_steps',
     ResourceKind.tools => 'repository topics',
-    ResourceKind.configs => 'adapter document fields',
+    ResourceKind.configs => 'adapter document version module fields',
     ResourceKind.locales => 'locale strings',
   };
   _map(doc, kind.name, '$common $specific');
@@ -423,13 +423,18 @@ CatalogResource _resource(ResourceKind kind, Fields doc) {
       _strings(doc['topics'] ?? [], 'topics');
     case ResourceKind.configs:
       catalogPath(doc['document']);
+      if (doc.containsKey('version')) _text(doc['version'], 'version');
+      if (doc.containsKey('module')) catalogId(doc['module']);
       final fields = doc['fields'];
       if (fields is! Fields) _fail('Expected configuration fields.');
-      for (final field in fields.values) {
+      for (final item in fields.entries) {
+        if (!RegExp(r'^[\w.-]+$').hasMatch(item.key)) {
+          _fail('Invalid configuration key.');
+        }
         final meta = _map(
-          field,
+          item.value,
           'field metadata',
-          'type category basic name description flags',
+          'type category basic name description flags min max values default',
         );
         if (!const {
           'integer',
@@ -437,6 +442,7 @@ CatalogResource _resource(ResourceKind kind, Fields doc) {
           'bitmask',
           'boolean',
           'string',
+          'enum',
         }.contains(meta['type'])) {
           _fail('Unsupported field type.');
         }
@@ -444,14 +450,57 @@ CatalogResource _resource(ResourceKind kind, Fields doc) {
           _fail('Invalid basic flag.');
         }
         if (meta.containsKey('category')) _text(meta['category'], 'category');
+        for (final key in ['min', 'max']) {
+          if (!meta.containsKey(key)) continue;
+          final value = meta[key];
+          if (!{'integer', 'decimal', 'bitmask'}.contains(meta['type']) ||
+              value is! num ||
+              !value.isFinite ||
+              (meta['type'] != 'decimal' && value is! int)) {
+            _fail('Invalid numeric limit.');
+          }
+        }
+        if (meta.containsKey('min') &&
+            meta.containsKey('max') &&
+            meta['min'] > meta['max']) {
+          _fail('Reversed numeric limits.');
+        }
+        if (meta.containsKey('default')) {
+          final value = meta['default'];
+          if (value is String) {
+            if (value.isNotEmpty) _text(value, 'default');
+          } else if (value is! bool && (value is! num || !value.isFinite)) {
+            _fail('Invalid default.');
+          }
+        }
+        if (meta['type'] == 'enum' || meta.containsKey('values')) {
+          final list = meta['values'];
+          if (list is! List ||
+              list.isEmpty ||
+              list.length > 256 ||
+              list.map((v) => '$v').toSet().length != list.length) {
+            _fail('Invalid choices.');
+          }
+          for (final v in list) {
+            if (v is! int) _text(v, 'choice');
+          }
+        }
         for (final key in ['name', 'description']) {
           if (meta.containsKey(key)) _label(meta[key], key);
         }
-        if (meta.containsKey('flags')) {
+        if (meta.containsKey('flags') || meta['type'] == 'bitmask') {
           final flags = meta['flags'];
-          if (flags is! Fields) _fail('Invalid flags.');
+          if (flags is! Fields || flags.isEmpty || meta['type'] != 'bitmask') {
+            _fail('Invalid flags.');
+          }
           for (final flag in flags.entries) {
-            if (int.tryParse(flag.key) == null) _fail('Invalid flag.');
+            final bit = int.tryParse(flag.key);
+            if (bit == null ||
+                '$bit' != flag.key ||
+                bit <= 0 ||
+                (bit & (bit - 1)) != 0) {
+              _fail('Invalid flag.');
+            }
             _text(flag.value, 'flag');
           }
         }

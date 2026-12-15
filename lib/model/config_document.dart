@@ -15,10 +15,16 @@ class ConfigEntry {
     this.description,
     this.type,
     this._line,
+    this.number,
+    this.comments,
   );
 
   final String key;
   final String section;
+  final int number;
+  final List<String> comments;
+  String get inlineComment => _line.suffix.trim();
+  String get assignment => _line.raw;
 
   /// Text after `Description:` in the comment block above the entry.
   final String description;
@@ -33,9 +39,9 @@ class ConfigEntry {
 
   bool get isModified => _line.value != _line.originalValue;
 
-  bool get boolValue => value.trim() == '1';
+  bool get boolValue => displayValue.trim() == '1';
 
-  set boolValue(bool value) => _line.value = value ? '1' : '0';
+  set boolValue(bool value) => updateDisplayValue(value ? '1' : '0');
 
   /// Value for a text field: surrounding quotes are hidden from the user.
   String get displayValue {
@@ -46,13 +52,17 @@ class ConfigEntry {
 
   /// Applies a text field edit, restoring quotes for quoted string values.
   void updateDisplayValue(String text) {
-    _line.value = _isQuoted(value) ? '"$text"' : text;
+    _line.value = _isQuoted(value) ? '${value[0]}$text${value[0]}' : text;
   }
+
+  void restore(ConfigEntry template) => _line.value = template.value;
 
   void accept() => _line.originalValue = _line.value;
 
   static bool _isQuoted(String value) =>
-      value.length >= 2 && value.startsWith('"') && value.endsWith('"');
+      value.length >= 2 &&
+      (value[0] == '"' || value[0] == "'") &&
+      value.endsWith(value[0]);
 }
 
 /// A group of entries introduced by a `# SECTION NAME` banner in the file.
@@ -65,21 +75,35 @@ class ConfigSection {
 
 /// Parsed, losslessly editable view of an INI-style config file.
 class ConfigDocument {
-  ConfigDocument._(this._lines, this.entries, this.sections);
+  ConfigDocument._(this._baseline);
 
   /// Parses [source] while keeping every line ending and the BOM character.
-  factory ConfigDocument.parse(String source) {
-    final lines = <_ConfigLine>[];
-    final entries = <ConfigEntry>[];
-    final sections = <ConfigSection>[];
+  factory ConfigDocument.parse(String source) =>
+      ConfigDocument._(source)..replaceSource(source);
+
+  /// Source edits replace the parsed projection, never the disk baseline.
+  void replaceSource(String source) {
+    final lines = _lines..clear();
+    entries.clear();
+    sections.clear();
+    problems.clear();
+    byKey.clear();
+    _bom = source.startsWith('\uFEFF') ? '\uFEFF' : '';
     ConfigSection? current;
 
-    for (final split in _splitLines(source)) {
+    for (final split in _splitLines(source.substring(_bom.length))) {
       final text = split.text;
       final trimmed = text.trim();
       final previous = lines.isEmpty ? null : lines.last.text.trim();
+      final number = lines.length + 1;
+      if (text.contains('\x00')) problems[number] = 'Unexpected NUL';
 
-      if (trimmed.startsWith('#') &&
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        current = _addSection(
+          sections,
+          ConfigSection(trimmed.substring(1, trimmed.length - 1)),
+        );
+      } else if (trimmed.startsWith('#') &&
           _isRule(previous) &&
           _headingPattern.hasMatch(trimmed)) {
         current = ConfigSection(trimmed.substring(1).trim());
@@ -90,14 +114,45 @@ class ConfigDocument {
           ? null
           : _entryPattern.firstMatch(text);
       if (match == null) {
+        if (trimmed.isNotEmpty &&
+            !trimmed.startsWith('#') &&
+            !trimmed.startsWith(';') &&
+            !(trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+          problems[number] = 'Expected Key = Value';
+        }
         lines.add(_ConfigLine.text(text, split.eol));
         continue;
       }
 
       final prefix = '${match.group(1)}${match.group(2)}${match.group(3)}';
-      final value = match.group(4) ?? '';
-      final suffix = match.group(5) ?? '';
-      final description = _descriptionOf(lines);
+      final raw = match[4]!;
+      var end = raw.length;
+      final quote = raw.startsWith('"') || raw.startsWith("'") ? raw[0] : '';
+      var quoted = quote.isNotEmpty;
+      for (var i = quoted ? 1 : 0; i < raw.length; i++) {
+        if (quoted) {
+          if (raw[i] == r'\' &&
+              i + 1 < raw.length &&
+              raw[i + 1] == quote &&
+              i + 2 < raw.length &&
+              raw.substring(i + 2).contains(quote)) {
+            i++;
+          } else if (raw[i] == quote) {
+            quoted = false;
+          }
+        } else if (raw[i] == '#' ||
+            (raw[i] == ';' && (i == 0 || raw[i - 1].trim().isEmpty))) {
+          end = i;
+          break;
+        }
+      }
+      final value = raw.substring(0, end).trimRight();
+      final suffix = raw.substring(value.length);
+      if (quoted || (quote.isNotEmpty && !value.endsWith(quote))) {
+        problems[number] = 'Check closing quote';
+      }
+      final comments = _comments(lines);
+      final description = _descriptionOf(comments);
 
       final line = _ConfigLine.entry(prefix, value, suffix, split.eol);
       lines.add(line);
@@ -109,49 +164,82 @@ class ConfigDocument {
         description,
         _valueType(value),
         line,
+        number,
+        comments,
       );
+      final group = byKey.putIfAbsent(entry.key, () => []);
+      final base = _original?[entry.key];
+      if (_original != null) {
+        line.originalValue = base != null && group.length < base.length
+            ? base[group.length]
+            : null;
+      }
+      group.add(entry);
       entries.add(entry);
       current.entries.add(entry);
     }
-
-    return ConfigDocument._(lines, entries, sections);
+    _original ??= _values();
   }
 
   /// Parses raw file bytes, preserving a UTF-8 BOM in [source].
-  factory ConfigDocument.parseBytes(List<int> bytes) {
+  factory ConfigDocument.parseBytes(List<int> bytes) =>
+      ConfigDocument.parse(decode(bytes));
+
+  static String decode(List<int> bytes) {
     var source = utf8.decode(bytes);
     final hasBom =
         bytes.length >= 3 &&
         bytes[0] == 0xEF &&
         bytes[1] == 0xBB &&
         bytes[2] == 0xBF;
-    if (hasBom && !source.startsWith('\uFEFF')) {
+    if (hasBom) {
       source = '\uFEFF$source';
     }
-    return ConfigDocument.parse(source);
+    return source;
   }
 
-  final List<_ConfigLine> _lines;
-  final List<ConfigEntry> entries;
-  final List<ConfigSection> sections;
+  final _lines = <_ConfigLine>[];
+  final entries = <ConfigEntry>[];
+  final sections = <ConfigSection>[];
+  final problems = <int, String>{};
+  final byKey = <String, List<ConfigEntry>>{};
+  String _bom = '';
+  String _baseline;
+  Map<String, List<String>>? _original;
+
+  Map<String, List<String>> _values() => {
+    for (final group in byKey.entries)
+      group.key: [for (final entry in group.value) entry.value],
+  };
+
+  Iterable<String> get duplicates =>
+      byKey.keys.where((k) => byKey[k]!.length > 1);
+  ConfigEntry? unique(String key) =>
+      byKey[key]?.length == 1 ? byKey[key]!.single : null;
+  String get newline =>
+      _lines.where((l) => l.eol.isNotEmpty).firstOrNull?.eol ?? '\r\n';
 
   /// Full file contents; identical to the input unless an entry was edited.
-  String get source => _lines.map((line) => '${line.raw}${line.eol}').join();
+  String get source =>
+      _bom + _lines.map((line) => '${line.raw}${line.eol}').join();
 
-  String get baseline => _lines
-      .map(
-        (line) => line.isEntry
-            ? '${line.prefix}${line.originalValue}${line.suffix}${line.eol}'
-            : '${line.raw}${line.eol}',
-      )
-      .join();
+  String get baseline => _baseline;
 
-  bool get hasChanges => entries.any((entry) => entry.isModified);
+  bool get hasChanges => source != _baseline;
 
-  int get changedCount => entries.where((entry) => entry.isModified).length;
+  int get changedCount {
+    var count = entries.where((entry) => entry.isModified).length;
+    for (final item in _original!.entries) {
+      final removed = item.value.length - (byKey[item.key]?.length ?? 0);
+      if (removed > 0) count += removed;
+    }
+    return count == 0 && hasChanges ? 1 : count;
+  }
 
   /// Marks every current value as the new baseline (after a successful save).
   void acceptChanges() {
+    _baseline = source;
+    _original = _values();
     for (final entry in entries) {
       entry.accept();
     }
@@ -178,7 +266,7 @@ class ConfigDocument {
 
   /// Collects the comment block directly above an entry and extracts its
   /// `Description:` paragraph.
-  static String _descriptionOf(List<_ConfigLine> lines) {
+  static List<String> _comments(List<_ConfigLine> lines) {
     var index = lines.length - 1;
     // An assignment stores its value separately, so its text is also empty.
     // Never borrow a description from the preceding assignment.
@@ -189,14 +277,20 @@ class ConfigDocument {
     }
     final block = <String>[];
     while (index >= 0) {
-      final text = lines[index].text.trim();
-      if (!text.startsWith('#')) break;
-      block.add(_commentText(text));
+      final text = lines[index].text;
+      if (!text.trimLeft().startsWith('#') &&
+          !text.trimLeft().startsWith(';')) {
+        break;
+      }
+      if (_isRule(text.trim()) || _headingPattern.hasMatch(text.trim())) break;
+      block.add(text);
       index--;
     }
-    if (block.isEmpty) return '';
+    return block.reversed.toList();
+  }
 
-    final texts = block.reversed.toList();
+  static String _descriptionOf(List<String> block) {
+    final texts = block.map(_commentText).toList();
     var start = -1;
     for (var i = 0; i < texts.length; i++) {
       if (texts[i].startsWith('Description:')) {
@@ -222,7 +316,7 @@ class ConfigDocument {
 
   static String _commentText(String line) {
     final text = line.trim();
-    return text.startsWith('#') ? text.substring(1).trim() : text;
+    return text.substring(1).trim();
   }
 
   static List<({String text, String eol})> _splitLines(String source) {
@@ -253,7 +347,7 @@ class ConfigDocument {
   static final _rulePattern = RegExp(r'^#{3,}$');
   static final _headingPattern = RegExp(r'^# [A-Z][A-Z0-9 &/()\-.,]*$');
   static final _entryPattern = RegExp(
-    r'^(\s*)([A-Za-z_][A-Za-z0-9_.\-]*)(\s*=\s*)(.*?)(\s*)$',
+    r'^([ \t]*)([\w.\-]+)([ \t]*=[ \t]*)(.*)$',
   );
   static final _labelPattern = RegExp(
     r'^(Default|Example|Important|Note|Possible values|Range|Values|Format|'

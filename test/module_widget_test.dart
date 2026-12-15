@@ -194,7 +194,9 @@ repository: {url: https://github.com/mod-playerbots/mod-playerbots.git, branch: 
     await t.pumpAndSettle();
     await app.capture(t, 'module-config');
     await t.enterText(find.byType(EditableText).last, '42');
-    await shortcut(t, LogicalKeyboardKey.keyS, settle: false);
+    await shortcut(t, LogicalKeyboardKey.keyS);
+    expect(config.readAsStringSync(), contains('25'));
+    await t.tap(find.text('Confirm save'));
     await until(t, () => config.readAsStringSync().contains('42'));
     expect(config.readAsStringSync(), '# Kept\r\nRate = 42\r\n');
     expect(

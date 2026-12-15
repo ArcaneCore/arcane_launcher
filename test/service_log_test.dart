@@ -80,6 +80,13 @@ void main() {
     expect(lines[1].$1, '[sensitive line omitted]');
     expect(lines.last.$1, '\uFFFD');
     expect(await logHistory(file.path), lines.map((e) => e.$1));
+    file.writeAsStringSync(
+      'Account = private\nBot.Token = private\n127.0.0.1;3306;private;private;auth\n',
+    );
+    expect(
+      await logHistory(file.path),
+      everyElement('[sensitive line omitted]'),
+    );
     file.writeAsStringSync('line\n' * 10000);
     expect(await logHistory(file.path), hasLength(500));
   });

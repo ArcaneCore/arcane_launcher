@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_log.dart';
 import 'package:arcane_launcher/core/service_process.dart';
+import 'package:arcane_launcher/platform/windows/file_identity.dart';
 import 'package:crypto/crypto.dart';
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
@@ -102,27 +103,7 @@ class WindowsServices extends ServicePlatform {
   final PortablePaths paths;
 
   @override
-  Object? fileId(String path) => using((arena) {
-    final handle = CreateFile(
-      path.toNativeUtf16(allocator: arena),
-      0,
-      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-      nullptr,
-      OPEN_EXISTING,
-      0,
-      0,
-    );
-    if (handle == INVALID_HANDLE_VALUE) return null;
-    try {
-      final info = arena<BY_HANDLE_FILE_INFORMATION>();
-      if (GetFileInformationByHandle(handle, info) == 0) return null;
-      final f = info.ref;
-      return (f.dwVolumeSerialNumber, f.nFileIndexHigh, f.nFileIndexLow);
-    } finally {
-      CloseHandle(handle);
-    }
-  });
-
+  Object? fileId(String path) => windowsFileId(path);
   @override
   void Function() lock(String resource) => using((arena) {
     final name = 'Global\\Arcane.${_digest(resource)}'.toNativeUtf16(

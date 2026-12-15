@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:arcane_launcher/feature/config/fields.dart';
 import 'package:arcane_launcher/model/config_document.dart';
+import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/page/setting/component/licenses.dart';
 import 'package:arcane_launcher/schema/setting.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
@@ -73,6 +75,11 @@ void main() {
           home: SizedBox.expand(
             child: ConfigForm(
               document: doc,
+              fields: ConfigFields.forFile(
+                ServerEntity(adapter: 'azerothcore'),
+                'worldserver',
+                [],
+              ),
               onSave: () async {
                 saves++;
               },

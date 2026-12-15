@@ -93,7 +93,7 @@ build:
 | `dependencies` | 下节所述 Windows x64 包描述 |
 | `modules` | 见[模块描述](module_management.md#扩展源里的模块描述)。市场按仓库、分支和声明检查兼容性，名称与介绍可按 `en_US`、`zh_CN` 等语言分列 |
 | `tools` | 可提供 name、description、repository 和 topics 列表 |
-| `configs` | 在[配置示例](config_management.md#字段元数据)的顶层补上匹配索引的 id |
+| `configs` | 见[配置示例](config_management.md#字段元数据)。顶层 id 须匹配索引，支持按版本和模块身份限定适用范围 |
 | `locales` | locale 语言代码及 strings 键值文本表 |
 
 资源文件均需 `schema_version: 1` 和 `id`。可选的 `dependencies` 是同源引用列表，支持 `dependencies/boost` 等完整类型与 ID。模块里的短 ID 引用同源模块，其他文件里的短 ID 引用同源依赖。路径使用斜线和 ASCII 字母、数字、下划线、短横线与文件名中的点。可将清单所在本地目录放在中文或带空格的路径下。

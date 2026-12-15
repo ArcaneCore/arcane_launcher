@@ -19,7 +19,7 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Multiple instances** — find an installation by name, version, mode, directory or realm from any page
 - **Build environment** — inspect Windows x64 tools, verify downloads or local packages, install missing components and check installed files
 - **Task history** — track checks and installations across instances, view redacted logs, cancel work and retry interrupted tasks
-- **In-app conf editing** — read and edit `worldserver.conf` and `authserver.conf` with separate in-memory drafts for each instance and file
+- **Configuration** — edit World, Auth and module files in Basic, Full or Source view. Review masked changes, compare local templates and keep a backup before saving
 - **External tools** — manage local program shortcuts and pin favorites to Home
 - **Theming** — choose an accent color and switch between light and dark mode. New profiles start with Arcane gold in dark mode
 
@@ -51,6 +51,14 @@ Open **Alt+2 → Modules**. In **Market**, search names, repositories or transla
 For an AzerothCore source instance, use **My modules → Inspect modules** to review Git and local sources. Add listings, Git repositories or separate local folders. **Check updates** checks tracking branches independently of the core. Choose which changes to include, then open **Changes → Review changes**. The review fetches Git copies into a private workspace.
 
 **Save plan** records the desired selection. **Build World** and **Build all** save and compile the batch. Use all targets on first deployment or when the core and shared libraries need updating. Confirm deployment separately in **Source & paths**. Disabling or removing a module takes effect after rebuilding and deploying. Original source, configuration and database tables are retained. See the [module guide](docs/module_management.md).
+
+### Configuration
+
+Open **Alt+3** for World and Auth, or **Alt+2 → Modules → Configs** for active module files. Use **Basic** for documented common fields, **Full** for every key and **Source** for raw text. Switch field labels between English and Chinese. Search matches either language, keys and comments. Select a line number to locate an entry in Source.
+
+**Ctrl+S** opens the review. Confirm the instance, file and changes before writing. Switching tabs or instances keeps drafts in memory. Use the reload button to compare a draft with disk and discard it. Closing the launcher loses unsaved drafts.
+
+**Templates** reviews adjacent `.conf.dist` files for both services and their modules. Confirm to add missing files and keys. Existing values and custom keys stay intact. Source and backups under `<instance>/backups/config-*/` can contain plain-text credentials. Protect them and restart affected services after saving. See the [configuration guide](docs/config_management.md).
 
 ## Tech Stack
 

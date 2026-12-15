@@ -83,8 +83,12 @@ class Di {
       dispose: (versions) => versions.dispose(),
     );
     get.registerSingleton(ModuleManager(versions));
-    get.registerSingleton(AuthServerViewModel(servers, manager));
-    get.registerSingleton(WorldServerViewModel(servers, manager));
+    get.registerSingleton(
+      AuthServerViewModel(servers, manager, catalog: catalog),
+    );
+    get.registerSingleton(
+      WorldServerViewModel(servers, manager, catalog: catalog),
+    );
     final game = get.registerSingleton(
       GameViewModel(servers, process, manager),
     );

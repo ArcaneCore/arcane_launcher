@@ -2,7 +2,6 @@ import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:arcane_launcher/widget/controls.dart';
-import 'package:arcane_launcher/widget/switch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -35,13 +34,13 @@ void main() {
     expect(find.text('DataDir'), findsOneWidget);
     expect(find.text('No changes'), findsOneWidget);
 
-    await tester.tap(find.byType(ArcaneSwitch));
+    await tester.enterText(find.byType(EditableText).at(1), '2');
     await tester.pump();
-    expect(document.entries[0].value, '0');
+    expect(document.entries[0].value, '2');
     expect(find.text('1 changed'), findsOneWidget);
 
-    // Search field, then MaxPingTime and DataDir value fields.
-    await tester.enterText(find.byType(EditableText).at(1), '45');
+    // RealmID is numeric even when the current literal is 1.
+    await tester.enterText(find.byType(EditableText).at(2), '45');
     await tester.pump();
     expect(document.entries[1].value, '45');
     expect(find.text('2 changed'), findsOneWidget);

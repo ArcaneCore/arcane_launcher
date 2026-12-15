@@ -210,6 +210,11 @@ void main() {
       await app.capture(tester, 'config');
       await tester.tap(find.text('777'));
       await shortcut(tester, LogicalKeyboardKey.keyS);
+      expect(
+        File(a.worldServerConfig).readAsStringSync(),
+        isNot(contains('777')),
+      );
+      await tester.tap(find.text('Confirm save'));
       await until(tester, () => find.text('No changes').evaluate().isNotEmpty);
       expect(File(a.worldServerConfig).readAsStringSync(), contains('777'));
       expect(

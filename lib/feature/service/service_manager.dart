@@ -107,6 +107,11 @@ class ServiceManager {
   void _checkPending(ServerEntity server) {
     if (server.root.isEmpty || !server.local) return;
     final root = PortablePaths(server.root);
+    if (File(root.inside(configPending)).existsSync()) {
+      throw StateError(
+        'Interrupted configuration save. Review $configPending and its backup before continuing.',
+      );
+    }
     if (File(root.inside('.arcane/installation.json')).existsSync()) {
       throw StateError(
         'Unfinished installation. Resume from Install from source.',

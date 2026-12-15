@@ -7,7 +7,9 @@ const _maxLine = 4096;
 const _block = 65536;
 
 final _sensitive = RegExp(
-  r'(password|passwd|databaseinfo|totpmastersecret|://[^/ ]+@)',
+  r'(password|passwd|databaseinfo|totpmastersecret|://[^/ ]+@|'
+  r'(?:account|user(?:name)?|token|secret|pwd|api[._-]?key|connectionstring)\s*[:=]|'
+  r';\d+;[^;]*;[^;]*;)',
   caseSensitive: false,
 );
 

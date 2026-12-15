@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
+import 'package:arcane_launcher/feature/config/review.dart';
 import 'package:arcane_launcher/feature/version/candidate.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/model/config_document.dart';
@@ -54,6 +55,10 @@ Map<String, List<int>> initialConfigs(
     final original = File(root.inside('${candidate.folder}/files/$path'))
         .readAsBytesSync();
     final live = path.substring(0, path.length - 5);
+    final issues = configProblems(ConfigDocument.parseBytes(original));
+    if (issues.isNotEmpty) {
+      throw StateError('$path · ${issues.join(" · ")}');
+    }
     if (path.startsWith('configs/modules/')) {
       result[live] = original;
       continue;
