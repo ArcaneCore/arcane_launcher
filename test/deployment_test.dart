@@ -3,12 +3,16 @@ import 'dart:io';
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
+import 'package:arcane_launcher/feature/instance/instance_repository.dart';
+import 'package:arcane_launcher/feature/recovery/recovery.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/feature/version/candidate.dart';
 import 'package:arcane_launcher/feature/version/deployment.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/feature/version/plan.dart';
 import 'package:arcane_launcher/schema/server.dart';
+import 'package:arcane_launcher/util/yaml_store.dart';
+import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_services.dart';
@@ -148,6 +152,89 @@ void main() {
     expect(read('core/data/maps/test'), 'map');
     expect(read('core/logs/log.txt'), 'log');
   }
+
+  test('historical recovery verifies a completed P5 deployment and resumes after a database interruption', () async {
+    final servers = ServerViewModel(InstanceRepository(YamlStore(root)));
+    await servers.store(s);
+    final deployed = await publish(await preview());
+    expect(deployed.error, isNull, reason: queue.log(deployed));
+    put(role, 'character 99');
+    put(moduleConfig, 'Enabled = 0');
+    final history = RecoveryManager(servers, manager, queue);
+    final point = (await history.history(s.id!)).single;
+    expect(point.kind, BackupKind.deployment);
+    final plan = await history.previewRestore(s.id!, point.folder);
+    expect(plan.paired, isTrue);
+    expect(plan.differences.join(), isNot(contains(';private;')));
+    final partial = RecoveryManager(
+      servers,
+      manager,
+      queue,
+      checkpoint: (stage) {
+        if (stage == 'database') {
+          final pending = readJson(root, restorePending)!;
+          put(
+            'backups/${pending["safety"]}/displaced/restore-data/ibdata1',
+            'partial copy',
+          );
+          throw StateError('Power loss while staging');
+        }
+      },
+    );
+    final first = partial.restore(plan);
+    await queue.wait(first);
+    expect(first.error, contains('Power loss while staging'));
+    expect(read(role), 'character 99');
+    final crash = RecoveryManager(
+      servers,
+      manager,
+      queue,
+      checkpoint: (step) {
+        if (step == 'verifying') {
+          throw StateError('Interrupted after restoring MySQL');
+        }
+      },
+    );
+    final failed = crash.restore(
+      await history.previewRestore(s.id!, point.folder),
+    );
+    await queue.wait(failed);
+    expect(
+      failed.error,
+      contains('Interrupted after restoring MySQL'),
+      reason: queue.log(failed),
+    );
+    expect(deploy.pending, isNull);
+    expect(readJson(root, restorePending), isNotNull);
+    final retry = await history.previewRestore(s.id!, point.folder);
+    expect(retry.interrupted, isTrue);
+    final success = history.restore(retry);
+    await queue.wait(success);
+    expect(success.error, isNull, reason: queue.log(success));
+    original();
+    final rescue = (await history.history(s.id!))
+        .singleWhere((e) => e.kind == BackupKind.safety);
+    final partialCopy = Directory(
+      root.inside('backups/${rescue.folder}/displaced'),
+    ).listSync().where((entry) => entry.path.contains('incomplete-')).single;
+    expect(
+      File('${partialCopy.path}/ibdata1').readAsStringSync(),
+      'partial copy',
+    );
+    expect(
+      read('backups/${rescue.folder}/database/characters/test.ibd'),
+      'character 99',
+    );
+    expect(read('backups/${rescue.folder}/files/$moduleConfig'), 'Enabled = 0');
+    expect(fileHash(root, restorePending), isNull);
+    final undo = history.restore(
+      await history.previewRestore(s.id!, rescue.folder),
+    );
+    await queue.wait(undo);
+    expect(undo.error, isNull, reason: queue.log(undo));
+    expect(read(role), 'character 99');
+    expect((await verifiedDeployment(s))!['build'], build);
+  });
 
   test('preview is read only, verified deploy retains live config and resumes original services', () async {
     await manager.start(s, only: ServiceKind.mysql);

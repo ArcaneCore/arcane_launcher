@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/feature/recovery/portability.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/migration_view_model.dart';
@@ -67,6 +68,11 @@ void showPortablePaths(BuildContext context) {
     }
   }
   final warning = environment.warning;
+  final checks = [
+    for (final server in vm.servers.servers)
+      for (final issue in moveWarnings(server, paths))
+        '${server.name} · $issue',
+  ];
   showPanel<void>(
     context: context,
     builder: (context) => ReviewPanel(
@@ -83,7 +89,8 @@ void showPortablePaths(BuildContext context) {
                 Notice(vm.store.readOnlyReason!),
               const SizedBox(height: 12),
               if (warning != null) Notice(warning),
-              if (entries.isEmpty && warning == null)
+              for (final issue in checks) Notice(issue),
+              if (entries.isEmpty && warning == null && checks.isEmpty)
                 const Text(
                   'All configured paths are present and inside the launcher folder.',
                 ),

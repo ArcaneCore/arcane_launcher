@@ -20,6 +20,7 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Build environment** — inspect Windows x64 tools, verify downloads or local packages, install missing components and check installed files
 - **Task history** — track checks and installations across instances, view redacted logs, cancel work and retry interrupted tasks
 - **Configuration** — edit World, Auth and module files in Basic, Full or Source view. Review masked changes, compare local templates and keep a backup before saving
+- **Backups & recovery** — create per-instance restore points, inspect masked diffs, recover interrupted changes and select verified files for cleanup
 - **External tools** — manage local program shortcuts and pin favorites to Home
 - **Theming** — choose an accent color and switch between light and dark mode. New profiles start with Arcane gold in dark mode
 
@@ -60,6 +61,14 @@ Open **Alt+3** for World and Auth, or **Alt+2 → Modules → Configs** for acti
 
 **Templates** reviews adjacent `.conf.dist` files for both services and their modules. Confirm to add missing files and keys. Existing values and custom keys stay intact. Source and backups under `<instance>/backups/config-*/` can contain plain-text credentials. Protect them and restart affected services after saving. See the [configuration guide](docs/config_management.md).
 
+### Backups and portable upgrades
+
+Open **Alt+2 → Backups & recovery** on a local instance. Save or discard configuration drafts and stop services first. In **History**, use **Back up configs** or **Server & database**. A paired snapshot requires a dedicated local AzerothCore database with verifiable paths and no external writers. Keep the entire backup directory private.
+
+Select a restore point to verify its contents and review every affected file. Restoring MySQL replaces the entire data directory, including other schemas and any progress since the snapshot. **Confirm restore** preserves the current state first. After a verified restore, services remain stopped. If interrupted, return here and review the pending operation before starting services.
+
+**Storage** shows optional cleanup targets. Review the exact selection before deleting it. **Move** checks fixed paths and links to **Settings → Portable paths**. Exit Arcane before copying the complete installation, including profiles, receipts, instance folders and backups. See the [release drill and recovery guide](docs/phase10_validation.md).
+
 ## Tech Stack
 
 | Category | Technology |
@@ -87,6 +96,7 @@ lib/
 ├── feature/installation/      # Setup wizard, new databases, template generation and data extraction
 ├── feature/instance/          # Index, profile mapping, persistence and path inspection
 ├── feature/modules/           # Market, selection, compatibility, updates and build evidence
+├── feature/recovery/          # Restore points, recovery journal, cleanup and move checks
 ├── feature/service/           # Per-instance lifecycle, readiness and recent operations
 ├── feature/shell/             # Navigation, instance picker and activity drawer
 ├── platform/windows/          # Host identity and TCP listener checks

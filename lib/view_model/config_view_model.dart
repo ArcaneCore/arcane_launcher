@@ -46,6 +46,8 @@ abstract class ConfigViewModel extends ServiceViewModel {
   static final _shared = Expando<_Editors>();
   late final _editors = _shared[manager] ??= _Editors();
   ValueListenable<int> get refresh => _editors.refresh;
+  bool hasDrafts(String id) => _editors.drafts.keys.any((k) => k.$1 == id);
+  void refreshEditors() => _editors.refresh.value++;
   final _sessions = Expando<ConfigSession>();
   ConfigSession session(ConfigDocument doc) =>
       _sessions[doc] ?? (throw StateError('Reopen the editor.'));

@@ -10,6 +10,7 @@ import 'package:arcane_launcher/feature/environment/package_cache.dart';
 import 'package:arcane_launcher/feature/installation/installation_manager.dart';
 import 'package:arcane_launcher/feature/instance/instance_repository.dart';
 import 'package:arcane_launcher/feature/modules/module_manager.dart';
+import 'package:arcane_launcher/feature/recovery/recovery.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/feature/version/version_manager.dart';
 import 'package:arcane_launcher/platform/windows/toolchain.dart';
@@ -86,8 +87,20 @@ class Di {
     get.registerSingleton(
       AuthServerViewModel(servers, manager, catalog: catalog),
     );
-    get.registerSingleton(
+    final editor = get.registerSingleton(
       WorldServerViewModel(servers, manager, catalog: catalog),
+    );
+    get.registerSingleton(
+      RecoveryManager(
+        servers,
+        manager,
+        queue,
+        hasDrafts: editor.hasDrafts,
+        onChange: (id) {
+          editor.refreshEditors();
+          versions.invalidate(id);
+        },
+      ),
     );
     final game = get.registerSingleton(
       GameViewModel(servers, process, manager),

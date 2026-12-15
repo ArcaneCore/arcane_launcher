@@ -55,6 +55,7 @@ class Extraction {
     this.data,
     this.client,
     Set<DataSet> selected, {
+    this.instance,
     ExtractRunner? run,
   }) : run = run ?? _run,
        selected = Set.unmodifiable(selected) {
@@ -65,6 +66,7 @@ class Extraction {
   }
   final PortablePaths root;
   final String runtime, data, client;
+  final String? instance;
   final Set<DataSet> selected;
   final ExtractRunner run;
 
@@ -95,6 +97,7 @@ class Extraction {
       dest,
       s.clientPath,
       sets,
+      instance: s.id,
       run: runner,
     );
   }
@@ -258,6 +261,8 @@ class Extraction {
         }
         saveJson(root, extractionJournal, {
           'id': id,
+          'instance': instance,
+          'created': DateTime.now().toUtc().toIso8601String(),
           'dest': relative(data, root.root),
           'before': before,
           'after': after,
@@ -273,7 +278,13 @@ class Extraction {
           }
           Directory(out.inside(name)).renameSync(current.path);
         }
-        if (!initial) File(root.inside(extractionJournal)).deleteSync();
+        if (!initial) {
+          if (before.isNotEmpty && instance != null) {
+            final record = readJson(root, extractionJournal)!;
+            saveJson(root, 'backups/extract-$id/data.json', record);
+          }
+          File(root.inside(extractionJournal)).deleteSync();
+        }
       } catch (_) {
         if (!initial) await restore();
         rethrow;

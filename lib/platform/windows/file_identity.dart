@@ -27,14 +27,12 @@ Object? windowsFileId(String path, {bool requireWritable = false}) =>
       }
     });
 
-void publishNewConfig(String temp, String path) => using((arena) {
+void publishNewFile(String temp, String path) => using((arena) {
   if (MoveFile(
         temp.toNativeUtf16(allocator: arena),
         path.toNativeUtf16(allocator: arena),
       ) ==
       0) {
-    throw StateError(
-      'Cannot create configuration. Check for a new file or lock.',
-    );
+    throw StateError('Cannot create file. Check for another copy or lock.');
   }
 });

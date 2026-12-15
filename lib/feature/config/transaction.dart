@@ -197,7 +197,7 @@ class ConfigTransaction {
           throw StateError('Temporary configuration changed.');
         }
         if (!f.exists && Platform.isWindows) {
-          publishNewConfig(tmp.path, f.path);
+          publishNewFile(tmp.path, f.path);
         } else {
           tmp.renameSync(f.path);
         }

@@ -2,7 +2,7 @@
 
 [文档索引](README.md) · [需求编号](product_requirements.md) · [技术架构](architecture.md)
 
-十个阶段均属于 Windows x64 首期范围。P1 至 P9 已完成本地实现与样本回归，详见 [P1](phase1_validation.md)、[P2](phase2_validation.md)、[P3](phase3_validation.md)、[P4](phase4_validation.md)、[P5](phase5_validation.md)、[P6](phase6_validation.md)、[P7](phase7_validation.md)、[P8](phase8_validation.md) 和 [P9 验收记录](phase9_validation.md)。已验证完整 AzerothCore 编译、隔离 MySQL 恢复、登录服、三库 SQL 导入、资源目录离线浏览、多模块批量构建和配置同步失败回滚。完整客户端提取、真实世界服就绪、全新系统安装编译器、Windows 系统级缩放和部分实机快捷键仍待验证。P10 尚待实施。编号表示推荐依赖顺序，不代表交付日期。每个阶段保留可用的启动、配置和工具入口。
+十个阶段均属于 Windows x64 首期范围。P1 至 P10 的实现和本机演练见 [P1](phase1_validation.md)、[P2](phase2_validation.md)、[P3](phase3_validation.md)、[P4](phase4_validation.md)、[P5](phase5_validation.md)、[P6](phase6_validation.md)、[P7](phase7_validation.md)、[P8](phase8_validation.md)、[P9](phase9_validation.md) 和 [P10 验收记录](phase10_validation.md)。已验证完整 AzerothCore 编译、隔离 MySQL 恢复、登录服、三库 SQL 导入、资源目录离线浏览、多模块批量构建、配置同步失败回滚、本机跨盘升级与恢复中断。P10 独立样机、真实断网、完整客户端提取、真实世界服就绪、全新系统安装编译器、Windows 系统级缩放和部分实机快捷键仍待验证。编号表示推荐依赖顺序，不代表交付日期。
 
 ## 里程碑
 

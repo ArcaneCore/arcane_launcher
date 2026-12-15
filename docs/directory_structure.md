@@ -8,6 +8,8 @@
 
 外部客户端、外部实例、用户自行选择的工具和系统组件需要单独检查。迁移前列出这些引用，迁移后提供重新定位。复制一个仍在写入的数据库目录不构成可用备份。
 
+打开 **Alt+2 → Backups & recovery → Move** 检查当前实例的操作记录、SQL、MySQL 和数据路径。**Check portable paths** 汇总实例、个人工具和依赖的外部引用。迁移时保留 `backups/` 与 `.arcane/operations/`，缺少清单或回执时启动器无法确认历史恢复点。见 [P10 换盘演练](phase10_validation.md)。
+
 ## 启动器根目录
 
 ```text

@@ -107,6 +107,12 @@ class ServiceManager {
   void _checkPending(ServerEntity server) {
     if (server.root.isEmpty || !server.local) return;
     final root = PortablePaths(server.root);
+    if (FileSystemEntity.typeSync(root.inside(restorePending)) !=
+        FileSystemEntityType.notFound) {
+      throw StateError(
+        'Interrupted restore. Review Backups & recovery before continuing.',
+      );
+    }
     if (File(root.inside(configPending)).existsSync()) {
       throw StateError(
         'Interrupted configuration save. Review $configPending and its backup before continuing.',

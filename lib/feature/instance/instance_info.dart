@@ -4,6 +4,7 @@ import 'package:arcane_launcher/emulator/azeroth_core.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/installation/data_panel.dart';
 import 'package:arcane_launcher/feature/modules/module_panel.dart';
+import 'package:arcane_launcher/feature/recovery/recovery_panel.dart';
 import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/feature/installation/wizard.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
@@ -78,6 +79,15 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
           spacing: 12,
           children: [
             PageHeading(LauncherSection.instance.title(server)),
+            if (server.local && server.root.isNotEmpty)
+              ArcaneButton(
+                icon: const Icon(LucideIcons.history, size: 16),
+                onPressed: () => showPanel<void>(
+                  context: context,
+                  builder: (_) => RecoveryPanel(server: server.copyWith()),
+                ),
+                child: const Text('Backups & recovery'),
+              ),
             if (server.local && server.root.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),

@@ -634,7 +634,9 @@ class InstallationManager {
       [s.paths, sets.map((e) => e.name).toList()],
       (ctx) => services.maintenance(s, () async {
         final root = PortablePaths(s.root);
-        if (readJson(root, operationFile) != null) {
+        if (readJson(root, operationFile) != null ||
+            readJson(root, restorePending) != null ||
+            readJson(root, configPending) != null) {
           throw StateError('Finish the pending deployment first.');
         }
         final plan = await Extraction.fromServer(s, sets, runner: runner);

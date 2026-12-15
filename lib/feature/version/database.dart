@@ -18,8 +18,14 @@ class ColdDatabase {
   final String data;
   final List<String> schemas;
 
-  static Future<ColdDatabase> inspect(ServerEntity s) async {
-    final root = instanceRoot(s);
+  static Future<ColdDatabase> inspect(
+    ServerEntity s, {
+    bool forBackup = false,
+  }) async {
+    final root =
+        forBackup && s.local && s.id != null && s.adapter == 'azerothcore'
+        ? PortablePaths(s.root)
+        : instanceRoot(s);
     final data = relative(s.mysqlData, root.root);
     if (!data.startsWith('database/') ||
         p.basename(s.mysqlData).toLowerCase() != 'data' ||
@@ -119,7 +125,12 @@ class ColdDatabase {
 
   /// Stage the restored data first. Keep the failed data intact, including
   /// files created by the new version. A crash between renames is resumable.
-  Future<void> restore(String folder, Hashes expected, String rescue) async {
+  Future<void> restore(
+    String folder,
+    Hashes expected,
+    String rescue, {
+    String? expectedCurrent,
+  }) async {
     final dest = Directory(root.inside(data));
     final original = root.inside('$folder/database');
     final preserved = Directory(root.inside('$rescue/database'));
@@ -132,6 +143,20 @@ class ColdDatabase {
       );
       return;
     }
+    if (next.existsSync() &&
+        hashMap(await inspectTree(next.path)) != hashMap(expected)) {
+      // A process may have stopped halfway through staging. Keep the partial
+      // copy for inspection and only restage from a fully verified source.
+      requireMatch(
+        hashMap(await inspectTree(original)),
+        hashMap(expected),
+        'Database restore source',
+      );
+      final partial = root.inside(
+        '$rescue/incomplete-${DateTime.now().microsecondsSinceEpoch}-$pid',
+      );
+      next.renameSync(partial);
+    }
     if (!next.existsSync()) {
       await inspectTree(original, copyTo: next.path);
     }
@@ -141,7 +166,15 @@ class ColdDatabase {
       'Restaged MySQL data',
     );
     if (!preserved.existsSync()) {
-      await withReadLease(root.inside('$data/ibdata1'), () async {});
+      await withReadLease(root.inside('$data/ibdata1'), () async {
+        if (expectedCurrent != null) {
+          requireMatch(
+            hashMap(await inspectTree(dest.path)),
+            expectedCurrent,
+            'Database before replacement',
+          );
+        }
+      });
       dest.renameSync(preserved.path);
     }
     next.renameSync(root.inside(data));

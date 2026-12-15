@@ -130,6 +130,11 @@ class CandidateBuilder {
         ? id
         : checkedId(saved['cache']);
     final build = paths.inside('$workspace/build/$cache');
+    // Never adopt pre-existing or modified files as generated cache content.
+    final knownCache =
+        !Directory(build).existsSync() ||
+        saved?['cacheHash'] != null &&
+            hashMap(await inspectTree(build)) == saved!['cacheHash'];
     final prefix = paths.inside('$stage/install');
     final config = paths.inside('.arcane/cmake/$id.cmake');
     final cmake = chain[Component.cmake]!.path;
@@ -281,10 +286,20 @@ class CandidateBuilder {
       hashMap(hashes),
       'Staged files',
     );
+    final cacheHash = knownCache ? hashMap(await inspectTree(build)) : null;
+    if (cacheHash != null) {
+      saveJson(paths, index, {
+        'cache': cache,
+        'build': id,
+        'cacheHash': cacheHash,
+      });
+    }
     ctx.commit('Sealing candidate · services unchanged');
     saveJson(paths, '$stage/manifest.json', {
       'instance': s.id,
       'build': id,
+      'cache': cache,
+      'cacheHash': cacheHash,
       'created': DateTime.now().toUtc().toIso8601String(),
       'mode': mode,
       'target': target.name,

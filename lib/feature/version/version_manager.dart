@@ -28,6 +28,11 @@ class VersionManager {
   final _checked = signal(<String, SourceState>{});
   final _revision = signal(0);
   int get revision => _revision.value;
+  void invalidate(String id) {
+    _checked.value = {..._checked.peek()}..remove(id);
+    _revision.value = _revision.peek() + 1;
+  }
+
   SourceState? checked(String id) => _checked.value[id];
   Timer? _timer;
   final _due = <String, DateTime>{};
@@ -117,7 +122,8 @@ class VersionManager {
         if (policy?['approved'] == null ||
             catalogPaused(server, policy) ||
             (policy!['defer'] == true && services.busy(id)) ||
-            File(instanceRoot(server).inside(operationFile)).existsSync()) {
+            File(instanceRoot(server).inside(operationFile)).existsSync() ||
+            File(instanceRoot(server).inside(restorePending)).existsSync()) {
           continue;
         }
         _due[id] = DateTime.now().add(Duration(minutes: policy['minutes']));
@@ -152,6 +158,11 @@ class VersionManager {
           'Instance or environment',
         );
         try {
+          if (File(instanceRoot(s).inside(restorePending)).existsSync()) {
+            throw StateError(
+              'Finish the interrupted restore in Backups & recovery first.',
+            );
+          }
           await work(s, ctx);
         } finally {
           _revision.value = _revision.peek() + 1;
