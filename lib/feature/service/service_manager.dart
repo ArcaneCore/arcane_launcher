@@ -106,7 +106,18 @@ class ServiceManager {
 
   void _checkPending(ServerEntity server) {
     if (server.root.isEmpty || !server.local) return;
-    final path = PortablePaths(server.root).inside(operationFile);
+    final root = PortablePaths(server.root);
+    if (File(root.inside('.arcane/installation.json')).existsSync()) {
+      throw StateError(
+        'Unfinished installation. Resume from Install from source.',
+      );
+    }
+    if (File(root.inside('.arcane/extraction.json')).existsSync()) {
+      throw StateError(
+        'Interrupted data replacement. Restore the previous data in Extract data.',
+      );
+    }
+    final path = root.inside(operationFile);
     if (FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound) {
       throw StateError(
         'Unfinished deployment. Review recovery in Source & paths first.',
@@ -166,6 +177,13 @@ class ServiceManager {
       }
     }
     return result;
+  }
+
+  Future<void> requireWorldStopped(ServerEntity server) async {
+    final plan = await ServicePlan.prepare(paths, server, [ServiceKind.world]);
+    if (await _inspect(plan.services.single) != null) {
+      throw StateError('Stop World before extracting data.');
+    }
   }
 
   int _serial = 0;
@@ -472,6 +490,7 @@ class ServiceManager {
   Future<void> start(
     ServerEntity server, {
     ServiceKind? only,
+    Duration? readinessTimeout,
     Future<void> Function(void Function() check)? play,
   }) async {
     final id = server.id;
@@ -548,7 +567,7 @@ class ServiceManager {
             run = _attach(spec, process, tail);
             op.started.add(stage);
           }
-          await _waitReady(run, op);
+          await _waitReady(run, op, readinessTimeout ?? startTimeout);
           step = null;
         }
         void check() {
@@ -589,14 +608,14 @@ class ServiceManager {
     });
   }
 
-  Future<void> _waitReady(_Run run, _Operation op) async {
+  Future<void> _waitReady(_Run run, _Operation op, Duration limit) async {
     final spec = run.spec;
     _status(spec.key, ServiceStatus.starting);
     final clock = Stopwatch()..start();
     while (true) {
       op.check();
       if (_runs[spec.key] != run) throw StateError('Process exited.');
-      if (clock.elapsed >= startTimeout) {
+      if (clock.elapsed >= limit) {
         throw StateError(
           'Timed out waiting for fresh output and TCP ${spec.port}.',
         );
@@ -606,7 +625,7 @@ class ServiceManager {
         if (spec.kind != ServiceKind.mysql ||
             await op.probe(
               platform.databaseAvailable((host: '127.0.0.1', port: spec.port)),
-              startTimeout - clock.elapsed,
+              limit - clock.elapsed,
             )) {
           op.check();
           _listening(run, requireListener: true);
@@ -615,7 +634,7 @@ class ServiceManager {
           return;
         }
       }
-      final remaining = startTimeout - clock.elapsed;
+      final remaining = limit - clock.elapsed;
       await op.pause(remaining < interval ? remaining : interval);
     }
   }
@@ -695,8 +714,11 @@ class ServiceManager {
             final code = await run.process.exitCode.timeout(stopTimeout);
             if (code != 0) throw StateError('Unexpected exit ($code).');
           } catch (error) {
-            final message =
-                '${server.name} · ${kind.label} shutdown blocked. $error\nNo forced stop. Check logs before retrying.';
+            final label = '${server.name} · ${kind.label}';
+            final message = error is TimeoutException
+                ? '$label did not exit within ${stopTimeout.inSeconds}s. No forced stop.\n'
+                      'Check the service log for shutdown progress or a rejected command before retrying.'
+                : '$label shutdown blocked. $error\nNo forced stop. Check logs before retrying.';
             if (state(id, kind).status != ServiceStatus.observing) {
               _status(key, ServiceStatus.failed, message);
             }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/schema/server.dart';
+import 'package:path/path.dart' as p;
 
 enum ServiceKind {
   mysql('MySQL', 'ready for connections'),
@@ -73,7 +74,13 @@ class ServiceSpec {
           '--console',
         ]
       : [
-          if (config.isNotEmpty) ...['-c', config],
+          // Boost path parsing can reject absolute names with spaces.
+          if (config.isNotEmpty) ...[
+            '-c',
+            p.isWithin(p.dirname(executable), config)
+                ? p.relative(config, from: p.dirname(executable))
+                : config,
+          ],
         ];
 }
 

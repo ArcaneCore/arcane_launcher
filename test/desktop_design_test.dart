@@ -187,6 +187,10 @@ void main() {
         await tester.pumpAndSettle();
         await app.capture(tester, 'instances');
         await shortcut(tester, LogicalKeyboardKey.keyN);
+        await tester.ensureVisible(find.text('Enter paths manually'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Enter paths manually'));
+        await tester.pumpAndSettle();
         expect(
           find.textContaining('Saving registers').hitTestable(),
           findsOneWidget,
@@ -236,6 +240,10 @@ void main() {
         expect(app.apps.applications, isEmpty);
 
         await shortcut(tester, LogicalKeyboardKey.keyN);
+        await tester.ensureVisible(find.text('Enter paths manually'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Enter paths manually'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
         expect(find.text('Enter an instance name.'), findsOneWidget);
@@ -404,6 +412,10 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       await app.open(tester, size: const Size(480, 400));
       await shortcut(tester, LogicalKeyboardKey.keyN);
+      await tester.ensureVisible(find.text('Enter paths manually'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enter paths manually'));
+      await tester.pumpAndSettle();
       expect(find.text('Save').hitTestable(), findsOneWidget);
       await app.capture(tester, 'new-small');
       await tester.tap(find.text('Cancel'));

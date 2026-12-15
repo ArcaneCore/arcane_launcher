@@ -48,9 +48,13 @@ void RequestStop(const wstring& kind, const PROCESS_INFORMATION& child,
                  HANDLE input) {
   if (WaitForSingleObject(child.hProcess, 0) != WAIT_TIMEOUT) return;
   if (kind == L"world") {
-    constexpr char command[] = "server shutdown 0\r\n";
+    // AzerothCore's shutdown command requires a strictly positive delay.
+    constexpr char command[] = "server shutdown 1\r\n";
     DWORD written = 0;
-    WriteFile(input, command, sizeof(command) - 1, &written, nullptr);
+    if (!WriteFile(input, command, sizeof(command) - 1, &written, nullptr) ||
+        written != sizeof(command) - 1) {
+      fprintf(stderr, "Service host: could not send World shutdown command\n");
+    }
   } else if (kind == L"mysql") {
     const auto name = L"MYSQLShutdown" + std::to_wstring(child.dwProcessId);
     HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, name.c_str());

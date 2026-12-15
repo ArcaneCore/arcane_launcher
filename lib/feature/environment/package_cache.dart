@@ -5,7 +5,7 @@ import 'dart:isolate';
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
 import 'package:arcane_launcher/feature/environment/dependencies.dart';
-import 'package:archive/archive_io.dart';
+import 'package:archive/archive_io.dart' hide ZLibDecoder;
 import 'package:crypto/crypto.dart';
 
 typedef Download = Future<void> Function(Package, File, TaskContext);
@@ -171,69 +171,145 @@ class PackageCache {
   }
 }
 
-/// Only a digest-pinned ZIP is accepted by the installer. Validate the entire
-/// directory before opening any output, including Windows aliases and ADS.
-Future<void> unpackZip(String filename, String destination, int maxBytes) =>
-    Isolate.run(() {
-      final stream = InputFileStream(filename);
-      try {
-        final decoder = ZipDecoder();
-        final archive = decoder.decodeStream(stream);
-        if (archive.isEmpty ||
-            archive.length > 100000 ||
-            decoder.directory.fileHeaders.length != archive.length) {
-          throw const FormatException('Invalid or duplicate ZIP entries.');
-        }
-        final seen = <String>{};
-        final paths = PortablePaths(destination);
-        var total = 0;
-        final names = <String>[];
-        for (final entry in archive) {
-          final path = entry.name
-              .replaceAll(r'\', '/')
-              .replaceFirst(RegExp(r'/$'), '');
-          total += entry.size;
-          if (total > maxBytes ||
-              entry.size < 0 ||
-              entry.isSymbolicLink ||
-              !seen.add(path.toLowerCase()) ||
-              path
-                  .split('/')
-                  .any(
-                    (part) =>
-                        part.isEmpty ||
-                        part.endsWith('.') ||
-                        part.endsWith(' ') ||
-                        RegExp(
-                          r'[\x00-\x1f:*?"<>|]|^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)',
-                          caseSensitive: false,
-                        ).hasMatch(part),
-                  )) {
-            throw FormatException('Unsafe ZIP entry', path);
-          }
-          paths.inside(path);
-          names.add(path);
-        }
-        for (final (i, entry) in archive.indexed) {
-          final target = paths.inside(names[i]);
-          if (entry.isDirectory) {
-            Directory(target).createSync(recursive: true);
-            continue;
-          }
-          final output = File(target);
-          output.parent.createSync(recursive: true);
-          output.createSync(exclusive: true);
-          final sink = OutputFileStream(target, bufferSize: 32768);
-          try {
-            entry.writeContent(sink);
-          } finally {
-            sink.closeSync();
-          }
-          if (output.lengthSync() != entry.size) {
-            throw FormatException('Truncated ZIP entry', entry.name);
-          }
-        }
-      } finally {
-        stream.closeSync();
+/// Inspect every file and ancestor before creating any output. A prebuilt
+/// ZIP has no trusted digest. Never deserialize its launcher metadata.
+typedef ZipSummary = ({int bytes, int files});
+
+Future<ZipSummary> inspectZip(
+  String filename,
+  int maxBytes, {
+  String? destination,
+  bool prebuilt = false,
+}) => Isolate.run(() {
+  final stream = InputFileStream(filename);
+  try {
+    final dir = ZipDirectory()..read(stream);
+    final headers = dir.fileHeaders;
+    if (headers.isEmpty ||
+        headers.length > 100000 ||
+        headers.length != dir.totalCentralDirectoryEntries ||
+        dir.numberOfThisDisk != 0) {
+      throw const FormatException('Invalid or incomplete ZIP directory.');
+    }
+    final names = <String>{};
+    final files = <String, ZipFileHeader>{};
+    final folders = <String>{};
+    final seen = <String, bool>{};
+    var total = 0;
+    for (final h in headers) {
+      final path = h.filename
+          .replaceAll(r'\', '/')
+          .replaceFirst(RegExp(r'/$'), '');
+      final type = (h.externalFileAttributes >> 16) & 0xf000;
+      final folder =
+          h.filename.endsWith('/') ||
+          h.filename.endsWith(r'\') ||
+          type == 0x4000;
+      final parts = path.split('/');
+      total += h.uncompressedSize;
+      if (total > maxBytes ||
+          h.uncompressedSize < 0 ||
+          h.compressedSize < 0 ||
+          ![0, 0x4000, 0x8000].contains(type) ||
+          h.externalFileAttributes & 0x400 != 0 ||
+          h.file?.filename != h.filename ||
+          h.file!.flags & 1 != 0 ||
+          h.generalPurposeBitFlag & 1 != 0 ||
+          ![0, 8].contains(h.compressionMethod) ||
+          (folder && h.uncompressedSize != 0) ||
+          !names.add(path.toLowerCase()) ||
+          parts.length > 96 ||
+          parts.any(
+            (part) =>
+                part.isEmpty ||
+                part.endsWith('.') ||
+                part.endsWith(' ') ||
+                (prebuilt && part.toLowerCase() == '.arcane') ||
+                RegExp(
+                  r'[\x00-\x1f:*?"<>|]|^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(\.|$)',
+                  caseSensitive: false,
+                ).hasMatch(part),
+          )) {
+        throw FormatException('Unsafe or unsupported ZIP entry', path);
       }
-    });
+      var prefix = '';
+      for (final (i, part) in parts.indexed) {
+        prefix += prefix.isEmpty
+            ? part.toLowerCase()
+            : '/${part.toLowerCase()}';
+        final isDir = i < parts.length - 1 || folder;
+        if ((seen[prefix] ??= isDir) != isDir) {
+          throw FormatException('ZIP path collision', path);
+        }
+      }
+      if (folder) {
+        folders.add(path);
+      } else {
+        files[path] = h;
+      }
+    }
+    if (files.isEmpty) throw const FormatException('Empty ZIP.');
+    if (destination != null) {
+      final paths = PortablePaths(destination);
+      for (final name in folders) {
+        Directory(paths.inside(name)).createSync(recursive: true);
+      }
+      for (final file in files.entries) {
+        final h = file.value;
+        final output = File(paths.inside(file.key));
+        output.parent.createSync(recursive: true);
+        output.createSync(exclusive: true);
+        final sink = _ZipOutput(output.openSync(mode: FileMode.writeOnly), h);
+        try {
+          final input = h.file!.getStream(decompress: false);
+          final writer = h.compressionMethod == 8
+              ? ZLibDecoder(raw: true).startChunkedConversion(sink)
+              : sink;
+          while (!input.isEOS) {
+            final bytes = input
+                .readBytes(input.length.clamp(1, 65536))
+                .toUint8List();
+            if (bytes.isEmpty) throw const FormatException('Truncated ZIP.');
+            writer.add(bytes);
+          }
+          writer.close();
+          if (sink.count != h.uncompressedSize || sink.crc != h.crc32) {
+            throw FormatException('ZIP checksum or size mismatch', file.key);
+          }
+        } finally {
+          sink.file.closeSync();
+        }
+      }
+    }
+    return (bytes: total, files: files.length);
+  } finally {
+    stream.closeSync();
+  }
+});
+
+class _ZipOutput implements Sink<List<int>> {
+  _ZipOutput(this.file, this.header);
+  final RandomAccessFile file;
+  final ZipFileHeader header;
+  int count = 0, crc = 0;
+  @override
+  void add(List<int> bytes) {
+    count += bytes.length;
+    if (count > header.uncompressedSize) {
+      throw const FormatException('ZIP exceeds declared size.');
+    }
+    crc = getCrc32(bytes, crc);
+    file.writeFromSync(bytes);
+  }
+
+  @override
+  void close() {}
+}
+
+Future<void> unpackZip(
+  String filename,
+  String destination,
+  int maxBytes,
+) async {
+  await inspectZip(filename, maxBytes, destination: destination);
+}

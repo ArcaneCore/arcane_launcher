@@ -1,4 +1,5 @@
 // Build the native targets first (see docs/phase2_validation.md).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arcane_launcher/core/portable_paths.dart';
@@ -18,6 +19,43 @@ Future<int> freePort() async {
   final port = server.port;
   await server.close();
   return port;
+}
+
+/// Check the fixture independently of the host. A rejected command must
+/// leave the listener running until a valid shutdown arrives.
+Future<void> testWorldDelay(Directory temp, WindowsServices runtime) async {
+  const timeout = Duration(seconds: 5);
+  final port = await freePort();
+  File(p.join(temp.path, 'fixture.txt')).writeAsStringSync('world $port');
+  final child = await Process.start(
+    p.join(temp.path, 'world.exe'),
+    const [],
+    workingDirectory: temp.path,
+  );
+  try {
+    final messages = child.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    final rejection = messages.firstWhere((s) => s == 'Invalid shutdown delay');
+    await child.stdout.first.timeout(timeout);
+    child.stdin.writeln('server shutdown 0');
+    await child.stdin.flush();
+    await rejection.timeout(timeout);
+    check(
+      runtime.listeners(port).single == child.pid,
+      'Zero delay stopped World',
+    );
+    child.stdin.writeln('server shutdown 1');
+    await child.stdin.flush();
+    check(
+      await child.exitCode.timeout(timeout) == 0,
+      'World did not exit cleanly',
+    );
+    stdout.writeln('World rejected zero delay and accepted one second');
+  } finally {
+    await child.stdin.close();
+    await child.exitCode.timeout(timeout);
+  }
 }
 
 ServiceSpec restartSpec(String folder, int port) => ServiceSpec(
@@ -218,6 +256,7 @@ Future<void> main(List<String> args) async {
       }
       stdout.writeln('${kind.label} isolation, reconnect, shutdown OK');
     }
+    await testWorldDelay(temp, runtime);
     final port = await freePort();
     File(p.join(temp.path, 'fixture.txt')).writeAsStringSync('world $port');
     final launcher = await Process.run(Platform.resolvedExecutable, [

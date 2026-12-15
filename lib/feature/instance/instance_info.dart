@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:arcane_launcher/emulator/azeroth_core.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
+import 'package:arcane_launcher/feature/installation/data_panel.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/feature/version/version_card.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
@@ -227,6 +228,11 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
           child: Column(
             children: [
+              if (server.local && server.root.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ExtractButton(server: server),
+                ),
               SectionTitle(
                 'Paths',
                 action: ArcaneButton(

@@ -200,6 +200,11 @@ class _TaskTileState extends State<TaskTile> {
                   'Restore deployment',
                 }.contains(task.operation)
                 ? 'Review the operation and recovery status in Source & paths before starting services.'
+                : task.operation == 'Install new instance'
+                ? 'Open the installation wizard to check saved files and resume. An initialized database is never reset.'
+                : task.operation == 'Extract data' ||
+                      task.operation == 'Restore extracted data'
+                ? 'Check Extract data for recovery or retry. Backups stay in the instance folder.'
                 : manager.componentFor(task) == Component.msvc
                 ? 'Review Visual Studio components before retrying.'
                 : 'Service files are unchanged. Check the log and retry.',

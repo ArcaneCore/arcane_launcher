@@ -31,7 +31,11 @@ class ServerViewModel {
     }
   }
 
-  Future<void> store(ServerEntity server, {bool register = false}) async {
+  Future<void> store(
+    ServerEntity server, {
+    bool register = false,
+    bool activate = false,
+  }) async {
     _requireIdle(server);
     final record = repository.normalize(server);
     final previous = servers.where((s) => s.id == record.id).firstOrNull;
@@ -54,10 +58,15 @@ class ServerViewModel {
         'Source management requires a detected source directory.',
       );
     }
-    record.active = previous?.active ?? servers.isEmpty;
+    record.active = activate || (previous?.active ?? servers.isEmpty);
     final next = [
       for (final s in servers)
-        if (s.id == record.id) record else s,
+        if (s.id == record.id)
+          record
+        else if (activate)
+          s.copyWith(active: false)
+        else
+          s,
       if (previous == null) record,
     ];
     if (repository.store.sessionOnly && previous != null) {

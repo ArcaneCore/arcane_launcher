@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/feature/instance/instance_repository.dart';
+import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
@@ -54,7 +55,7 @@ Future<void> showServerEditor(
   ServerField focus = ServerField.name,
 }) => showPanel<void>(
   context: context,
-  builder: (_) => _ServerForm(
+  builder: (_) => ServerForm(
     server: server ?? ServerEntity(local: !clientOnly),
     focus: focus,
   ),
@@ -83,7 +84,7 @@ class ServersPage extends StatelessWidget {
                   ArcaneButton(
                     tone: ButtonTone.primary,
                     icon: const Icon(LucideIcons.plus),
-                    onPressed: () => showServerEditor(context),
+                    onPressed: () => openWizard(context),
                     child: const Text('Add instance'),
                   ),
                   if (!vm.repository.migrated)
@@ -157,16 +158,26 @@ class ServersPage extends StatelessWidget {
   }
 }
 
-class _ServerForm extends StatefulWidget {
-  const _ServerForm({required this.server, required this.focus});
+class ServerForm extends StatefulWidget {
+  const ServerForm({
+    super.key,
+    required this.server,
+    this.focus = ServerField.name,
+    this.report,
+    this.layout,
+    this.prebuilt = false,
+  });
+  final ServerDiscoveryResult? report;
+  final bool prebuilt;
+  final Widget Function(Widget, VoidCallback?)? layout;
   final ServerField focus;
   final ServerEntity server;
 
   @override
-  State<_ServerForm> createState() => _ServerFormState();
+  State<ServerForm> createState() => _ServerFormState();
 }
 
-class _ServerFormState extends State<_ServerForm> {
+class _ServerFormState extends State<ServerForm> {
   static const labels = {
     'mysqld_path': 'Mysqld',
     'mysql_config': 'MySQL Config',
@@ -197,8 +208,9 @@ class _ServerFormState extends State<_ServerForm> {
   @override
   void initState() {
     super.initState();
-    draft = widget.server.copyWith();
-    expanded = widget.focus.advanced;
+    preview = widget.report;
+    draft = (preview?.server ?? widget.server).copyWith();
+    expanded = preview != null || widget.focus.advanced;
     if (widget.focus != ServerField.name) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final target = _target.currentContext;
@@ -237,26 +249,18 @@ class _ServerFormState extends State<_ServerForm> {
   @override
   Widget build(BuildContext context) {
     final source = preview?.source;
-    return ArcaneFormDialog(
-      title: widget.server.id == null
-          ? 'Add instance'
-          : 'Edit ${widget.server.name}',
-      width: 736,
-      onSave: scanning || saving || error != null ? null : _save,
-      action: widget.server.id == null && value('root').isNotEmpty
-          ? 'Confirm import'
-          : 'Save',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _pair(
-            _field('name', 'Name', stacked: true),
-            _field('version', 'Version', stacked: true),
-            left: 2,
-          ),
-          _field('description', 'Description', stacked: true),
-          const Hairline(height: 12),
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _pair(
+          _field('name', 'Name', stacked: true),
+          _field('version', 'Version', stacked: true),
+          left: 2,
+        ),
+        _field('description', 'Description', stacked: true),
+        const Hairline(height: 12),
+        if (widget.report == null)
           ArcaneSwitch(
             title: Text(
               'Local services',
@@ -265,25 +269,23 @@ class _ServerFormState extends State<_ServerForm> {
             value: draft.local,
             onChanged: scanning ? null : (v) => setState(() => draft.local = v),
           ),
-          const SizedBox(height: 10),
-          if (draft.local)
-            _pair(
-              _field(
-                'root',
-                'Server Directory',
-                directory: true,
-                scan: true,
-                stacked: true,
-              ),
-              _field(
-                'clientDir',
-                'Client Directory',
-                directory: true,
-                scan: true,
-                stacked: true,
-              ),
-            )
-          else
+        const SizedBox(height: 10),
+        if (widget.report != null) ...[
+          DetailRow('Server directory', draft.root, mono: true),
+          if (draft.version.isEmpty) const Text('Deployed version unknown'),
+          const Text(
+            'Registration keeps existing data and configuration. No service will be started or stopped.',
+          ),
+          const Hairline(height: 18),
+        ] else if (draft.local)
+          _pair(
+            _field(
+              'root',
+              'Server Directory',
+              directory: true,
+              scan: true,
+              stacked: true,
+            ),
             _field(
               'clientDir',
               'Client Directory',
@@ -291,162 +293,179 @@ class _ServerFormState extends State<_ServerForm> {
               scan: true,
               stacked: true,
             ),
-          if (scanning)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: CupertinoActivityIndicator(
-                color: Arcane.of(context).colorScheme.brass,
+          )
+        else
+          _field(
+            'clientDir',
+            'Client Directory',
+            directory: true,
+            scan: true,
+            stacked: true,
+          ),
+        if (scanning)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CupertinoActivityIndicator(
+              color: Arcane.of(context).colorScheme.brass,
+            ),
+          ),
+        if (error != null) Notice(error!, error: true),
+        if (draft.local && value('root').isNotEmpty) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ArcaneButton(
+              tone: ButtonTone.quiet,
+              onPressed: scanning
+                  ? null
+                  : () => _schedule('root', immediate: true),
+              icon: const Icon(LucideIcons.refreshCw),
+              child: const Text('Recheck paths'),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CopyText(
+              [
+                '${draft.adapter} · ${draft.mode.name}',
+                if (draft.sourcePath.isNotEmpty &&
+                    draft.mode == InstanceMode.source)
+                  'Source · ${draft.sourcePath}',
+                if (draft.mode == InstanceMode.source &&
+                    source != null &&
+                    source.origin.isNotEmpty)
+                  source.origin,
+                if (draft.mode == InstanceMode.source &&
+                    source != null &&
+                    source.branch.isNotEmpty)
+                  'Branch · ${source.branch}',
+                if (draft.mode == InstanceMode.source &&
+                    draft.buildPath.isNotEmpty)
+                  'Build cache · ${draft.buildPath}',
+                if (source != null)
+                  for (final module in source.modules.entries)
+                    '${module.key} · ${module.value}',
+                if (draft.mysqlPort != null ||
+                    draft.authPort != null ||
+                    draft.worldPort != null)
+                  [
+                    if (draft.mysqlPort != null) 'MySQL · ${draft.mysqlPort}',
+                    if (draft.authPort != null) 'Auth · ${draft.authPort}',
+                    if (draft.worldPort != null) 'World · ${draft.worldPort}',
+                  ].join('    '),
+              ].join('\n'),
+              style: Arcane.code,
+            ),
+          ),
+          if (!widget.prebuilt &&
+              preview?.server.mode == InstanceMode.source &&
+              widget.server.id == null)
+            ArcaneSwitch(
+              title: const Text('Manage source'),
+              value: draft.mode == InstanceMode.source,
+              onChanged: (v) => setState(
+                () => draft.mode = v
+                    ? InstanceMode.source
+                    : InstanceMode.prebuilt,
               ),
             ),
-          if (error != null) Notice(error!, error: true),
-          if (draft.local && value('root').isNotEmpty) ...[
-            Align(
-              alignment: Alignment.centerLeft,
+          if (draft.mode == InstanceMode.source)
+            ArcaneSwitch(
+              title: const Text('Managed source policy'),
+              subtitle: const Text(
+                'Off keeps the developer policy. Import never changes your checkout.',
+              ),
+              value: draft.sourcePolicy == 'managed',
+              onChanged: (v) => setState(
+                () => draft.sourcePolicy = v ? 'managed' : 'developer',
+              ),
+            ),
+        ],
+        for (final warning in preview?.warnings ?? <String>[])
+          Align(alignment: Alignment.centerLeft, child: Notice(warning)),
+        if (draft.local) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              expanded: expanded,
               child: ArcaneButton(
                 tone: ButtonTone.quiet,
-                onPressed: scanning
-                    ? null
-                    : () => _schedule('root', immediate: true),
-                icon: const Icon(LucideIcons.refreshCw),
-                child: const Text('Recheck paths'),
+                icon: Icon(
+                  expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                ),
+                child: const Text('Advanced'),
+                onPressed: () => setState(() => expanded = !expanded),
               ),
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: CopyText(
-                [
-                  '${draft.adapter} · ${draft.mode.name}',
-                  if (draft.sourcePath.isNotEmpty &&
-                      draft.mode == InstanceMode.source)
-                    'Source · ${draft.sourcePath}',
-                  if (draft.mode == InstanceMode.source &&
-                      source != null &&
-                      source.origin.isNotEmpty)
-                    source.origin,
-                  if (draft.mode == InstanceMode.source &&
-                      source != null &&
-                      source.branch.isNotEmpty)
-                    'Branch · ${source.branch}',
-                  if (draft.mode == InstanceMode.source &&
-                      draft.buildPath.isNotEmpty)
-                    'Build cache · ${draft.buildPath}',
-                  if (source != null)
-                    for (final module in source.modules.entries)
-                      '${module.key} · ${module.value}',
-                  if (draft.mysqlPort != null ||
-                      draft.authPort != null ||
-                      draft.worldPort != null)
-                    [
-                      if (draft.mysqlPort != null) 'MySQL · ${draft.mysqlPort}',
-                      if (draft.authPort != null) 'Auth · ${draft.authPort}',
-                      if (draft.worldPort != null) 'World · ${draft.worldPort}',
-                    ].join('    '),
-                ].join('\n'),
-                style: Arcane.code,
-              ),
+          ),
+          if (expanded) ...[
+            Text(
+              'Fallback TCP ports · live configuration takes precedence',
+              style: Arcane.of(context).textTheme.bodySmall,
             ),
-            if (preview?.server.mode == InstanceMode.source &&
-                widget.server.id == null)
-              ArcaneSwitch(
-                title: const Text('Manage source'),
-                value: draft.mode == InstanceMode.source,
-                onChanged: (v) => setState(
-                  () => draft.mode = v
-                      ? InstanceMode.source
-                      : InstanceMode.prebuilt,
-                ),
-              ),
-            if (draft.mode == InstanceMode.source)
-              ArcaneSwitch(
-                title: const Text('Managed source policy'),
-                subtitle: const Text(
-                  'Off keeps the developer policy. Import never changes your checkout.',
-                ),
-                value: draft.sourcePolicy == 'managed',
-                onChanged: (v) => setState(
-                  () => draft.sourcePolicy = v ? 'managed' : 'developer',
-                ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, box) {
+                final ports = [
+                  _field('mysqlPort', 'MySQL port', stacked: true),
+                  _field('authPort', 'Auth port', stacked: true),
+                  _field('worldPort', 'World port', stacked: true),
+                ];
+                if (box.maxWidth <
+                    MediaQuery.textScalerOf(context).scale(465)) {
+                  return Column(children: ports);
+                }
+                return Row(
+                  spacing: 16,
+                  children: [for (final port in ports) Expanded(child: port)],
+                );
+              },
+            ),
+            for (final key in labels.keys.where((k) => k != 'client_path'))
+              _field(
+                key,
+                labels[key]!,
+                file: key != 'mysql_data',
+                directory: key == 'mysql_data',
               ),
           ],
-          for (final warning in preview?.warnings ?? <String>[])
-            Align(alignment: Alignment.centerLeft, child: Notice(warning)),
-          if (draft.local) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Semantics(
-                expanded: expanded,
-                child: ArcaneButton(
-                  tone: ButtonTone.quiet,
-                  icon: Icon(
-                    expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                  ),
-                  child: const Text('Advanced'),
-                  onPressed: () => setState(() => expanded = !expanded),
-                ),
-              ),
-            ),
-            if (expanded) ...[
-              Text(
-                'Fallback TCP ports · live configuration takes precedence',
-                style: Arcane.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 14),
-              LayoutBuilder(
-                builder: (context, box) {
-                  final ports = [
-                    _field('mysqlPort', 'MySQL port', stacked: true),
-                    _field('authPort', 'Auth port', stacked: true),
-                    _field('worldPort', 'World port', stacked: true),
-                  ];
-                  if (box.maxWidth <
-                      MediaQuery.textScalerOf(context).scale(465)) {
-                    return Column(children: ports);
-                  }
-                  return Row(
-                    spacing: 16,
-                    children: [for (final port in ports) Expanded(child: port)],
-                  );
-                },
-              ),
-              for (final key in labels.keys.where((k) => k != 'client_path'))
-                _field(
-                  key,
-                  labels[key]!,
-                  file: key != 'mysql_data',
-                  directory: key == 'mysql_data',
-                ),
-            ],
-          ],
-          const Hairline(height: 24),
-          Text('Game client', style: Arcane.of(context).textTheme.titleLarge),
-          const SizedBox(height: 14),
-          _pair(
-            _field('realm', 'Realm List', stacked: true),
-            _field(
-              'client_path',
-              'Client Executable',
-              file: true,
-              stacked: true,
-            ),
-            right: 2,
-          ),
-          ArcaneSwitch(
-            checkbox: true,
-            title: const Text(
-              'Clear the selected client’s Cache folder before launch',
-            ),
-            value: draft.clearCache,
-            onChanged: (v) => setState(() => draft.clearCache = v),
-          ),
-          const SizedBox(height: Arcane.space8),
-          Text(
-            vm.repository.store.sessionOnly
-                ? 'Read-only folder. Changes apply to this session only.'
-                : 'Saving registers the paths in the launcher. No server files will be changed.',
-            style: Arcane.of(context).textTheme.bodySmall,
-          ),
         ],
-      ),
+        const Hairline(height: 24),
+        Text('Game client', style: Arcane.of(context).textTheme.titleLarge),
+        const SizedBox(height: 14),
+        _pair(
+          _field('realm', 'Realm List', stacked: true),
+          _field('client_path', 'Client Executable', file: true, stacked: true),
+          right: 2,
+        ),
+        ArcaneSwitch(
+          checkbox: true,
+          title: const Text(
+            'Clear the selected client’s Cache folder before launch',
+          ),
+          value: draft.clearCache,
+          onChanged: (v) => setState(() => draft.clearCache = v),
+        ),
+        const SizedBox(height: Arcane.space8),
+        Text(
+          vm.repository.store.sessionOnly
+              ? 'Read-only folder. Changes apply to this session only.'
+              : 'Saving registers the paths in the launcher. No server files will be changed.',
+          style: Arcane.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+    final save = scanning || saving || error != null ? null : _save;
+    if (widget.layout != null) return widget.layout!(content, save);
+    return ArcaneFormDialog(
+      title: widget.server.id == null
+          ? 'Add instance'
+          : 'Edit ${widget.server.name}',
+      width: 736,
+      onSave: save,
+      action: widget.server.id == null && value('root').isNotEmpty
+          ? 'Confirm import'
+          : 'Save',
+      child: content,
     );
   }
 
@@ -587,7 +606,7 @@ class _ServerFormState extends State<_ServerForm> {
                 vm.repository.profile(widget.server),
                 root,
               );
-            } else {
+            } else if (!widget.prebuilt) {
               mapped = await vm.repository.embedded(root);
             }
           }
@@ -631,6 +650,7 @@ class _ServerFormState extends State<_ServerForm> {
               // An embedded profile cannot opt the user into deleting files.
               s.clearCache = false;
             }
+            if (widget.prebuilt) s.mode = InstanceMode.prebuilt;
             draft = s.copyWith();
             controllers['mysqlPort']!.text = s.mysqlPort?.toString() ?? '';
             controllers['authPort']!.text = s.authPort?.toString() ?? '';
@@ -734,11 +754,43 @@ class _ServerFormState extends State<_ServerForm> {
         if (copy) server.id = null;
         register = copy;
       }
-      await vm.store(server, register: register);
+      if (widget.prebuilt) {
+        if (![
+          server.worldServerPath,
+          server.authServerPath,
+          server.mysqldPath,
+        ].any(
+          (path) =>
+              path.isNotEmpty &&
+              File(vm.repository.paths.resolve(path, base: server.root))
+                  .existsSync(),
+        )) {
+          throw StateError(
+            'No server program found. Select an executable in Advanced before registering the package.',
+          );
+        }
+        server.mode = InstanceMode.prebuilt;
+        server.sourcePath = server.buildPath = '';
+      }
+      if (widget.report != null &&
+          (server.root.isEmpty || !Directory(server.root).existsSync())) {
+        throw StateError('The selected directory moved. Check paths again.');
+      }
+      await vm.store(
+        server,
+        register: register,
+        activate: widget.report != null,
+      );
       committed = true;
     });
     if (!mounted) return;
     setState(() => saving = false);
-    if (saved && committed) Navigator.pop(context);
+    if (saved && committed) {
+      if (widget.report != null) {
+        Navigator.pop(context, true);
+      } else {
+        Navigator.pop(context);
+      }
+    }
   }
 }

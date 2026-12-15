@@ -271,6 +271,9 @@ void main() {
       await expectLater(manager.stop(s, only: mysql), throwsStateError);
       os.children.last.ignoreStop = true;
       await expectLater(manager.stop(s), throwsStateError);
+      expect(state(world).reason, contains('World did not exit'));
+      expect(state(world).reason, isNot(contains('TimeoutException')));
+      expect(state(world).processIds, [os.children.last.pid]);
       expect(os.stops, [world]);
       expect(os.children.every((child) => child.verified), isTrue);
       expect(manager.loading('one'), isFalse);

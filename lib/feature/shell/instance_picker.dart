@@ -1,5 +1,5 @@
 import 'package:arcane_launcher/feature/shell/navigation.dart';
-import 'package:arcane_launcher/page/setting/component/server.dart';
+import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
@@ -20,7 +20,7 @@ Future<void> pickInstance(BuildContext context) async {
   );
   if (!context.mounted || choice == null) return;
   if (choice.id == null) {
-    await showServerEditor(context);
+    await openWizard(context);
   } else if (choice.id != vm.activeServer.id) {
     await runAction(context, () => vm.activate(choice));
   }

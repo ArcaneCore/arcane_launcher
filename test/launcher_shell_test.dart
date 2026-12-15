@@ -101,7 +101,7 @@ void main() {
     expect(find.text('Play'), findsNothing);
     await app.capture(tester, 'empty');
     await shortcut(tester, LogicalKeyboardKey.keyN);
-    expect(find.widgetWithText(DesktopPanel, 'Add instance'), findsOneWidget);
+    expect(find.text('Install from source'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(DesktopPanel), findsNothing);
@@ -388,7 +388,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await shortcut(tester, LogicalKeyboardKey.keyN);
-      expect(find.widgetWithText(DesktopPanel, 'Add instance'), findsOneWidget);
+      expect(find.text('Install from source'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('player'), findsOneWidget);
@@ -423,6 +423,13 @@ void main() {
       expect(tester.testTextInput.isVisible, isTrue);
       expect(find.text('map'), findsOneWidget);
       await shortcut(tester, LogicalKeyboardKey.keyN);
+      expect(find.text('Enter paths manually'), findsOneWidget);
+      for (var i = 0; i < 7; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
       expect(find.widgetWithText(DesktopPanel, 'Add instance'), findsOneWidget);
       tester.testTextInput.enterText('New instance');
       await tester.pump();

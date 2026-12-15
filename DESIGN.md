@@ -2,7 +2,7 @@
 
 Windows x64 · 全应用界面规范
 
-玩家打开窗口后，应当立刻知道要启动哪个实例、现在能做什么。维护者应当能单独查看日志、编辑配置和核验路径。两类任务共享同一个实例和任务队列。P6 的规划见[交互规格](docs/ui_design.md)。
+玩家打开窗口后，应当立刻知道要启动哪个实例、现在能做什么。维护者应当能单独查看日志、编辑配置和核验路径。两类任务共享同一个实例和任务队列。安装流程见[交互规格](docs/ui_design.md)和 [P6 验收记录](docs/phase6_validation.md)。
 
 ## 1. 先比较实际布局
 
@@ -21,7 +21,8 @@ Windows x64 · 全应用界面规范
 
 ## 2. 页面和组件
 
-- **Home** 直接导入已有目录、登记远程客户端或预览旧设置。选定实例后，按顺序呈现名称、版本与地址、启动和切换操作。底部最多直接显示五个固定工具，其余工具进入菜单。服务区同时显示名称、状态和启停操作。没有服务程序时，提供统一设置入口和日志入口。没有固定工具时，提供添加或固定工具的操作。
+- **Home** 在空实例时提供导入已有目录、本地 ZIP 和源码安装三个入口，也可以登记远程客户端或预览旧设置。选定实例后，按顺序呈现名称、版本与地址、启动和切换操作。底部最多直接显示五个固定工具，其余工具进入菜单。服务区同时显示名称、状态和启停操作。没有服务程序时，提供统一设置入口和日志入口。没有固定工具时，提供添加或固定工具的操作。
+- **Add instance** 使用[独立全窗口向导](lib/feature/installation/wizard_layout.dart)，沿用首页场景、标志、标题和金色操作。宽窗并列显示步骤和表单。窄窗收起步骤列表，在标题栏显示当前进度。关闭向导返回原页面，后台任务继续执行。
 - **Console** 以服务为选择单位。宽窗用左侧服务列表，窄窗用顶部切换按钮。切换页面、切换服务和窗口缩放时保留暂停快照。实例或日志路径变化时重建对应的日志视图。
 - **Source & paths / Instance info** 区分源码构建和已有安装。源码页并排展示版本操作和实例信息，窄窗顺排。路径支持展开、复制、检查和重新定位。
 - **Configuration** 分开管理世界服和登录服草稿。章节、搜索、修改计数和保存始终可达。无效值不能被其他筛选条件掩盖后误保存。
@@ -73,6 +74,7 @@ flutter build windows --release --no-pub
 | 实例详情、实例表单和路径 | `instance`、`edit-instance`、`advanced`、`missing-name`、`portable-paths` |
 | 工具、移除确认和错误反馈 | `tools-empty`、`missing-program`、`edit-tool`、`remove-tool`、`unregister` |
 | 辅助窗口和两种外观 | `shortcuts`、`about`、`licenses`、`activity-empty`、`settings-light`、`accents` |
+| 全窗口安装向导 | `setup`、`source-setup`、`source-light`、`setup-small`、`zip-review`、`directory`、`report`、`extract` |
 | 安装、构建与任务复核 | `review-install`、`review-build`、`environment-check`、`task-activity`、`task-log`、`missing-dependency` |
 
 ### 全应用验收 · 2026-12-15

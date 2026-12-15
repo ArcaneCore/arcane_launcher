@@ -11,13 +11,15 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Service management** — start and stop individual services from Home, with readiness, process IDs and access to the current operation
 - **Real-time logs** — switch between services, pause or scroll back, copy selected output, jump to the latest line and open the original log
 - **Instance isolation on Windows** — verifies the host, instance, executable, PID, creation time and listening port before reusing a service. Reopens a managed session after the launcher exits. Unknown listeners remain observation-only
+- **Full-window setup** — build AzerothCore from Git, unpack a local ZIP or review an existing server directory
+- **Data extraction** — refresh maps, DBC, cameras, vmaps and mmaps from a local game client with matching tools
 - **Automatic discovery** — pick the server and client directories to detect programs, configs and logs. Fill in missing paths under **Advanced**
 - **Multiple instances** — find an installation by name, version, mode, directory or realm from any page
 - **Build environment** — inspect Windows x64 tools, verify downloads or local packages, install missing components and check installed files
 - **Task history** — track checks and installations across instances, view redacted logs, cancel work and retry interrupted tasks
 - **In-app conf editing** — read and edit `worldserver.conf` and `authserver.conf` with separate in-memory drafts for each instance and file
 - **External tools** — manage local program shortcuts and pin favorites to Home
-- **Theming** — choose an accent color and switch between light and dark mode. New profiles start with blue accents in dark mode
+- **Theming** — choose an accent color and switch between light and dark mode. New profiles start with Arcane gold in dark mode
 
 ## Screens
 
@@ -57,6 +59,7 @@ lib/
 ├── core/                      # Executable-relative paths, task queue, process and log handling
 ├── feature/environment/       # Pinned dependencies, verified cache, installation and task UI
 ├── emulator/                  # Read-only inspection and service preflight
+├── feature/installation/      # Setup wizard, new databases, template generation and data extraction
 ├── feature/instance/          # Index, profile mapping, persistence and path inspection
 ├── feature/service/           # Per-instance lifecycle, readiness and recent operations
 ├── feature/shell/             # Navigation, instance picker and activity drawer
@@ -124,11 +127,19 @@ Launcher writes keep the previous revision in `.bak` files. After an interrupted
 
 ## Usage
 
-1. Choose **Import directory** on an empty Home or **+** in the top bar. Select the server and client directories. Review the detected files under **Advanced** and confirm the import. For a remote realm, choose **Add client only**.
+1. Choose a setup option on an empty Home or press **Ctrl+N** from any page. For a remote realm, choose **Add client only**. To register without discovery, choose **Enter paths manually**.
 2. Use **External tools** to add and pin shortcuts.
 3. Select an instance and press **Play** on Home. The launcher starts configured services in order (MySQL → Auth → World) and launches the client once they are ready.
 4. For a local instance with configured services, the arrow next to Play offers **Start All Services**, **Stop All Services** and **Launch Client**. If the client is missing, use **Set up client** or use the arrow to manage services independently.
 5. Open **Activity** to see operations across instances, including their target, current step and duration. You can cancel startup while waiting for services or return to the corresponding Home. Service history keeps all active and up to 24 completed operations for this session. Environment task history survives restarts.
+
+### Set up a local instance
+
+- **Import directory** inspects existing services, configuration, modules and data. Review the paths, select a mode if source is detected, then choose **Confirm import**. Registration leaves files and services alone.
+- **Local ZIP** checks a user-supplied archive and extracts it to a new or empty directory. Verify the programs and select **Register package**. No package scripts run. The launcher treats this instance as prebuilt even when the archive contains source.
+- **Install from source** checks a new location, ports and the shared build environment. Select trusted Git sources and optional modules. Choose **Build instance**, then supply the game executable next to its Data folder. Review the files, private MySQL directory and local ports before **Confirm installation**. After service checks, choose **Register & go home**. Keep the instance private. Its local configuration and database folder contain credentials.
+
+Closing the wizard leaves queued work in **Activity**. Return to **Install from source → Resume** to continue a saved build in the same location. Keep the launcher and instance folders together until registration. To refresh individual sets after registration, stop World and choose **Extract data** in **Instance info** or **Source & paths**. Use only matching tools you trust. See the [Phase 6 validation record](docs/phase6_validation.md) for recovery and limits.
 
 ### Windows build environment
 
@@ -148,7 +159,7 @@ If a migration may have run, stop any remaining services and use **Review recove
 
 ### Windows service controls
 
-Each managed service runs under its own hidden host. Closing the launcher leaves it running. Choose **Stop All Services** before moving or replacing the launcher. Shutdown waits for World, then Auth, then MySQL. A blocked shutdown leaves the remaining services intact. **Cancel Startup** cancels the wait and skips subsequent steps. Use **Stop All Services** separately to shut down live services.
+Each managed service runs under its own hidden host. Closing the launcher leaves it running. Choose **Stop All Services** before moving or replacing the launcher. Shutdown waits for World, then Auth, then MySQL. World receives `server shutdown 1` through its host. AzerothCore requires a positive delay. A blocked shutdown leaves the remaining services intact. If upgrading from an older host, stop existing services cleanly before replacing `arcane_service.exe`. Reopening the launcher alone reconnects to the old host. **Cancel Startup** cancels the wait and skips subsequent steps. Use **Stop All Services** separately to shut down live services.
 
 In **Settings → Instances**, edit an instance and review **Advanced**. Select an initialized MySQL data directory and live configurations. The ports in those files override the fallback fields. Managed Windows MySQL requires support for [`--no-monitor`](https://dev.mysql.com/doc/refman/8.4/en/restart.html). For an external MySQL server, leave the MySQL executable empty and configure the database endpoints in the service configurations. Arcane only checks the external server greeting.
 

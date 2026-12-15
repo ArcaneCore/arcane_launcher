@@ -61,16 +61,6 @@ class DeploymentPlan {
     legacy,
   ]);
   Json get deployment {
-    final modules = candidate.manifest['modules'];
-    final targets = <String, dynamic>{...?previous?['targets']};
-    for (final target in candidate.target.binaries) {
-      targets[target] = {
-        'build': candidate.id,
-        'commit': candidate.commit,
-        'mode': candidate.manifest['mode'],
-        'snapshot': candidate.manifest['snapshot'],
-      };
-    }
     final tracked = Hashes.from(previous?['files'] ?? {})
       ..removeWhere(
         (k, _) =>
@@ -78,15 +68,7 @@ class DeploymentPlan {
             candidate.target.server &&
             sqlPath(k),
       );
-    return {
-      'instance': server.id,
-      'build': candidate.id,
-      'input': candidate.input,
-      'files': {...tracked, ...candidate.files},
-      'manifest': candidate.hash,
-      'targets': targets,
-      'modules': candidate.target.hasWorld ? modules : previous?['modules'],
-    };
+    return candidate.deployment(server, previous: previous, retained: tracked);
   }
 
   static Future<DeploymentPlan> preview(

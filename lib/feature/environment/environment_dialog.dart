@@ -92,7 +92,7 @@ Future<void> showEnvironment(BuildContext context) {
                               for (final c in Component.values) ...[
                                 if (c != Component.values.first)
                                   const Hairline(),
-                                _ComponentRow(
+                                EnvironmentComponentRow(
                                   manager: manager,
                                   id: id,
                                   component: c,
@@ -115,8 +115,9 @@ Future<void> showEnvironment(BuildContext context) {
   );
 }
 
-class _ComponentRow extends StatelessWidget {
-  const _ComponentRow({
+class EnvironmentComponentRow extends StatelessWidget {
+  const EnvironmentComponentRow({
+    super.key,
     required this.manager,
     required this.id,
     required this.component,

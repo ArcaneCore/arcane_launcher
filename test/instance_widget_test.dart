@@ -127,6 +127,8 @@ void main() {
       );
       await tester.tap(find.text('Add instance'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Enter paths manually'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText).at(3), root.path);
       await tester.pump(const Duration(milliseconds: 401));
       await tester.pumpAndSettle();

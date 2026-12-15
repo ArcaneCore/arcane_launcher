@@ -1,5 +1,7 @@
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
+import 'package:arcane_launcher/feature/installation/wizard.dart';
+import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/feature/shell/instance_picker.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/model/service_information.dart';
@@ -323,38 +325,71 @@ class _Setup extends StatelessWidget {
             LaunchAction(
               label: first ? 'Import directory' : 'Choose instance',
               icon: first ? LucideIcons.folderOpen : LucideIcons.layers,
-              onPressed: () =>
-                  first ? showServerEditor(context) : pickInstance(context),
+              onPressed: () => first
+                  ? openWizard(context, SetupMode.existing)
+                  : pickInstance(context),
             ),
-            _SceneAction(
-              label: first ? 'Add client only' : 'Add instance',
-              icon: LucideIcons.plus,
-              action: () => showServerEditor(context, clientOnly: first),
-            ),
+            if (first) ...[
+              _SceneAction(
+                label: 'Local ZIP',
+                icon: LucideIcons.archive,
+                action: () => openWizard(context, SetupMode.zip),
+              ),
+              _SceneAction(
+                label: 'Install from source',
+                icon: LucideIcons.gitBranch,
+                action: () => openWizard(context, SetupMode.source),
+              ),
+            ] else
+              _SceneAction(
+                label: 'Add instance',
+                icon: LucideIcons.plus,
+                action: () => openWizard(context),
+              ),
           ],
         ),
-        if (!vm.repository.migrated) ...[
-          const SizedBox(height: 18),
-          Pressable(
-            onPressed: () => showMigration(context),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Import legacy settings',
-                    style: TextStyle(
-                      color: Arcane.imageInk,
-                      fontWeight: FontWeight.w600,
-                    ),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 22,
+          runSpacing: 6,
+          children: [
+            if (first)
+              Pressable(
+                onPressed: () => showServerEditor(context, clientOnly: true),
+                child: const Text(
+                  'Add client only',
+                  style: TextStyle(
+                    color: Arcane.imageInk,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(width: 7),
-                Icon(LucideIcons.arrowRight, color: Arcane.imageInk, size: 15),
-              ],
-            ),
-          ),
-        ],
+              ),
+            if (!vm.repository.migrated)
+              Pressable(
+                onPressed: () => showMigration(context),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Import legacy settings',
+                        style: TextStyle(
+                          color: Arcane.imageInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 7),
+                    Icon(
+                      LucideIcons.arrowRight,
+                      color: Arcane.imageInk,
+                      size: 15,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

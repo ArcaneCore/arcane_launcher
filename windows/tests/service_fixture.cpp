@@ -42,8 +42,17 @@ int wmain(int argc, wchar_t** argv) {
   if (kind == "world") {
     std::cout << "(worldserver-daemon) ready..." << std::endl;
     std::string command;
-    std::getline(std::cin, command);
-    return command == "server shutdown 0" ? 0 : 4;
+    // AzerothCore rejects a nonpositive delay and keeps the world running.
+    while (std::getline(std::cin, command)) {
+      if (command == "server shutdown 0") {
+        std::cerr << "Invalid shutdown delay" << std::endl;
+        continue;
+      }
+      if (command != "server shutdown 1") return 4;
+      Sleep(1000);
+      return 0;
+    }
+    return 4;
   }
   if (kind == "auth") {
     std::cout << "Added realm" << std::endl;

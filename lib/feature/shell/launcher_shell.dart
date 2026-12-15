@@ -9,7 +9,7 @@ import 'package:arcane_launcher/page/launcher/component/console.dart';
 import 'package:arcane_launcher/page/launcher/launcher.dart';
 import 'package:arcane_launcher/page/setting/component/application.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
-import 'package:arcane_launcher/page/setting/component/server.dart';
+import 'package:arcane_launcher/feature/installation/wizard.dart';
 import 'package:arcane_launcher/page/setting/setting.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
@@ -22,6 +22,21 @@ import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
+
+Future<void> openWizard(BuildContext context, [SetupMode? mode]) async {
+  final shell = context.findAncestorStateOfType<_LauncherShellState>();
+  hideFeedback(context);
+  final done = await Navigator.of(context).push<bool>(
+    PageRouteBuilder(
+      pageBuilder: (_, _, _) => InstallationWizard(initial: mode),
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+    ),
+  );
+  if (done == true && shell != null && shell.mounted) {
+    shell._go(LauncherSection.home);
+  }
+}
 
 /// A single window and a stable focus/scroll scope per visited destination.
 /// Navigation can collapse without reparenting editors or the console.
@@ -116,7 +131,7 @@ class _LauncherShellState extends State<LauncherShell> {
       return CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
-              showServerEditor(context),
+              openWizard(context),
           const SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
               pickInstance(context),
           const SingleActivator(LogicalKeyboardKey.keyJ, control: true):
@@ -395,7 +410,7 @@ class _Navigation extends StatelessWidget {
                 tooltip: 'Add instance  ·  Ctrl+N',
                 ink: muted,
                 icon: const Icon(LucideIcons.plus),
-                onPressed: () => showServerEditor(context),
+                onPressed: () => openWizard(context),
               ),
             if (!home && !compact)
               Container(

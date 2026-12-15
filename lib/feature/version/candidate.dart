@@ -79,6 +79,29 @@ class Candidate {
   String get label =>
       '${target.title} · ${manifest['mode']} · ${commit.isEmpty ? 'working tree' : commit.substring(0, 10)} · ${manifest['created']}';
 
+  Json deployment(
+    ServerEntity s, {
+    Json? previous,
+    Hashes retained = const {},
+  }) => {
+    'instance': s.id,
+    'build': id,
+    'input': input,
+    'files': {...retained, ...files},
+    'manifest': hash,
+    'targets': {
+      ...?previous?['targets'],
+      for (final name in target.binaries)
+        name: {
+          'build': id,
+          'commit': commit,
+          'mode': manifest['mode'],
+          'snapshot': manifest['snapshot'],
+        },
+    },
+    'modules': target.hasWorld ? manifest['modules'] : previous?['modules'],
+  };
+
   static Candidate read(ServerEntity s, String id) {
     final paths = instanceRoot(s);
     final data = readJson(

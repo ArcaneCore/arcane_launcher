@@ -22,7 +22,7 @@
 
 ## 环境准备
 
-P4 已实现 [Windows 检测](../lib/platform/windows/toolchain.dart)、[内置依赖描述](../lib/feature/environment/dependencies.dart)、[校验缓存](../lib/feature/environment/package_cache.dart) 和 [安装与复检](../lib/feature/environment/dependency_installer.dart)。实际固定版本、来源与验证步骤见 [P4 验收记录](phase4_validation.md)。P5 已实现[候选构建](../lib/feature/version/builder.dart)和[部署事务](../lib/feature/version/deployment.dart)。采用白名单直接整理产物和停库冷备份，适用边界见 [P5 验收记录](phase5_validation.md)。初装和数据提取属于 P6。
+P4 已实现 [Windows 检测](../lib/platform/windows/toolchain.dart)、[内置依赖描述](../lib/feature/environment/dependencies.dart)、[校验缓存](../lib/feature/environment/package_cache.dart) 和 [安装与复检](../lib/feature/environment/dependency_installer.dart)。实际固定版本、来源与验证步骤见 [P4 验收记录](phase4_validation.md)。P5 已实现[候选构建](../lib/feature/version/builder.dart)和[部署事务](../lib/feature/version/deployment.dart)。采用白名单直接整理产物和停库冷备份，适用边界见 [P5 验收记录](phase5_validation.md)。初装和数据提取见[安装管理器](../lib/feature/installation/installation_manager.dart)和 [P6 验收记录](phase6_validation.md)。
 
 按定义解析版本约束，再查实例已有目录、启动器共享目录和兼容的系统安装。列出实际选中的路径、版本、架构、下载量估计、可用空间和需要提升权限的步骤。用户明确指定的兼容环境优先。
 
