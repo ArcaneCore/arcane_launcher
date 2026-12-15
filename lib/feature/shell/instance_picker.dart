@@ -1,5 +1,4 @@
 import 'package:arcane_launcher/feature/shell/navigation.dart';
-import 'package:arcane_launcher/feature/shell/launcher_shell.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
@@ -19,9 +18,7 @@ Future<void> pickInstance(BuildContext context) async {
     builder: (_) => const _Picker(),
   );
   if (!context.mounted || choice == null) return;
-  if (choice.id == null) {
-    await openWizard(context);
-  } else if (choice.id != vm.activeServer.id) {
+  if (choice.id != vm.activeServer.id) {
     await runAction(context, () => vm.activate(choice));
   }
 }
@@ -121,13 +118,6 @@ class _PickerState extends State<_Picker> {
                     );
                   },
                 ),
-              ),
-              const Hairline(height: 16),
-              ArcaneButton(
-                tone: ButtonTone.quiet,
-                onPressed: () => Navigator.pop(context, ServerEntity()),
-                icon: const Icon(LucideIcons.plus),
-                child: const Text('Add instance'),
               ),
             ],
           ),

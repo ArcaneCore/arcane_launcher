@@ -39,7 +39,9 @@ enum SetupMode {
     'Ready',
   ]),
   zip('Local ZIP', ['Package & location', 'Review archive', 'Review paths']),
-  existing('Import directory', ['Server directory', 'Review paths']);
+  existing('Import directory', ['Server directory', 'Review paths']),
+  client('Add client only', []),
+  manual('Enter paths manually', []);
 
   const SetupMode(this.title, this.steps);
   final String title;
@@ -383,7 +385,7 @@ class _InstallationWizardState extends State<InstallationWizard> {
       autofocus: focus,
       trailing: file || directory
           ? ArcaneIconButton(
-              tooltip: 'Choose $label',
+              semanticLabel: 'Choose $label',
               icon: Icon(
                 directory ? LucideIcons.folder : LucideIcons.fileSearch,
               ),
@@ -446,66 +448,59 @@ class _InstallationWizardState extends State<InstallationWizard> {
     }
   }
 
-  Widget picker() {
-    void manual(bool client) {
-      Navigator.pop(context, false);
-      showServerEditor(context, clientOnly: client);
-    }
-
-    return WizardLayout(
-      title: 'Add instance',
-      steps: const [],
-      index: 0,
-      next: null,
-      action: '',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (type, detail, icon) in [
-            (
-              SetupMode.source,
-              'Build AzerothCore and set up a new local server.',
-              LucideIcons.gitBranch,
-            ),
-            (
-              SetupMode.zip,
-              'Unpack your own server files in an empty folder.',
-              LucideIcons.archive,
-            ),
-            (
-              SetupMode.existing,
-              'Locate services and keep your existing data.',
-              LucideIcons.folderOpen,
-            ),
-          ]) ...[
-            ActionRow(
-              leading: Icon(icon, color: Arcane.of(context).colorScheme.brass),
-              title: Text(type.title),
-              subtitle: Text(detail),
-              trailing: const Icon(LucideIcons.chevronRight, size: 18),
-              onTap: () => choose(type),
-            ),
-            const Hairline(height: 12),
-          ],
-          Wrap(
-            spacing: 14,
-            children: [
-              ArcaneButton(
-                tone: ButtonTone.quiet,
-                onPressed: () => manual(true),
-                child: const Text('Add client only'),
-              ),
-              ArcaneButton(
-                tone: ButtonTone.quiet,
-                onPressed: () => manual(false),
-                child: const Text('Enter paths manually'),
-              ),
-            ],
+  Widget picker() => WizardLayout(
+    title: 'Add instance',
+    steps: const [],
+    index: 0,
+    next: null,
+    action: '',
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (type, detail, icon) in [
+          (
+            SetupMode.source,
+            'Build AzerothCore and set up a new local server.',
+            LucideIcons.gitBranch,
           ),
+          (
+            SetupMode.zip,
+            'Unpack your own server files in an empty folder.',
+            LucideIcons.archive,
+          ),
+          (
+            SetupMode.existing,
+            'Locate services and keep your existing data.',
+            LucideIcons.folderOpen,
+          ),
+        ]) ...[
+          ActionRow(
+            leading: Icon(icon, color: Arcane.of(context).colorScheme.brass),
+            title: Text(type.title),
+            subtitle: Text(detail),
+            trailing: const Icon(LucideIcons.chevronRight, size: 18),
+            onTap: () => choose(type),
+          ),
+          const Hairline(height: 12),
         ],
-      ),
-    );
-  }
+        Wrap(
+          spacing: 14,
+          children: [
+            ArcaneButton(
+              tone: ButtonTone.quiet,
+              onPressed: () => choose(SetupMode.client),
+              child: const Text('Add client only'),
+            ),
+            ArcaneButton(
+              tone: ButtonTone.quiet,
+              onPressed: () => choose(SetupMode.manual),
+              child: const Text('Enter paths manually'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   List<Widget> sourcePage() {
     final s = draft?.server;
@@ -759,12 +754,28 @@ class _InstallationWizardState extends State<InstallationWizard> {
           ? 'Check paths'
           : 'Extract ZIP',
     SetupMode.existing => 'Check paths',
+    SetupMode.client || SetupMode.manual => 'Save',
   };
 
   @override
   Widget build(BuildContext context) {
     if (mode == null) return picker();
     final route = mode!;
+    if (route == SetupMode.client || route == SetupMode.manual) {
+      return ServerForm(
+        key: ValueKey(route),
+        server: ServerEntity(local: route == SetupMode.manual),
+        layout: (form, save) => WizardLayout(
+          title: route.title,
+          steps: route.steps,
+          index: 0,
+          content: form,
+          back: back,
+          action: 'Save',
+          next: save,
+        ),
+      );
+    }
     if (index == route.steps.length - 1 && route != SetupMode.source) {
       return ServerForm(
         server: ServerEntity(),

@@ -26,17 +26,34 @@ Future<CatalogEntry?> showCatalog(
   bool selectEmulator = false,
 }) => showPanel<CatalogEntry>(
   context: context,
-  builder: (_) => _CatalogPanel(selectEmulator),
+  builder: (_) => DesktopPanel(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 820, maxHeight: 830),
+      child: Column(
+        children: [
+          PanelHeading(
+            Text(selectEmulator ? 'Choose emulator' : 'Extension sources'),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+              child: CatalogView(selectEmulator: selectEmulator),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
 );
 
-class _CatalogPanel extends StatefulWidget {
-  const _CatalogPanel(this.selectEmulator);
+class CatalogView extends StatefulWidget {
+  const CatalogView({super.key, this.selectEmulator = false});
   final bool selectEmulator;
   @override
-  State<_CatalogPanel> createState() => _CatalogPanelState();
+  State<CatalogView> createState() => _CatalogViewState();
 }
 
-class _CatalogPanelState extends State<_CatalogPanel> {
+class _CatalogViewState extends State<CatalogView> {
   final manager = GetIt.instance<CatalogManager>();
   late bool browse = widget.selectEmulator;
   final search = TextEditingController();
@@ -287,7 +304,7 @@ class _CatalogPanelState extends State<_CatalogPanel> {
     }
   }
 
-  Widget listings() {
+  Widget listings({required bool bounded}) {
     final query = search.text.trim();
     final filter = widget.selectEmulator ? ResourceKind.emulators : kind;
     final items = [
@@ -299,6 +316,8 @@ class _CatalogPanelState extends State<_CatalogPanel> {
     ];
     return CustomScrollView(
       key: ValueKey((query, filter)),
+      shrinkWrap: !bounded,
+      physics: bounded ? null : const NeverScrollableScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(
           child: Column(
@@ -308,8 +327,7 @@ class _CatalogPanelState extends State<_CatalogPanel> {
                 ArcaneButton(
                   tone: ButtonTone.quiet,
                   onPressed: () => setState(() => sourceFilter = null),
-                  icon: const Icon(LucideIcons.x, size: 16),
-                  child: Text('Source · $sourceFilter'),
+                  child: Text('Clear filter · $sourceFilter'),
                 ),
               if (!widget.selectEmulator)
                 Wrap(
@@ -382,80 +400,75 @@ class _CatalogPanelState extends State<_CatalogPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => DesktopPanel(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 820, maxHeight: 830),
-      child: Column(
-        children: [
-          PanelHeading(
-            Text(
-              widget.selectEmulator ? 'Choose emulator' : 'Extension sources',
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-              child: Column(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final bounded = constraints.hasBoundedHeight;
+      final content = SignalBuilder(
+        builder: (context) => browse
+            ? listings(bounded: bounded)
+            : bounded
+            ? ListView(
+                children: [
+                  if (manager.warning != null)
+                    Notice(manager.warning!, error: true),
+                  for (final s in manager.sources) sourceCard(s),
+                ],
+              )
+            : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!widget.selectEmulator) ...[
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        ArcaneSegment(
-                          'Sources',
-                          selected: !browse,
-                          onSelect: () => setState(() => browse = false),
-                        ),
-                        ArcaneSegment(
-                          'Resources',
-                          selected: browse,
-                          onSelect: () => setState(() {
-                            browse = true;
-                            search.clear();
-                            sourceFilter = null;
-                            kind = null;
-                          }),
-                        ),
-                        if (!browse)
-                          ArcaneButton(
-                            tone: ButtonTone.primary,
-                            onPressed: edit,
-                            child: const Text('Add source'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (browse) ...[
-                    ArcaneInput(
-                      icon: LucideIcons.search,
-                      controller: search,
-                      placeholder: 'Search names, topics or sources',
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Expanded(
-                    child: SignalBuilder(
-                      builder: (context) => browse
-                          ? listings()
-                          : ListView(
-                              children: [
-                                if (manager.warning != null)
-                                  Notice(manager.warning!, error: true),
-                                for (final s in manager.sources) sourceCard(s),
-                              ],
-                            ),
-                    ),
-                  ),
+                  if (manager.warning != null)
+                    Notice(manager.warning!, error: true),
+                  for (final s in manager.sources) sourceCard(s),
                 ],
               ),
+      );
+      return Column(
+        mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.selectEmulator) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                ArcaneSegment(
+                  'Sources',
+                  selected: !browse,
+                  onSelect: () => setState(() => browse = false),
+                ),
+                ArcaneSegment(
+                  'Resources',
+                  selected: browse,
+                  onSelect: () => setState(() {
+                    browse = true;
+                    search.clear();
+                    sourceFilter = null;
+                    kind = null;
+                  }),
+                ),
+                if (!browse)
+                  ArcaneButton(
+                    tone: ButtonTone.primary,
+                    onPressed: edit,
+                    child: const Text('Add source'),
+                  ),
+              ],
             ),
-          ),
+            const SizedBox(height: 10),
+          ],
+          if (browse) ...[
+            ArcaneInput(
+              icon: LucideIcons.search,
+              controller: search,
+              placeholder: 'Search names, topics or sources',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (bounded) Expanded(child: content) else content,
         ],
-      ),
-    ),
+      );
+    },
   );
 }

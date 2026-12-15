@@ -8,7 +8,6 @@ import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/switch.dart';
 import 'package:get_it/get_it.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'extraction.dart';
 import 'installation_manager.dart';
@@ -117,13 +116,12 @@ class ExtractButton extends StatelessWidget {
       ),
     );
     if (started == true && context.mounted) {
-      showFeedback(context, 'Data task started · See Activity');
+      showFeedback(context, 'Data task started');
     }
   }
 
   @override
   Widget build(BuildContext context) => ArcaneButton(
-    icon: const Icon(LucideIcons.database, size: 16),
     onPressed: () => _open(context),
     child: const Text('Extract data'),
   );

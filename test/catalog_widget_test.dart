@@ -3,8 +3,9 @@ import 'dart:io';
 import 'package:arcane_launcher/feature/catalog/catalog.dart';
 import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/catalog/source_editor.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/schema/server.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,8 +67,9 @@ repository:
     (tester) async {
       await tester.runAsync(() => app.register(source: true));
       await app.open(tester, size: const Size(1280, 720));
-      await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+      await openSection(tester, LauncherSection.settings);
       await tap(tester, 'Extension sources');
+      expect(find.byType(DesktopPanel), findsNothing);
       expect(find.textContaining('No cached listings'), findsOneWidget);
       await tap(tester, 'Add source');
       await tester.enterText(field('catalog-address'), root.path);
@@ -125,9 +127,9 @@ repository:
         await manager.publish(
           await manager.preview(SourceType.local, root.path),
         );
-        await app.get<SettingViewModel>().toggleBrightness();
       });
       await app.open(tester);
+      await tap(tester, 'Add instance');
       await tap(tester, 'Install from source');
       await tap(tester, 'Choose emulator');
       expect(find.text('AzerothCore').hitTestable(), findsNWidgets(2));

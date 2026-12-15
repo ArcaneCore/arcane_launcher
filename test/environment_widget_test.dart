@@ -5,6 +5,7 @@ import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/dependency_installer.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/environment/package_cache.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/platform/windows/toolchain.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/widget/controls.dart';
@@ -60,7 +61,7 @@ void main() {
       () => environment.choose(environment.target, Component.cmake, missing),
     );
     await app.open(tester);
-    await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+    await openSection(tester, LauncherSection.settings);
     await tester.tap(find.text('Portable paths'));
     await tester.pumpAndSettle();
     final path = find.textContaining('missing-cmake');
@@ -81,11 +82,11 @@ void main() {
   });
 
   testWidgets(
-    'Settings checks the source instance and Activity retains the review target',
+    'Settings checks the source instance and retains task retry and logs in place',
     (tester) async {
       await tester.runAsync(() => app.register(source: true));
       await app.open(tester);
-      await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+      await openSection(tester, LauncherSection.settings);
       await tester.tap(find.text('Environment'));
       await tester.pumpAndSettle();
       expect(find.text('Frosthold · Windows x64'), findsOneWidget);
@@ -107,11 +108,7 @@ void main() {
       await tester.pumpAndSettle();
       final queue = app.get<TaskQueue>();
       expect(queue.tasks.first.status, TaskStatus.cancelled);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await shortcut(tester, LogicalKeyboardKey.keyJ);
       expect(find.text('Install Git · Frosthold'), findsOneWidget);
-      await app.capture(tester, 'task-activity');
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(queue.tasks.first.status, TaskStatus.waitingForUser);
@@ -133,7 +130,7 @@ void main() {
     (tester) async {
       await tester.runAsync(() => app.register());
       await app.open(tester, size: const Size(720, 600), ratio: 1.5);
-      await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+      await openSection(tester, LauncherSection.settings);
       await tester.ensureVisible(find.text('Environment'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Environment'));

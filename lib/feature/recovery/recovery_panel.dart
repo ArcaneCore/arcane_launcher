@@ -155,7 +155,7 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
     await _load();
     failed = task.status != TaskStatus.succeeded;
     message = failed
-        ? task.error ?? 'Check Activity before retrying.'
+        ? task.error ?? 'Review the task log before retrying.'
         : task.step;
   }
 
@@ -226,11 +226,9 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
     String label,
     Future<void> Function() action, {
     bool primary = false,
-    IconData? icon,
   }) => ArcaneButton(
     onPressed: busy ? null : () => _run(action),
     tone: primary ? ButtonTone.primary : ButtonTone.secondary,
-    icon: icon == null ? null : Icon(icon),
     child: Text(label),
   );
 
@@ -269,13 +267,11 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
               'Back up configs',
               () => _backup(false),
               primary: true,
-              icon: LucideIcons.fileCog,
             ),
             if (server.adapter == 'azerothcore' && server.mysqlData.isNotEmpty)
               _button(
                 'Server & database',
                 () => _backup(true),
-                icon: LucideIcons.database,
               ),
           ],
         ),
@@ -398,7 +394,7 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
                 ),
                 ArcaneIconButton(
                   icon: const Icon(LucideIcons.refreshCw),
-                  tooltip: 'Refresh history',
+                  semanticLabel: 'Refresh history',
                   onPressed: busy ? null : () => _run(_load),
                 ),
               ],

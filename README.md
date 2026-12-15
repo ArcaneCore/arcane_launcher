@@ -22,22 +22,21 @@ A Flutter-based desktop launcher for World of Warcraft emulators, built to manag
 - **Configuration** — edit World, Auth and module files in Basic, Full or Source view. Review masked changes, compare local templates and keep a backup before saving
 - **Backups & recovery** — create per-instance restore points, inspect masked diffs, recover interrupted changes and select verified files for cleanup
 - **External tools** — manage local program shortcuts and pin favorites to Home
-- **Theming** — choose an accent color and switch between light and dark mode. New profiles start with Arcane gold in dark mode
 
 ## Screens
 
-Use **Switch instance** beside Play on Home or the instance picker on management pages. The top navigation collapses to icons at narrow widths. Hover over an icon to see its name and shortcut. See the [desktop design guide](DESIGN.md) for layout and interaction details.
+Use **Switch instance** beside Play on Home or the instance picker on management pages. The top navigation collapses to icons at narrow widths. See the [desktop design guide](DESIGN.md) for layout and interaction details.
 
-| Shortcut | Destination |
+| Destination | Purpose |
 | --- | --- |
-| Alt+1 | **Home** — Play, service controls, log access and pinned tools |
-| Alt+2 | **Instance info** or **Source & paths** — inspect paths, manage modules, review source updates and deploy verified candidates |
-| Alt+3 | **Configuration** — filter, edit and save the selected server's files |
-| Alt+4 | **External tools** — launch, pin, edit or remove shortcuts |
-| Alt+5 | **Settings** — instances, appearance, build environment, extension sources, portable paths and keyboard shortcuts |
-| Alt+6 | **Console** — select a local service, inspect its output, pause or resume following logs |
+| **Home** | Play, service controls, log access and pinned tools |
+| **Console** | Select a local service, inspect its output, pause or resume following logs |
+| **Instance info** or **Source & paths** | Inspect paths, manage modules, review source updates and deploy verified candidates |
+| **Configuration** | Filter, edit and save the selected server's files |
+| **External tools** | Launch, pin, edit or remove shortcuts |
+| **Settings** | Instances, build environment, extension sources and portable paths |
 
-Only available destinations are shown. Use **Ctrl+I** to search instances, **Enter** to select the first match, **Ctrl+N** to add an instance and **Ctrl+J** to open Activity. Use **Ctrl+F** in tools or configuration, **Ctrl+S** in editors and **Esc** to dismiss a dialog. Save configuration drafts before closing the launcher.
+Only available destinations are shown. Press **Enter** in the instance picker to select the first match, and **Esc** to dismiss dialogs and menus. Save configuration drafts before closing the launcher.
 
 ### Resource catalog
 
@@ -47,7 +46,7 @@ Use **Install from source → Choose emulator** to select a definition. **Fetch 
 
 ### Modules
 
-Open **Alt+2 → Modules**. In **Market**, search names, repositories or translations, filter by compatibility and compare listings. **Configs** edits existing live module files, including those in prebuilt installations.
+Open **Instance info / Source & paths → Modules**. In **Market**, search names, repositories or translations, filter by compatibility and compare listings. **Configs** edits existing live module files, including those in prebuilt installations.
 
 For an AzerothCore source instance, use **My modules → Inspect modules** to review Git and local sources. Add listings, Git repositories or separate local folders. **Check updates** checks tracking branches independently of the core. Choose which changes to include, then open **Changes → Review changes**. The review fetches Git copies into a private workspace.
 
@@ -55,15 +54,15 @@ For an AzerothCore source instance, use **My modules → Inspect modules** to re
 
 ### Configuration
 
-Open **Alt+3** for World and Auth, or **Alt+2 → Modules → Configs** for active module files. Use **Basic** for documented common fields, **Full** for every key and **Source** for raw text. Switch field labels between English and Chinese. Search matches either language, keys and comments. Select a line number to locate an entry in Source.
+Open **Configuration** for World and Auth, or **Instance info / Source & paths → Modules → Configs** for active module files. Use **Basic** for documented common fields, **Full** for every key and **Source** for raw text. Switch field labels between English and Chinese. Search matches either language, keys and comments. Select a line number to locate an entry in Source.
 
-**Ctrl+S** opens the review. Confirm the instance, file and changes before writing. Switching tabs or instances keeps drafts in memory. Use the reload button to compare a draft with disk and discard it. Closing the launcher loses unsaved drafts.
+**Save** opens the review. Confirm the instance, file and changes before writing. Switching tabs or instances keeps drafts in memory. Use the reload button to compare a draft with disk and discard it. Closing the launcher loses unsaved drafts.
 
 **Templates** reviews adjacent `.conf.dist` files for both services and their modules. Confirm to add missing files and keys. Existing values and custom keys stay intact. Source and backups under `<instance>/backups/config-*/` can contain plain-text credentials. Protect them and restart affected services after saving. See the [configuration guide](docs/config_management.md).
 
 ### Backups and portable upgrades
 
-Open **Alt+2 → Backups & recovery** on a local instance. Save or discard configuration drafts and stop services first. In **History**, use **Back up configs** or **Server & database**. A paired snapshot requires a dedicated local AzerothCore database with verifiable paths and no external writers. Keep the entire backup directory private.
+Open **Instance info / Source & paths → Backups & recovery** on a local instance. Save or discard configuration drafts and stop services first. In **History**, use **Back up configs** or **Server & database**. A paired snapshot requires a dedicated local AzerothCore database with verifiable paths and no external writers. Keep the entire backup directory private.
 
 Select a restore point to verify its contents and review every affected file. Restoring MySQL replaces the entire data directory, including other schemas and any progress since the snapshot. **Confirm restore** preserves the current state first. After a verified restore, services remain stopped. If interrupted, return here and review the pending operation before starting services.
 
@@ -146,7 +145,6 @@ The folder containing `arcane_launcher.exe` is the launcher root, even when a sh
 
 | File | Contents |
 | --- | --- |
-| `config/settings.yaml` | Theme color and dark mode |
 | `config/environment.yaml` | Preferred build tool folders for each source instance and the shared environment |
 | `storage/tasks/`, `logs/tasks/` | Environment, build and deployment task records and rotating logs |
 | `storage/versions/` | Per-instance source approvals, remote observations and candidate receipts |
@@ -163,11 +161,10 @@ Launcher writes keep the previous revision in `.bak` files. After an interrupted
 
 ## Usage
 
-1. Choose a setup option on an empty Home or press **Ctrl+N** from any page. For a remote realm, choose **Add client only**. To register without discovery, choose **Enter paths manually**.
+1. Choose a setup option on an empty Home or select **Add instance** from the navigation bar or instance picker. For a remote realm, choose **Add client only**. To register without discovery, choose **Enter paths manually**.
 2. Use **External tools** to add and pin shortcuts.
 3. Select an instance and press **Play** on Home. The launcher starts configured services in order (MySQL → Auth → World) and launches the client once they are ready.
 4. For a local instance with configured services, the arrow next to Play offers **Start All Services**, **Stop All Services** and **Launch Client**. If the client is missing, use **Set up client** or use the arrow to manage services independently.
-5. Open **Activity** to see operations across instances, including their target, current step and duration. You can cancel startup while waiting for services or return to the corresponding Home. Service history keeps all active and up to 24 completed operations for this session. Environment task history survives restarts.
 
 ### Set up a local instance
 
@@ -175,7 +172,7 @@ Launcher writes keep the previous revision in `.bak` files. After an interrupted
 - **Local ZIP** checks a user-supplied archive and extracts it to a new or empty directory. Verify the programs and select **Register package**. No package scripts run. The launcher treats this instance as prebuilt even when the archive contains source.
 - **Install from source** checks a new location, ports and the shared build environment. Select trusted Git sources and optional modules. Choose **Build instance**, then supply the game executable next to its Data folder. Review the files, private MySQL directory and local ports before **Confirm installation**. After service checks, choose **Register & go home**. Keep the instance private. Its local configuration and database folder contain credentials.
 
-Closing the wizard leaves queued work in **Activity**. Return to **Install from source → Resume** to continue a saved build in the same location. Keep the launcher and instance folders together until registration. To refresh individual sets after registration, stop World and choose **Extract data** in **Instance info** or **Source & paths**. Use only matching tools you trust. See the [Phase 6 validation record](docs/phase6_validation.md) for recovery and limits.
+Closing the wizard leaves queued work running in the background. Return to **Install from source → Resume** to continue a saved build in the same location. Keep the launcher and instance folders together until registration. To refresh individual sets after registration, stop World and choose **Extract data** in **Instance info** or **Source & paths** (task status, logs and cancellation appear in place on the instance page). Use only matching tools you trust. See the [Phase 6 validation record](docs/phase6_validation.md) for recovery and limits.
 
 ### Windows build environment
 
@@ -183,7 +180,7 @@ Open **Settings → Environment**. Select an AzerothCore source instance to incl
 
 For a missing component, use **Review install** or **Local package**. Review the target, source, size and SHA-256. Local files must match the pinned package. For offline Boost extraction, place `innoextract-1.9-windows.zip` beside the Boost installer. Arcane keeps MySQL program files separate from instance databases. Visual Studio uses a separate interactive system installer that may request administrator access and additional downloads.
 
-Use **Activity** to review the current step, cancel at a safe point, inspect logs or retry. Cancel a running Visual Studio installation in its own window. Interrupted work never resumes automatically. Retrying an install requests confirmation again and can reuse a verified archive. See the [Phase 4 validation record](docs/phase4_validation.md) for tested versions, limitations and recovery.
+Use the task card in **Settings → Environment** to review the current step, cancel at a safe point, inspect logs or retry. Cancel a running Visual Studio installation in its own window. Interrupted work never resumes automatically. Retrying an install requests confirmation again and can reuse a verified archive. See the [Phase 4 validation record](docs/phase4_validation.md) for tested versions, limitations and recovery.
 
 ### Source updates and deployment on Windows
 

@@ -22,7 +22,7 @@ class ArcaneMenu<T> extends StatelessWidget {
     required this.onSelected,
     required this.child,
     this.selected,
-    this.tooltip,
+    this.semanticLabel,
     this.width = 232,
     this.alignEnd = false,
     this.padding = const EdgeInsets.all(8),
@@ -33,7 +33,7 @@ class ArcaneMenu<T> extends StatelessWidget {
   final List<MenuChoice<T>> choices;
   final T? selected;
   final ValueChanged<T> onSelected;
-  final String? tooltip;
+  final String? semanticLabel;
   final Widget child;
   final double width;
   final bool enabled, alignEnd;
@@ -157,7 +157,7 @@ class ArcaneMenu<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Pressable(
-    tooltip: tooltip,
+    semanticLabel: semanticLabel,
     onPressed: enabled ? () => _open(context) : null,
     padding: padding,
     border: border,

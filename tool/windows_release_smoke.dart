@@ -15,7 +15,6 @@ import 'package:arcane_launcher/util/process_util.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:path/path.dart' as p;
 
 const _id = 'release-lab';
@@ -55,7 +54,6 @@ Future<void> main(List<String> args) async {
   final store = YamlStore(root);
   final repository = InstanceRepository(store);
   final servers = ServerViewModel(repository);
-  final settings = SettingViewModel(store);
   final apps = ApplicationViewModel(store, ProcessUtil());
   final paths = PortablePaths(root.inside(_instance));
   final data = paths.inside('database/data');
@@ -104,7 +102,6 @@ Future<void> main(List<String> args) async {
     File(s.authServerConfig).writeAsStringSync('MaxPingTime = 30');
     File(world).writeAsStringSync(_original);
     await repository.save([s], changed: [s], migrating: true);
-    await settings.updateColor(0xff639ced);
     await apps.store(
       ApplicationEntity(
         name: 'Fixture',
@@ -124,7 +121,6 @@ Future<void> main(List<String> args) async {
   await store.recover();
   await servers.fetch();
   await apps.fetch();
-  await settings.fetch();
   final server = servers.activeServer;
   _check(
     server.id == _id &&
@@ -134,9 +130,8 @@ Future<void> main(List<String> args) async {
     'Moved instance identity mismatch.',
   );
   _check(
-    settings.setting.color == 0xff639ced &&
-        p.equals(apps.applications.single.path, root.inside('test-tool.exe')),
-    'Moved settings or shortcut mismatch.',
+    p.equals(apps.applications.single.path, root.inside('test-tool.exe')),
+    'Moved shortcut mismatch.',
   );
   _check(
     File(paths.inside('world/modules/frost.conf')).readAsStringSync() ==

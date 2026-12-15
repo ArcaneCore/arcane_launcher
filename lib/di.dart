@@ -17,7 +17,6 @@ import 'package:arcane_launcher/platform/windows/toolchain.dart';
 import 'package:arcane_launcher/platform/windows/windows_services.dart';
 import 'package:arcane_launcher/util/process_util.dart';
 import 'package:arcane_launcher/util/server_discovery.dart';
-import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/auth_server_view_model.dart';
@@ -25,7 +24,6 @@ import 'package:arcane_launcher/view_model/game_view_model.dart';
 import 'package:arcane_launcher/view_model/migration_view_model.dart';
 import 'package:arcane_launcher/view_model/mysqld_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
 import 'package:get_it/get_it.dart';
 
@@ -37,7 +35,6 @@ class Di {
     PortablePaths? paths,
     ProcessUtil? processes,
     ServicePlatform? platform,
-    SharedPreferenceUtil? preferences,
   }) {
     final get = GetIt.instance;
     final root = get.registerSingleton(paths ?? PortablePaths());
@@ -59,16 +56,8 @@ class Di {
     );
     final catalog = get.registerSingleton(CatalogManager(environment));
     final apps = get.registerSingleton(ApplicationViewModel(store, process));
-    final settings = get.registerSingleton(SettingViewModel(store));
     get.registerSingleton(ServerDiscovery());
-    get.registerSingleton(
-      MigrationViewModel(
-        servers,
-        apps,
-        settings,
-        preferences ?? SharedPreferenceUtil(),
-      ),
-    );
+    get.registerSingleton(MigrationViewModel(servers, apps));
     final manager = get.registerSingleton(
       ServiceManager(
         root,

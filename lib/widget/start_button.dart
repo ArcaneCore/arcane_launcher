@@ -62,17 +62,10 @@ class ArcaneStartButton extends StatelessWidget {
             : playable
             ? 'Play'
             : 'Set up client';
-        final icon = busy
-            ? pending.cancellable
-                  ? LucideIcons.x
-                  : LucideIcons.clock
-            : playable
-            ? LucideIcons.play
-            : LucideIcons.folderOpen;
         final options = hasServices
             ? ArcaneMenu<_Launch>(
                 enabled: !busy || pending.cancellable,
-                tooltip: 'Launch options',
+                semanticLabel: 'Launch options',
                 fill: Arcane.gold,
                 alignEnd: true,
                 width: 212,
@@ -119,7 +112,6 @@ class ArcaneStartButton extends StatelessWidget {
           children: [
             LaunchAction(
               label: label,
-              icon: icon,
               options: options,
               onPressed: busy
                   ? pending.cancellable
@@ -152,12 +144,10 @@ class LaunchAction extends StatelessWidget {
   const LaunchAction({
     super.key,
     required this.label,
-    required this.icon,
     required this.onPressed,
     this.options,
   });
   final String label;
-  final IconData icon;
   final VoidCallback? onPressed;
   final Widget? options;
   @override
@@ -185,23 +175,16 @@ class LaunchAction extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 112),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, color: Arcane.onGold, size: 18),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        color: Arcane.onGold,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    color: Arcane.onGold,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
+                ),
               ),
             ),
           ),

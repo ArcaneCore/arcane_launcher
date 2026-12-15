@@ -3,14 +3,15 @@ import 'dart:ui' as ui;
 
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/di.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/main.dart';
 import 'package:arcane_launcher/schema/application.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/process_util.dart';
-import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,18 +23,37 @@ import 'fake_services.dart';
 const preview = bool.fromEnvironment('ARCANE_PREVIEW');
 
 Future<void> desktopFonts() async {
-  if (!Platform.isWindows) return;
-  for (final entry in {
-    'Segoe UI': ['segoeui.ttf', 'seguisb.ttf', 'segoeuib.ttf'],
-    'Georgia': ['georgia.ttf', 'georgiab.ttf'],
-    'Consolas': ['consola.ttf'],
-    'Microsoft YaHei UI': ['msyh.ttc'],
-  }.entries) {
+  final fonts = Platform.isWindows
+      ? {
+          'Segoe UI': [
+            for (final name in ['segoeui.ttf', 'seguisb.ttf', 'segoeuib.ttf'])
+              p.join(Platform.environment['SystemRoot']!, 'Fonts', name),
+          ],
+          'Georgia': [
+            for (final name in ['georgia.ttf', 'georgiab.ttf'])
+              p.join(Platform.environment['SystemRoot']!, 'Fonts', name),
+          ],
+          'Consolas': [
+            p.join(Platform.environment['SystemRoot']!, 'Fonts', 'consola.ttf'),
+          ],
+          'Microsoft YaHei UI': [
+            p.join(Platform.environment['SystemRoot']!, 'Fonts', 'msyh.ttc'),
+          ],
+        }
+      : Platform.isMacOS
+      ? {
+          'Segoe UI': ['/System/Library/Fonts/Helvetica.ttc'],
+          'Georgia': [
+            '/System/Library/Fonts/Supplemental/Georgia.ttf',
+            '/System/Library/Fonts/Supplemental/Georgia Bold.ttf',
+          ],
+          'Consolas': ['/System/Library/Fonts/SFNSMono.ttf'],
+        }
+      : const <String, List<String>>{};
+  for (final entry in fonts.entries) {
     final loader = FontLoader(entry.key);
-    for (final name in entry.value) {
-      final file = File(
-        p.join(Platform.environment['SystemRoot']!, 'Fonts', name),
-      );
+    for (final path in entry.value) {
+      final file = File(path);
       if (file.existsSync()) {
         loader.addFont(file.readAsBytes().then((b) => ByteData.sublistView(b)));
       }
@@ -65,7 +85,9 @@ class RecordingPrograms extends ProcessUtil {
 }
 
 class DesktopFixture {
-  final root = Directory.systemTemp.createTempSync('Arcane UI ');
+  final root = Directory(
+    Directory.systemTemp.resolveSymbolicLinksSync(),
+  ).createTempSync('Arcane UI ');
   final platform = FakeServices();
   final programs = RecordingPrograms();
   final boundary = GlobalKey();
@@ -78,7 +100,6 @@ class DesktopFixture {
       paths: PortablePaths(root.path),
       processes: programs,
       platform: platform,
-      preferences: SharedPreferenceUtil(roamingDirectory: root.path),
     );
   }
 
@@ -142,8 +163,6 @@ class DesktopFixture {
     await tester.runAsync(() async {
       final context = tester.element(find.byType(CupertinoApp).first);
       await precacheImage(const AssetImage('asset/frost.png'), context);
-      if (!context.mounted) return;
-      await precacheImage(const AssetImage('asset/gateway.png'), context);
     });
     await tester.pumpAndSettle();
   }
@@ -178,7 +197,33 @@ class DesktopFixture {
   }
 }
 
-Future<void> shortcut(
+Finder byLabel(String label) => find.byWidgetPredicate(
+  (w) =>
+      (w is Pressable && w.semanticLabel == label) ||
+      (w is Icon && w.semanticLabel == label),
+);
+
+Future<void> openSection(
+  WidgetTester tester,
+  LauncherSection section, {
+  bool settle = true,
+}) async {
+  final title = section.title(GetIt.instance<ServerViewModel>().activeServer);
+  final iconTab = find.byWidgetPredicate(
+    (w) => w is Icon && w.icon == section.icon && w.semanticLabel == title,
+  );
+  final target = iconTab.evaluate().isNotEmpty
+      ? iconTab.first
+      : find.widgetWithText(Pressable, title).first;
+  await tester.tap(target);
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+}
+
+Future<void> sendKeyCombo(
   WidgetTester tester,
   LogicalKeyboardKey key, {
   bool alt = false,

@@ -95,7 +95,6 @@ class _ServiceConsoleState extends State<ServiceConsole> {
                             for (final kind in ServiceKind.values)
                               SceneOption(
                                 selected: selected == kind,
-                                tooltip: 'Show ${kind.title} logs',
                                 onTap: () => _select(kind),
                                 child: ServiceControl(
                                   kind: kind,
@@ -129,15 +128,12 @@ class _ServiceConsoleState extends State<ServiceConsole> {
                                   if (path.isNotEmpty) ...[
                                     const SizedBox(width: 20),
                                     Expanded(
-                                      child: ArcaneHint(
-                                        message: path,
-                                        child: Text(
-                                          path,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.end,
-                                          style: theme.textTheme.bodySmall,
-                                        ),
+                                      child: Text(
+                                        path,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                        style: theme.textTheme.bodySmall,
                                       ),
                                     ),
                                   ],

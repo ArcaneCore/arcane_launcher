@@ -95,7 +95,7 @@ class _SourceEditorState extends State<SourceEditor> {
           trailing: type == SourceType.https
               ? null
               : ArcaneIconButton(
-                  tooltip: 'Select folder',
+                  semanticLabel: 'Select folder',
                   icon: const Icon(LucideIcons.folderOpen),
                   onPressed: () async {
                     final path = await FilePicker.platform.getDirectoryPath();

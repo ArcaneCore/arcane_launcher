@@ -42,7 +42,7 @@ class ServiceControl extends StatelessWidget {
       final info = manager.state(id, kind);
       final status = info.status;
       final cs = onArtwork
-          ? ArcanePalette(Arcane.gold, true)
+          ? const ArcanePalette()
           : Arcane.of(context).colorScheme;
       final running = manager.owns(id, kind);
       final observed = status == ServiceStatus.observing;
@@ -98,69 +98,66 @@ class ServiceControl extends StatelessWidget {
               if (info.processIds.isNotEmpty)
                 'PID ${info.processIds.join(', ')}',
             ].join(' · ');
-      return ArcaneHint(
-        message: info.reason.isEmpty ? '${kind.title} · $label' : info.reason,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            children: [
-              if (!onArtwork) ...[
-                Icon(kind.icon, size: 20, color: cs.onSurfaceVariant),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      kind.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Arcane.of(context).textTheme.titleMedium
-                          .copyWith(color: cs.onSurface),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        Icon(indicator, size: 14, color: color),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: color,
-                              fontSize: 13,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            if (!onArtwork) ...[
+              Icon(kind.icon, size: 20, color: cs.onSurfaceVariant),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    kind.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Arcane.of(context).textTheme.titleMedium
+                        .copyWith(color: cs.onSurface),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Icon(indicator, size: 14, color: color),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 13,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              ArcaneIconButton(
-                onPressed: pending != null && !cancel ? null : act,
-                tooltip: '$action ${kind.title}',
-                fill: onArtwork ? Arcane.imageInk.withValues(alpha: .09) : null,
-                ink: running ? color : cs.onSurfaceVariant,
-                icon: Icon(
-                  cancel
-                      ? LucideIcons.x
-                      : missing
-                      ? LucideIcons.slidersHorizontal
-                      : observed
-                      ? LucideIcons.refreshCw
-                      : LucideIcons.power,
-                  size: 18,
-                ),
+            ),
+            ArcaneIconButton(
+              onPressed: pending != null && !cancel ? null : act,
+              semanticLabel: '$action ${kind.title}',
+              fill: onArtwork ? Arcane.imageInk.withValues(alpha: .09) : null,
+              ink: running ? color : cs.onSurfaceVariant,
+              icon: Icon(
+                cancel
+                    ? LucideIcons.x
+                    : missing
+                    ? LucideIcons.slidersHorizontal
+                    : observed
+                    ? LucideIcons.refreshCw
+                    : LucideIcons.power,
+                size: 18,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     },

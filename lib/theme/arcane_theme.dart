@@ -5,31 +5,30 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 export 'package:cupertino_ui/cupertino_ui.dart';
 
 class ArcanePalette {
-  ArcanePalette(Color seed, this.dark) : primary = _accent(seed, dark);
+  const ArcanePalette();
 
-  final bool dark;
-  Brightness get brightness => dark ? Brightness.dark : Brightness.light;
-  final Color primary;
-  Color get onPrimary => dark ? black : white;
-  Color get surface => Color(dark ? 0xff122238 : 0xffffffff);
-  Color get surfaceContainerLowest => Color(dark ? 0xff071220 : 0xfff6f1e8);
-  Color get surfaceContainerLow => Color(dark ? 0xff0c1a2c : 0xfffbf8f1);
-  Color get surfaceContainerHigh => Color(dark ? 0xff1c3049 : 0xffefe6d8);
-  Color get surfaceContainerHighest => Color(dark ? 0xff30445e : 0xffe1d6c4);
-  Color get onSurface => Color(dark ? 0xfff8f6f0 : 0xff25201b);
-  Color get onSurfaceVariant => Color(dark ? 0xffb6c7da : 0xff62594e);
-  Color get outline => Color(dark ? 0xff8b9fb8 : 0xff817563);
-  Color get outlineVariant => Color(dark ? 0xff2c4059 : 0xffe4dace);
-  Color get error => Color(dark ? 0xffff9591 : 0xffb0242a);
-  Color get onError => dark ? black : white;
+  Brightness get brightness => Brightness.dark;
+  Color get primary => Arcane.gold;
+  Color get onPrimary => black;
+  Color get surface => const Color(0xff122238);
+  Color get surfaceContainerLowest => const Color(0xff071220);
+  Color get surfaceContainerLow => const Color(0xff0c1a2c);
+  Color get surfaceContainerHigh => const Color(0xff1c3049);
+  Color get surfaceContainerHighest => const Color(0xff30445e);
+  Color get onSurface => const Color(0xfff8f6f0);
+  Color get onSurfaceVariant => const Color(0xffb6c7da);
+  Color get outline => const Color(0xff8b9fb8);
+  Color get outlineVariant => const Color(0xff2c4059);
+  Color get error => const Color(0xffff9591);
+  Color get onError => black;
   Color get errorContainer =>
       Color.alphaBlend(error.withValues(alpha: .10), surface);
   Color get onErrorContainer => error;
 
-  Color get field => dark ? surfaceContainerLowest : surface;
-  Color get brass => dark ? Arcane.gold : const Color(0xff814915);
-  Color get edge => dark ? const Color(0x425e92bd) : const Color(0x48876435);
-  String get scene => dark ? 'asset/frost.png' : 'asset/gateway.png';
+  Color get field => surfaceContainerLowest;
+  Color get brass => Arcane.gold;
+  Color get edge => const Color(0x425e92bd);
+  String get scene => 'asset/frost.png';
 
   /// A quiet reading surface over the scene. Popovers must also work over text.
   BoxDecoration plate({bool floating = false}) => BoxDecoration(
@@ -39,9 +38,7 @@ class ArcanePalette {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        (dark ? surface : surfaceContainerLow).withValues(
-          alpha: floating ? 1 : .965,
-        ),
+        surface.withValues(alpha: floating ? 1 : .965),
         surfaceContainerLowest.withValues(alpha: floating ? 1 : .93),
       ],
     ),
@@ -51,40 +48,6 @@ class ArcanePalette {
   static const black = Color(0xff000000);
   static const white = Color(0xffffffff);
   static const transparent = Color(0x00000000);
-
-  // Preserve the RGB accents saved in older portable profiles. Adjust only
-  // their presentation, aiming for contrast on both raised and inset surfaces.
-  static Color _accent(Color seed, bool dark) {
-    final opaque = seed.withValues(alpha: 1);
-    for (var i = 0; i < 20; i++) {
-      final color = Color.lerp(opaque, dark ? white : black, i / 20)!;
-      final luminance = color.computeLuminance();
-      if (dark ? luminance >= .33 : luminance <= .125) return color;
-    }
-    return dark ? white : black;
-  }
-
-  static const accents = [
-    Color(0xff4877ed),
-    Color(0xfff44336),
-    Color(0xffe91e63),
-    Color(0xff9c27b0),
-    Color(0xff673ab7),
-    Color(0xff3f51b5),
-    Color(0xff2196f3),
-    Color(0xff03a9f4),
-    Color(0xff00bcd4),
-    Color(0xff009688),
-    Color(0xff4caf50),
-    Color(0xff8bc34a),
-    Color(0xffcddc39),
-    Color(0xffffeb3b),
-    Color(0xffffc107),
-    Color(0xffff9800),
-    Color(0xffff5722),
-    Color(0xff795548),
-    Color(0xff607d8b),
-  ];
 }
 
 class DesktopTheme {
@@ -139,7 +102,7 @@ class DesktopApp extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) {
-    final data = theme ?? Arcane.theme(Arcane.gold, dark: true);
+    final data = theme ?? Arcane.theme();
     final cs = data.colorScheme;
     return CupertinoApp(
       title: title,
@@ -215,12 +178,8 @@ abstract final class Arcane {
       : width < 960
       ? 24
       : 32;
-  static Color positive(ArcanePalette cs) => cs.brightness == Brightness.dark
-      ? const Color(0xff68dcb0)
-      : const Color(0xff006c4b);
-  static Color caution(ArcanePalette cs) => cs.brightness == Brightness.dark
-      ? const Color(0xffffca82)
-      : const Color(0xff8d5000);
+  static Color positive(ArcanePalette cs) => const Color(0xff68dcb0);
+  static Color caution(ArcanePalette cs) => const Color(0xffffca82);
   static List<BoxShadow> shadow(ArcanePalette cs) => [
     BoxShadow(
       blurRadius: 24,
@@ -229,8 +188,7 @@ abstract final class Arcane {
     ),
   ];
 
-  static DesktopTheme theme(Color accent, {required bool dark}) =>
-      DesktopTheme(ArcanePalette(accent, dark));
+  static DesktopTheme theme() => DesktopTheme(const ArcanePalette());
   static DesktopTheme of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Scope>()!.theme;
 }
@@ -263,42 +221,6 @@ class Hairline extends StatelessWidget {
       ),
     ),
   );
-}
-
-class ArcaneHint extends StatelessWidget {
-  const ArcaneHint({super.key, required this.message, required this.child});
-  final String message;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    if (message.isEmpty) return child;
-    final theme = Arcane.of(context);
-    return RawTooltip(
-      hoverDelay: const Duration(milliseconds: 420),
-      ignorePointer: true,
-      semanticsTooltip: message,
-      tooltipBuilder: (context, animation) => FadeTransition(
-        opacity: animation,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          constraints: const BoxConstraints(maxWidth: 380),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLow,
-            boxShadow: Arcane.shadow(theme.colorScheme),
-            border: Border.all(color: Arcane.stroke(theme.colorScheme)),
-            borderRadius: Arcane.controlRadius,
-          ),
-          child: Text(
-            message,
-            style: theme.textTheme.bodySmall.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
-      ),
-      child: child,
-    );
-  }
 }
 
 class CopyRegion extends StatelessWidget {

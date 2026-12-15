@@ -15,7 +15,7 @@ Windows x64 · 全应用界面规范
 | [Rana Shazar Sarkhall 的游戏设置页](https://dribbble.com/shots/26558450-Daily-UI-Challenge-007-Game-Settings) | 在同一游戏场景内打开设置，保留方位感 | 导航和风景固定在窗口，次级页面使用独立的阅读面板，弹窗标题延续当前主题的插画 |
 | [VS Code 设置编辑器](https://code.visualstudio.com/docs/configure/settings) | 搜索、范围与实际设置值分层 | 文件选项、章节目录、字段编辑彼此独立。目录从用户的配置文件读取 |
 
-评审时比较过首页同时展示日志和右栏、首页只展示启动与状态这两种结构。前者把日志限制在不足半个窗口中，工具少时右栏会留下整列空白。采用后一种结构后，控制台可以独占工作区，首页仍能直接控制单项服务。代价是看实时输出需打开 **Service logs** 或按 **Alt+6**。
+评审时比较过首页同时展示日志和右栏、首页只展示启动与状态这两种结构。前者把日志限制在不足半个窗口中，工具少时右栏会留下整列空白。采用后一种结构后，控制台可以独占工作区，首页仍能直接控制单项服务。代价是看实时输出需打开 **Service logs** 或顶部 **Console**。
 
 可复用的参考方法见 [Stringers](https://github.com/komako-workshop/stringers)、[awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 和 [extract-taste](https://github.com/ibelick/skills/blob/main/skills/extract-taste/SKILL.md)。设计审查以 [Apple 的布局原则](https://developer.apple.com/design/human-interface-guidelines/layout) 和 [Google 的自适应导航](https://developer.android.com/develop/ui/views/layout/build-responsive-navigation) 为依据。第三方作品只用于比较，项目没有打包这些作品的素材。
 
@@ -26,8 +26,7 @@ Windows x64 · 全应用界面规范
 - **Console** 以服务为选择单位。宽窗用左侧服务列表，窄窗用顶部切换按钮。切换页面、切换服务和窗口缩放时保留暂停快照。实例或日志路径变化时重建对应的日志视图。
 - **Source & paths / Instance info** 区分源码构建和已有安装。源码页并排展示版本操作和实例信息，窄窗顺排。路径支持展开、复制、检查和重新定位。
 - **Configuration** 分开管理世界服和登录服草稿。章节、搜索、修改计数和保存始终可达。无效值不能被其他筛选条件掩盖后误保存。
-- **External tools** 用连续列表显示文件名、路径、可用性和动作。移除快捷方式前确认。**Settings** 将外观和实例登记分开，环境检查、便携路径、快捷键和许可独立打开。
-- **Activity** 从右侧打开。展示服务操作和跨会话任务，保留实际操作目标、进度、重试与取消入口。未知进度只显示当前步骤。
+- **External tools** 用连续列表显示文件名、路径、可用性和动作。移除快捷方式前确认。**Settings** 在侧栏集中切换实例登记、环境检查、扩展源和便携路径，仅关于与许可独立打开。
 
 参考 [shadcn/ui 的组件源码](https://github.com/shadcn-ui/ui/tree/main/apps/v4/registry/new-york-v4/ui) 中输入组、按钮组和弹窗的职责划分。项目直接使用 Flutter，文本编辑、选择和系统语义保留平台能力。
 
@@ -37,13 +36,13 @@ Windows x64 · 全应用界面规范
 | 文本与表单 | [输入框](lib/widget/input.dart)、[表单字段](lib/widget/form_item.dart) | 输入区、文件按钮、清空操作共用边框。保留键盘焦点，校验错误紧邻字段 |
 | 选择与切换 | [菜单](lib/widget/menu.dart)、[开关](lib/widget/switch.dart) | 菜单根据可用高度向上或向下展开，方向键跳过禁用项，Esc 取消 |
 | 模态窗口 | [面板](lib/widget/dialog/panel.dart)、[编辑对话框](lib/widget/dialog/form_dialog.dart) | 标题、滚动主体、固定操作区。保存位于末端，危险确认优先聚焦取消 |
-| 主题与反馈 | [桌面主题](lib/theme/arcane_theme.dart) | 成功提示短暂出现，重要错误和可复制的详情放入面板。保留旧配置的 19 种强调色，新配置默认使用 Arcane gold |
+| 主题与反馈 | [桌面主题](lib/theme/arcane_theme.dart) | 成功提示短暂出现，重要错误和可复制的详情放入面板。统一使用 Arcane gold 暗色主题 |
 
 ## 3. 视觉与交互检查
 
-- 所有页面共用[月夜雪山](asset/frost.png)和[日照石门](asset/gateway.png)。切换页面时保持导航、场景裁切和标题起点稳定。操作放在相应内容附近，右上方保留月亮或石门的轮廓。
-- 深色阅读面板从 `#122238` 过渡到 `#071220`，浅色面板从 `#FBF8F1` 过渡到 `#F6F1E8`。浮层使用不透明底色。弹窗的标题、主体、操作区分开排版。主体可以滚动，主要操作保持可见。任务抽屉和弹窗打开时将背景轻微虚化。
-- 导航、品牌和主要操作使用 `#FFD590`，按钮文字为 `#21190F`。用户选择的强调色用于焦点、选择和切换状态。危险操作明确写出将移除的对象，回车默认取消。兼容已保存的 Arcane blue 和自定义色值。
+- 所有页面共用[月夜雪山](asset/frost.png)。切换页面时保持导航、场景裁切和标题起点稳定。操作放在相应内容附近，右上方保留月亮的轮廓。
+- 深色阅读面板从 `#122238` 过渡到 `#071220`。浮层使用不透明底色。弹窗的标题、主体、操作区分开排版。主体可以滚动，主要操作保持可见。弹窗打开时将背景轻微虚化。
+- 导航、品牌、焦点和主要操作统一使用 `#FFD590`，按钮文字为 `#21190F`。危险操作明确写出将移除的对象，回车默认取消。
 - 所有页面标题、区域标题和对话框标题使用 Georgia。控件和正文使用 Segoe UI，中文回退到 Microsoft YaHei UI。日志、路径和标识符使用 Consolas，计数与时长使用等宽数字。桌面图标、顶栏和关于窗口使用同一枚 A 标志。
 - 宽窗按首页的 6.2% 留出左右边距，最高 108 个逻辑像素，管理页内容最大宽度 1440。小于 1050 时边距依次缩减到 32、24、16。章节目录、控制台侧栏、设置侧栏的内容宽度阈值分别为 855、895、810，随字号缩放。
 - 短配置文件按内容收起面板，大文件保留章节目录和可滚动列表。工具列表滚动时，搜索和添加入口保持可见。实例编辑按宽度切换单列和双列。漏填实例名或程序路径时，就地显示错误并将焦点移回对应输入框。
@@ -65,7 +64,7 @@ flutter build windows --release --no-pub
 
 | 检查 | 复核截图 |
 | --- | --- |
-| 空实例、只读、两套主题、启动选项 | `empty`、`unconfigured`、`home`、`light`、`launch-menu` |
+| 空实例、只读、启动选项 | `empty`、`unconfigured`、`home`、`launch-menu` |
 | 服务页暂停后缩小，再切回原窗口 | `console`、`console-compact` |
 | 长中英文名称、125% 和 150% 缩放 | `scale-1.25`、`scale-1.5`、`scale-1.0` |
 | 说明只关联对应字段，窄窗仍可筛选和保存 | `sections`、`config`、`minimum-config` |
@@ -73,9 +72,9 @@ flutter build windows --release --no-pub
 | 登记实例、工具、弹窗与设置 | `instances`、`new-instance`、`new-small`、`tools`、`new-tool`、`settings` |
 | 实例详情、实例表单和路径 | `instance`、`edit-instance`、`advanced`、`missing-name`、`portable-paths` |
 | 工具、移除确认和错误反馈 | `tools-empty`、`missing-program`、`edit-tool`、`remove-tool`、`unregister` |
-| 辅助窗口和两种外观 | `shortcuts`、`about`、`licenses`、`activity-empty`、`settings-light`、`accents` |
-| 全窗口安装向导 | `setup`、`source-setup`、`source-light`、`setup-small`、`zip-review`、`directory`、`report`、`extract` |
-| 安装、构建与任务复核 | `review-install`、`review-build`、`environment-check`、`task-activity`、`task-log`、`missing-dependency` |
+| 辅助窗口 | `about`、`licenses` |
+| 全窗口安装向导 | `setup`、`source-setup`、`setup-small`、`zip-review`、`directory`、`report`、`extract` |
+| 安装、构建与任务复核 | `review-install`、`review-build`、`environment-check`、`task-log`、`missing-dependency` |
 
 ### 全应用验收 · 2026-12-15
 

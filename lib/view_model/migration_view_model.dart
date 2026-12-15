@@ -2,18 +2,13 @@ import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/feature/instance/instance_repository.dart';
 import 'package:arcane_launcher/schema/application.dart';
 import 'package:arcane_launcher/schema/server.dart';
-import 'package:arcane_launcher/schema/setting.dart';
-import 'package:arcane_launcher/util/shared_preference_util.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/view_model/application_view_model.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 
 class MigrationPreview {
-  MigrationPreview(this.directory, this.theme, this.hasYaml);
+  MigrationPreview(this.directory);
   final String directory;
-  final SettingEntity? theme;
-  final bool hasYaml;
   final servers = <ServerEntity>[];
   final apps = <ApplicationEntity>[];
   final warnings = <String>[];
@@ -22,26 +17,19 @@ class MigrationPreview {
 
 /// Preparing and dismissing the preview have no persistent side effects.
 class MigrationViewModel {
-  MigrationViewModel(this.servers, this.apps, this.settings, this.preferences);
+  MigrationViewModel(this.servers, this.apps);
   final ServerViewModel servers;
   final ApplicationViewModel apps;
-  final SettingViewModel settings;
-  final SharedPreferenceUtil preferences;
   InstanceRepository get repository => servers.repository;
   YamlStore get store => repository.store;
 
   Future<MigrationPreview?> preview(String directory) async {
     if (repository.migrated) return null;
     final legacy = YamlStore(PortablePaths(directory));
-    final theme = store.exists(YamlStore.settings)
-        ? null
-        : await preferences.legacyTheme();
     final hasYaml =
         legacy.exists('servers.yaml') || legacy.exists('applications.yaml');
-    if (!hasYaml && theme == null) {
-      return null;
-    }
-    final plan = MigrationPreview(directory, theme, hasYaml);
+    if (!hasYaml) return null;
+    final plan = MigrationPreview(directory);
     final known = [...servers.servers];
     plan.activeId = servers.activeServer.id;
     for (final row in await legacy.readList('servers.yaml')) {
@@ -105,19 +93,14 @@ class MigrationViewModel {
     await repository.save(
       all,
       changed: plan.servers,
-      migrating: plan.hasYaml,
+      migrating: true,
       extra: {
-        if (!store.exists(YamlStore.settings))
-          YamlStore.settings: {
-            'schema_version': 1,
-            ...(plan.theme ?? settings.setting).toMap(),
-          },
         YamlStore.applications: apps.document([
           ...apps.applications,
           ...plan.apps,
         ]),
       },
     );
-    await Future.wait([servers.fetch(), apps.fetch(), settings.fetch()]);
+    await Future.wait([servers.fetch(), apps.fetch()]);
   }
 }

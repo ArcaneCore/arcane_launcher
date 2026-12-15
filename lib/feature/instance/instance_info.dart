@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/emulator/azeroth_core.dart';
+import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/feature/environment/task_tile.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/installation/data_panel.dart';
 import 'package:arcane_launcher/feature/modules/module_panel.dart';
@@ -18,7 +20,9 @@ import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/tag.dart';
 import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:signals/signals_flutter.dart';
 
 class InstanceInfoPage extends StatefulWidget {
   const InstanceInfoPage({super.key, required this.server});
@@ -81,7 +85,6 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
             PageHeading(LauncherSection.instance.title(server)),
             if (server.local && server.root.isNotEmpty)
               ArcaneButton(
-                icon: const Icon(LucideIcons.history, size: 16),
                 onPressed: () => showPanel<void>(
                   context: context,
                   builder: (_) => RecoveryPanel(server: server.copyWith()),
@@ -92,7 +95,6 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: ArcaneButton(
-                  icon: const Icon(LucideIcons.blocks, size: 16),
                   onPressed: () async {
                     final create = await showPanel<bool>(
                       context: context,
@@ -112,22 +114,18 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
         ),
         LayoutBuilder(
           builder: (context, box) {
-            final name = ArcaneHint(
-              message: server.name,
-              child: Text(
-                server.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Arcane.display(26)
-                    .copyWith(color: Arcane.of(context).colorScheme.onSurface),
-              ),
+            final name = Text(
+              server.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Arcane.display(26)
+                  .copyWith(color: Arcane.of(context).colorScheme.onSurface),
             );
             final edit = ArcaneButton(
               tone: supportsBuild(server)
                   ? ButtonTone.secondary
                   : ButtonTone.primary,
               onPressed: () => showServerEditor(context, server: server),
-              icon: const Icon(LucideIcons.pencil, size: 16),
               child: const Text('Edit instance'),
             );
             final mode = Wrap(
@@ -271,6 +269,24 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
             );
           },
         ),
+        if (!supportsBuild(server) && server.id != null)
+          SignalBuilder(
+            builder: (context) {
+              final env = GetIt.instance<EnvironmentManager>();
+              final task = env.queue.tasks
+                  .where((t) => t.instanceId == server.id)
+                  .firstOrNull;
+              if (task == null) return const SizedBox.shrink();
+              return ArcaneCard(
+                margin: const EdgeInsets.only(top: 18),
+                child: TaskTile(
+                  key: ValueKey(task.id),
+                  manager: env,
+                  task: task,
+                ),
+              );
+            },
+          ),
         const SizedBox(height: 18),
         ArcaneCard(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
@@ -285,7 +301,6 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
                 'Paths',
                 action: ArcaneButton(
                   tone: ButtonTone.quiet,
-                  icon: const Icon(LucideIcons.refreshCw, size: 16),
                   onPressed: () => setState(() => _evidence = _inspect()),
                   child: const Text('Recheck paths'),
                 ),
@@ -350,21 +365,18 @@ class _PathRowState extends State<_PathRow> {
     );
     final file = expanded
         ? CopyText(path, style: Arcane.code)
-        : ArcaneHint(
-            message: path,
-            child: Text(
-              path,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
-            ),
+        : Text(
+            path,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
           );
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!empty) ...[
           ArcaneIconButton(
-            tooltip: expanded ? 'Collapse path' : 'Expand path',
+            semanticLabel: expanded ? 'Collapse path' : 'Expand path',
             onPressed: () => setState(() => expanded = !expanded),
             icon: Icon(
               expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
@@ -372,7 +384,7 @@ class _PathRowState extends State<_PathRow> {
             ),
           ),
           ArcaneIconButton(
-            tooltip: 'Copy ${widget.label}',
+            semanticLabel: 'Copy ${widget.label}',
             icon: const Icon(LucideIcons.copy, size: 16),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: path));

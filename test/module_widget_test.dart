@@ -9,8 +9,8 @@ import 'package:arcane_launcher/feature/modules/module_manager.dart';
 import 'package:arcane_launcher/feature/modules/module_panel.dart';
 import 'package:arcane_launcher/feature/modules/requirements.dart';
 import 'package:arcane_launcher/feature/modules/selection.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:flutter/services.dart';
@@ -79,7 +79,7 @@ repository: {url: https://github.com/mod-playerbots/mod-playerbots.git, branch: 
   Future<void> open(WidgetTester t, {bool source = true}) async {
     await t.runAsync(() => app.register(source: source));
     await app.open(t, size: const Size(1280, 720));
-    await shortcut(t, LogicalKeyboardKey.digit2, alt: true);
+    await openSection(t, LauncherSection.instance);
     await tap(t, 'Modules');
     if (source) {
       // Real filesystem reads and verification isolates outlive the fake clock.
@@ -159,7 +159,6 @@ repository: {url: https://github.com/mod-playerbots/mod-playerbots.git, branch: 
       expect(readModules(root)!['mod-extra']!['enabled'], true);
       expect(find.textContaining('Deployed unknown'), findsOneWidget);
       await app.capture(t, 'module-selection');
-      await t.runAsync(() => app.get<SettingViewModel>().toggleBrightness());
       t.view.physicalSize = const Size(480, 400);
       t.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
@@ -194,7 +193,7 @@ repository: {url: https://github.com/mod-playerbots/mod-playerbots.git, branch: 
     await t.pumpAndSettle();
     await app.capture(t, 'module-config');
     await t.enterText(find.byType(EditableText).last, '42');
-    await shortcut(t, LogicalKeyboardKey.keyS);
+    await tap(t, 'Save');
     expect(config.readAsStringSync(), contains('25'));
     await t.tap(find.text('Confirm save'));
     await until(t, () => config.readAsStringSync().contains('42'));

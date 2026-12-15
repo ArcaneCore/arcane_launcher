@@ -83,14 +83,12 @@ class ServersPage extends StatelessWidget {
                 children: [
                   ArcaneButton(
                     tone: ButtonTone.primary,
-                    icon: const Icon(LucideIcons.plus),
                     onPressed: () => openWizard(context),
                     child: const Text('Add instance'),
                   ),
                   if (!vm.repository.migrated)
                     ArcaneButton(
                       tone: ButtonTone.quiet,
-                      icon: const Icon(LucideIcons.fileInput),
                       onPressed: () => showMigration(context),
                       child: const Text('Import legacy settings'),
                     ),
@@ -137,7 +135,7 @@ class ServersPage extends StatelessWidget {
                 ),
                 onTap: () => showServerEditor(context, server: s),
                 trailing: ArcaneIconButton(
-                  tooltip: 'Unregister',
+                  semanticLabel: 'Unregister',
                   icon: const Icon(LucideIcons.trash2),
                   onPressed: () => showPanel<void>(
                     context: context,
@@ -318,7 +316,6 @@ class _ServerFormState extends State<ServerForm> {
               onPressed: scanning
                   ? null
                   : () => _schedule('root', immediate: true),
-              icon: const Icon(LucideIcons.refreshCw),
               child: const Text('Recheck paths'),
             ),
           ),
@@ -389,10 +386,7 @@ class _ServerFormState extends State<ServerForm> {
               expanded: expanded,
               child: ArcaneButton(
                 tone: ButtonTone.quiet,
-                icon: Icon(
-                  expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                ),
-                child: const Text('Advanced'),
+                child: Text(expanded ? 'Hide advanced' : 'Advanced'),
                 onPressed: () => setState(() => expanded = !expanded),
               ),
             ),
@@ -529,7 +523,7 @@ class _ServerFormState extends State<ServerForm> {
                 children: [
                   if (options.length > 1)
                     ArcaneMenu<String>(
-                      tooltip: 'Choose from ${options.length} candidates',
+                      semanticLabel: 'Choose from ${options.length} candidates',
                       width: 480,
                       choices: [
                         for (final item in options) MenuChoice(item, item),
@@ -545,7 +539,7 @@ class _ServerFormState extends State<ServerForm> {
                     ),
                   if (directory || file)
                     ArcaneIconButton(
-                      tooltip: 'Choose $label',
+                      semanticLabel: 'Choose $label',
                       icon: Icon(
                         directory ? LucideIcons.folder : LucideIcons.fileSearch,
                       ),
@@ -780,14 +774,14 @@ class _ServerFormState extends State<ServerForm> {
       await vm.store(
         server,
         register: register,
-        activate: widget.report != null,
+        activate: widget.layout != null,
       );
       committed = true;
     });
     if (!mounted) return;
     setState(() => saving = false);
     if (saved && committed) {
-      if (widget.report != null) {
+      if (widget.layout != null) {
         Navigator.pop(context, true);
       } else {
         Navigator.pop(context);

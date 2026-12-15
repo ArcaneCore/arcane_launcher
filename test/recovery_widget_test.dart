@@ -4,10 +4,11 @@ import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
 import 'package:arcane_launcher/feature/recovery/recovery.dart';
 import 'package:arcane_launcher/feature/recovery/recovery_panel.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
 import 'package:arcane_launcher/widget/switch.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desktop.dart';
@@ -44,7 +45,7 @@ void main() {
 
   Future<void> open(WidgetTester t) async {
     await app.open(t, size: const Size(1280, 800));
-    await shortcut(t, LogicalKeyboardKey.digit2, alt: true, settle: false);
+    await openSection(t, LauncherSection.instance, settle: false);
     await until(t, () => find.text('Backups & recovery').evaluate().isNotEmpty);
     await t.pumpAndSettle();
     await tap(t, 'Backups & recovery');

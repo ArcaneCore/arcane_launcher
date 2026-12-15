@@ -1,60 +1,98 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/feature/config/fields.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/model/config_document.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/page/setting/component/licenses.dart';
-import 'package:arcane_launcher/schema/setting.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
-import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/menu.dart';
 import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'support/desktop.dart';
 
 void main() {
   setUpAll(desktopFonts);
 
-  test('text and status colors remain legible with every accent', () {
+  testWidgets('opaque panel content leaves all four rounded borders visible', (
+    tester,
+  ) async {
+    final boundary = GlobalKey();
+    await tester.pumpWidget(
+      DesktopApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 96,
+            child: RepaintBoundary(
+              key: boundary,
+              child: const DesktopPanel(
+                child: SizedBox.expand(
+                  child: ColoredBox(color: ArcanePalette.white),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final panel = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(boundary),
+    );
+    await tester.runAsync(() async {
+      final image = await panel.toImage(pixelRatio: 4);
+      addTearDown(image.dispose);
+      final pixels = (await image.toByteData())!;
+      int pixel(int x, int y) => pixels.getUint32(4 * (y * image.width + x));
+
+      // At 4x, sample halfway through the stroke at 45° on each 12px corner.
+      const edge = 16 * 4;
+      const corner = edge + 15;
+      final stroke = pixel(image.width ~/ 2, edge + 2);
+      for (final x in [corner, image.width - 1 - corner]) {
+        for (final y in [corner, image.height - 1 - corner]) {
+          expect(pixel(x, y), stroke, reason: 'corner at ($x, $y)');
+        }
+      }
+    });
+  });
+
+  test('text and status colors remain legible in the dark theme', () {
     double contrast(Color first, Color second) {
       final a = first.computeLuminance() + .05;
       final b = second.computeLuminance() + .05;
       return a > b ? a / b : b / a;
     }
 
-    for (final dark in [false, true]) {
-      for (final seed in [
-        const Color(SettingEntity.defaultColor),
-        ...ArcanePalette.accents,
+    final cs = Arcane.theme().colorScheme;
+    for (final color in [
+      cs.primary,
+      cs.onSurface,
+      cs.onSurfaceVariant,
+      Arcane.positive(cs),
+      Arcane.caution(cs),
+      cs.error,
+    ]) {
+      for (final fill in [
+        cs.surface,
+        cs.surfaceContainerLow,
+        cs.surfaceContainerLowest,
       ]) {
-        final cs = Arcane.theme(seed, dark: dark).colorScheme;
-        for (final color in [
-          cs.primary,
-          cs.onSurface,
-          cs.onSurfaceVariant,
-          Arcane.positive(cs),
-          Arcane.caution(cs),
-          cs.error,
-        ]) {
-          for (final fill in [
-            cs.surface,
-            cs.surfaceContainerLow,
-            cs.surfaceContainerLowest,
-          ]) {
-            expect(
-              contrast(color, fill),
-              greaterThanOrEqualTo(4.5),
-              reason: '$seed · $color on $fill',
-            );
-          }
-        }
-        expect(contrast(cs.primary, cs.onPrimary), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(color, fill),
+          greaterThanOrEqualTo(4.5),
+          reason: '$color on $fill',
+        );
       }
     }
+    expect(contrast(cs.primary, cs.onPrimary), greaterThanOrEqualTo(4.5));
     expect(contrast(Arcane.gold, Arcane.onGold), greaterThanOrEqualTo(4.5));
   });
 
@@ -68,10 +106,7 @@ void main() {
       var saves = 0;
       await tester.pumpWidget(
         DesktopApp(
-          theme: Arcane.theme(
-            const Color(SettingEntity.defaultColor),
-            dark: true,
-          ),
+          theme: Arcane.theme(),
           home: SizedBox.expand(
             child: ConfigForm(
               document: doc,
@@ -91,18 +126,21 @@ void main() {
       await tester.enterText(find.byType(EditableText).last, '6x');
       await tester.pump();
       expect(find.text('Enter a whole number'), findsOneWidget);
-      await tester.tap(find.byTooltip('Filter by section'));
+      await tester.tap(byLabel('Filter by section'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(Pressable, 'NETWORK').last);
       await tester.pumpAndSettle();
       expect(find.text('PlayerLimit'), findsNothing);
-      await shortcut(tester, LogicalKeyboardKey.keyS);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
       expect(saves, 0);
       await tester.tap(find.text('Fix PlayerLimit'));
       await tester.pumpAndSettle();
       expect(find.text('6x'), findsOneWidget);
       await tester.enterText(find.byType(EditableText).last, '750');
-      await shortcut(tester, LogicalKeyboardKey.keyS);
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
       expect(saves, 1);
       expect(doc.entries.last.value, '750');
       expect(doc.hasChanges, isFalse);
@@ -131,7 +169,7 @@ void main() {
     expect(find.text('first, second'), findsOneWidget);
     expect(find.text('Shared terms'), findsOneWidget);
     expect(find.text('Other terms'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to packages'));
+    await tester.tap(byLabel('Back to packages'));
     await tester.pumpAndSettle();
     expect(find.text('fir'), findsOneWidget);
     expect(find.text('second'), findsNothing);
@@ -151,7 +189,7 @@ void main() {
           await app.tools();
         });
         await app.open(tester, size: const Size(1280, 800));
-        await shortcut(tester, LogicalKeyboardKey.digit2, alt: true);
+        await openSection(tester, LauncherSection.instance);
         await until(
           tester,
           () => find.textContaining('Candidates').evaluate().isNotEmpty,
@@ -165,35 +203,31 @@ void main() {
         expect(find.text('Clean before build'), findsOneWidget);
         tester.view.physicalSize = const Size(1280, 800);
         await tester.pumpAndSettle();
-        await shortcut(tester, LogicalKeyboardKey.keyI);
+        await tester.tap(find.byIcon(LucideIcons.chevronsUpDown).first);
+        await tester.pumpAndSettle();
         expect(find.text('雪山营地'), findsOneWidget);
         await app.capture(tester, 'picker');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
-        await shortcut(tester, LogicalKeyboardKey.digit4, alt: true);
+        await openSection(tester, LauncherSection.tools);
         await app.capture(tester, 'tools');
         await tester.tap(find.text('Add tool'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'new-tool');
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
-        await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+        await openSection(tester, LauncherSection.settings);
+        expect(find.text('Appearance'), findsNothing);
+        expect(find.text('Manage instances'), findsOneWidget);
         await tester.tap(find.text('Environment'));
         await tester.pumpAndSettle();
+        expect(find.byType(DesktopPanel), findsNothing);
         await app.capture(tester, 'environment');
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Light mode').last);
-        await until(
-          tester,
-          () => !app.get<SettingViewModel>().setting.darkMode,
-        );
-        await tester.pumpAndSettle();
-        await app.capture(tester, 'settings-light');
         await tester.tap(find.text('Instances'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'instances');
-        await shortcut(tester, LogicalKeyboardKey.keyN);
+        await tester.tap(find.text('Add instance'));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Enter paths manually'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Enter paths manually'));
@@ -203,7 +237,7 @@ void main() {
           findsOneWidget,
         );
         await app.capture(tester, 'new-instance');
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
@@ -220,7 +254,7 @@ void main() {
           expect(tester.takeException(), isNull);
         }
 
-        await shortcut(tester, LogicalKeyboardKey.digit2, alt: true);
+        await openSection(tester, LauncherSection.instance);
         await app.capture(tester, 'instance');
         await tester.tap(find.text('Edit instance'));
         await tester.pumpAndSettle();
@@ -231,7 +265,7 @@ void main() {
         await app.capture(tester, 'advanced');
         await dismiss();
 
-        await shortcut(tester, LogicalKeyboardKey.digit4, alt: true);
+        await openSection(tester, LauncherSection.tools);
         expect(find.text('No tools yet'), findsOneWidget);
         await app.capture(tester, 'tools-empty');
         await tester.tap(find.text('Add tool'));
@@ -246,7 +280,9 @@ void main() {
         expect(find.text('Add tool').hitTestable(), findsOneWidget);
         expect(app.apps.applications, isEmpty);
 
-        await shortcut(tester, LogicalKeyboardKey.keyN);
+        await openSection(tester, LauncherSection.settings);
+        await tester.tap(find.text('Add instance'));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Enter paths manually'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Enter paths manually'));
@@ -258,49 +294,42 @@ void main() {
         tester.testTextInput.enterText('New instance');
         await tester.pumpAndSettle();
         expect(find.text('Enter an instance name.'), findsNothing);
-        await dismiss();
-
-        await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
-        for (final (option, screen) in [
-          ('Keyboard shortcuts', 'shortcuts'),
-          ('Portable paths', 'portable-paths'),
-          ('About', 'about'),
-        ]) {
-          await tester.tap(find.text(option));
-          await tester.pumpAndSettle();
-          expect(find.byTooltip('Close').hitTestable(), findsOneWidget);
-          await app.capture(tester, screen);
-          if (option == 'About') {
-            expect(
-              tester.getRect(find.text('Licenses')).top -
-                  tester.getRect(find.text('Arcane Launcher')).top,
-              lessThan(200),
-            );
-            await tester.tap(find.text('Licenses'));
-            await tester.pumpAndSettle();
-            expect(find.text('Open source licenses'), findsOneWidget);
-            await app.capture(tester, 'licenses');
-            await dismiss();
-            expect(find.text('Licenses'), findsOneWidget);
-          }
-          await dismiss();
-          expect(find.text('Theme').hitTestable(), findsOneWidget);
-        }
-        await tester.tap(find.text('All colors'));
+        await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
-        expect(find.byTooltip('Arcane blue'), findsOneWidget);
-        expect(find.byTooltip('Arcane gold'), findsOneWidget);
-        await app.capture(tester, 'accents');
+        expect(tester.takeException(), isNull);
+
+        await openSection(tester, LauncherSection.settings);
+        expect(find.text('Keyboard shortcuts'), findsNothing);
+        expect(find.text('Appearance'), findsNothing);
+        await tester.tap(find.text('Portable paths'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DesktopPanel), findsNothing);
+        expect(find.text('Launcher folder'), findsOneWidget);
+        await app.capture(tester, 'portable-paths');
         await tester.tap(find.text('Instances'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Unregister'));
+        await tester.tap(find.text('About'));
+        await tester.pumpAndSettle();
+        expect(byLabel('Close').hitTestable(), findsOneWidget);
+        await app.capture(tester, 'about');
+        expect(
+          tester.getRect(find.text('Licenses')).top -
+              tester.getRect(find.text('Arcane Launcher')).top,
+          lessThan(200),
+        );
+        await tester.tap(find.text('Licenses'));
+        await tester.pumpAndSettle();
+        expect(find.text('Open source licenses'), findsOneWidget);
+        await app.capture(tester, 'licenses');
+        await dismiss();
+        expect(find.text('Licenses'), findsOneWidget);
+        await dismiss();
+        expect(find.text('Manage instances').hitTestable(), findsOneWidget);
+        await tester.tap(byLabel('Unregister'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'unregister');
         await dismiss();
         expect(app.servers.servers, hasLength(1));
-        await shortcut(tester, LogicalKeyboardKey.keyJ);
-        await app.capture(tester, 'activity-empty');
-        await dismiss();
       },
     );
 
@@ -337,12 +366,7 @@ void main() {
           );
         });
         await app.open(tester, size: const Size(1280, 800));
-        await shortcut(
-          tester,
-          LogicalKeyboardKey.digit3,
-          alt: true,
-          settle: false,
-        );
+        await openSection(tester, LauncherSection.config, settle: false);
         await until(
           tester,
           () => find.text('All settings').evaluate().isNotEmpty,
@@ -355,15 +379,13 @@ void main() {
         expect(find.text('PlayerLimit'), findsOneWidget);
         tester.view.physicalSize = const Size(640, 540);
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('PLAYERS'));
+        await tester.tap(byLabel('PLAYERS'));
         await tester.pumpAndSettle();
         await app.capture(tester, 'section-picker');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(find.text('BindIP'), findsNothing);
-        await shortcut(tester, LogicalKeyboardKey.keyF);
-        expect(tester.testTextInput.isVisible, isTrue);
-        tester.testTextInput.enterText('MaxPlayer');
+        await tester.enterText(find.byType(EditableText).first, 'MaxPlayer');
         await tester.pumpAndSettle();
         expect(find.text('PlayerLimit'), findsNothing);
         expect(find.text('MaxPlayerLevel'), findsOneWidget);
@@ -418,42 +440,38 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       await app.open(tester, size: const Size(480, 400));
-      await shortcut(tester, LogicalKeyboardKey.keyN);
+      await openSection(tester, LauncherSection.settings);
+      await tester.tap(find.text('Add instance'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Enter paths manually'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enter paths manually'));
       await tester.pumpAndSettle();
       expect(find.text('Save').hitTestable(), findsOneWidget);
       await app.capture(tester, 'new-small');
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(byLabel('Close'));
       await tester.pumpAndSettle();
-      await shortcut(tester, LogicalKeyboardKey.digit2, alt: true);
+      await openSection(tester, LauncherSection.instance);
       await tester.ensureVisible(find.text('Build options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Build options'));
       await tester.pumpAndSettle();
-      await shortcut(
-        tester,
-        LogicalKeyboardKey.digit3,
-        alt: true,
-        settle: false,
-      );
+      await openSection(tester, LauncherSection.config, settle: false);
       await until(
         tester,
         () => find.text('Search settings').evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
       await app.capture(tester, 'minimum-config');
-      await shortcut(tester, LogicalKeyboardKey.keyF);
-      tester.testTextInput.enterText('player');
+      await tester.enterText(find.byType(EditableText).first, 'player');
       await tester.pumpAndSettle();
       expect(find.text('PlayerLimit'), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.digit4, alt: true);
-      await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
-      await shortcut(tester, LogicalKeyboardKey.digit6, alt: true);
+      await openSection(tester, LauncherSection.tools);
+      await openSection(tester, LauncherSection.settings);
+      await openSection(tester, LauncherSection.console);
       await tester.tap(find.widgetWithText(ArcaneSegment, 'MySQL'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Start MySQL').hitTestable(), findsOneWidget);
+      expect(byLabel('Start MySQL').hitTestable(), findsOneWidget);
       for (final width in [
         720.0,
         810.0,
@@ -468,7 +486,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'Width $width');
       }
-      await shortcut(tester, LogicalKeyboardKey.keyI);
+      await tester.tap(find.byIcon(LucideIcons.chevronsUpDown).first);
+      await tester.pumpAndSettle();
       expect(find.text('Search instances'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();

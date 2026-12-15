@@ -206,7 +206,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                 ),
               ),
               ArcaneIconButton(
-                tooltip: paused ? 'Jump to latest' : 'Pause log',
+                semanticLabel: paused ? 'Jump to latest' : 'Pause log',
                 icon: Icon(
                   paused ? LucideIcons.chevronsDown : LucideIcons.pause,
                   size: 17,
@@ -218,7 +218,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
               ),
               if (widget.path.isNotEmpty && Platform.isWindows)
                 ArcaneIconButton(
-                  tooltip: 'Open original log',
+                  semanticLabel: 'Open original log',
                   icon: const Icon(LucideIcons.externalLink, size: 17),
                   onPressed: () => runAction(context, _open),
                 ),

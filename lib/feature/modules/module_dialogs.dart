@@ -130,7 +130,7 @@ class _ModuleSourceFormState extends State<ModuleSourceForm> {
               key: const ValueKey('module-path'),
               controller: url,
               trailing: ArcaneIconButton(
-                tooltip: 'Choose directory',
+                semanticLabel: 'Choose directory',
                 icon: const Icon(LucideIcons.folderOpen),
                 onPressed: () async {
                   final path = await FilePicker.platform.getDirectoryPath();
