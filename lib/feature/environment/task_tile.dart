@@ -82,7 +82,6 @@ Future<void> reviewInstall(
       ),
       actions: [
         ArcaneButton(
-          tone: ButtonTone.quiet,
           autofocus: true,
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Cancel'),
@@ -240,7 +239,6 @@ class _TaskTileState extends State<TaskTile> {
                   ),
                   actions: [
                     ArcaneButton(
-                      tone: ButtonTone.quiet,
                       onPressed: () => Navigator.pop(context),
                       child: const Text('Close'),
                     ),

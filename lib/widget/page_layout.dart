@@ -42,8 +42,8 @@ class SceneOption extends StatelessWidget {
       child: Pressable(
         onPressed: onTap,
         selected: selected,
-        fill: active ? const Color(0x22ffd590) : const Color(0x33071020),
-        border: active ? const Color(0x85ffd590) : null,
+        fill: active ? const Color(0xdc142740) : const Color(0x33071020),
+        border: active ? const Color(0x88ffd590) : null,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: IconTheme.merge(
           data: IconThemeData(
@@ -121,7 +121,8 @@ class DetailRow extends StatelessWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(width: scale * 156, child: title),
+              SizedBox(width: scale * 124, child: title),
+              const SizedBox(width: 12),
               Expanded(child: content),
             ],
           );
@@ -187,14 +188,20 @@ class Notice extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .08),
-        border: Border.all(color: color.withValues(alpha: .26)),
+        color: Color.alphaBlend(
+          color.withValues(alpha: .08),
+          cs.surfaceContainerLow,
+        ),
+        border: Border.all(color: color.withValues(alpha: .32)),
         borderRadius: Arcane.controlRadius,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.circleAlert, size: 17, color: color),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(LucideIcons.circleAlert, size: 17, color: color),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: CopyText(message, style: TextStyle(color: color)),

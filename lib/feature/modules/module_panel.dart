@@ -14,6 +14,7 @@ import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/input.dart';
 import 'package:arcane_launcher/widget/menu.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
+import 'package:arcane_launcher/widget/tag.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
@@ -336,19 +337,30 @@ class _ModulePanelState extends State<ModulePanel> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
+                    Row(
                       children: [
-                        Text(
-                          '${items.length} modules · ${filter == "All" ? (source ? "Select a listing to review" : "Browse only · prebuilt instance") : filter}',
+                        Expanded(
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 10,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                '${items.length} ${items.length == 1 ? "module" : "modules"} · ${filter == "All" ? (source ? "Select a listing to review" : "Browse only · prebuilt instance") : filter}',
+                                style: Arcane.of(context).textTheme.bodySmall,
+                              ),
+                              if (source && evidence == null && !failed)
+                                Text(
+                                  'Checking instance…',
+                                  style: Arcane.of(context).textTheme.bodySmall,
+                                ),
+                            ],
+                          ),
                         ),
-                        if (source && evidence == null && !failed)
-                          const Text('Checking instance…'),
                         if (source)
                           ArcaneButton(
                             tone: ButtonTone.quiet,
+                            flush: true,
                             onPressed: () => showCatalog(context),
                             child: const Text('Extension sources'),
                           ),
@@ -387,39 +399,62 @@ class _ModulePanelState extends State<ModulePanel> {
               final selected = changes.values.any(
                 (m) => m.entry?.key == entry.key,
               );
+              final cs = Arcane.of(context).colorScheme;
+              final incompatible = status.status == Compatibility.incompatible;
+              final isCompared = compared.contains(entry.key);
               return Column(
                 children: [
                   const Hairline(height: 8),
                   ActionRow(
-                    title: Text(resource.name),
+                    title: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(resource.name),
+                        ArcaneTag(
+                          label: status.status.title,
+                          color: incompatible ? cs.error : cs.brass,
+                        ),
+                        if (selected) ArcaneTag(label: 'In plan', color: cs.primary),
+                      ],
+                    ),
                     subtitle: Text(
                       [
                         '${entry.source.name} · ${entry.key}',
                         resource.repository!,
                         if (resource.description.isNotEmpty)
                           resource.description,
-                        '${status.status.title}${selected ? " · In plan" : ""}',
                       ].join('\n'),
-                      maxLines: 6,
+                      maxLines: 5,
                       overflow: TextOverflow.ellipsis,
                     ),
                     leading: Icon(
                       selected ? LucideIcons.circleCheck : LucideIcons.blocks,
-                      color: status.status == Compatibility.incompatible
-                          ? Arcane.of(context).colorScheme.error
-                          : Arcane.of(context).colorScheme.brass,
+                      color: incompatible ? cs.error : cs.brass,
                     ),
-                    trailing: ArcaneIconButton(
-                      semanticLabel: compared.contains(entry.key)
-                          ? 'Remove comparison'
-                          : 'Compare requirements',
-                      selected: compared.contains(entry.key),
-                      icon: const Icon(LucideIcons.columns2),
-                      onPressed: () => setState(() {
-                        if (!compared.add(entry.key)) {
-                          compared.remove(entry.key);
-                        }
-                      }),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ArcaneIconButton(
+                          semanticLabel: isCompared
+                              ? 'Remove comparison'
+                              : 'Compare requirements',
+                          selected: isCompared,
+                          ink: isCompared ? cs.primary : null,
+                          fill: isCompared
+                              ? cs.primary.withValues(alpha: .12)
+                              : null,
+                          icon: const Icon(LucideIcons.columns2),
+                          onPressed: () => setState(() {
+                            if (!compared.add(entry.key)) {
+                              compared.remove(entry.key);
+                            }
+                          }),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(LucideIcons.chevronRight, size: 17),
+                      ],
                     ),
                     onTap: () => details(entry),
                   ),
@@ -657,7 +692,7 @@ class _ModulePanelState extends State<ModulePanel> {
   @override
   Widget build(BuildContext context) => DesktopPanel(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 940, maxHeight: 860),
+      constraints: const BoxConstraints(maxWidth: 940, maxHeight: 680),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

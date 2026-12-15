@@ -30,7 +30,7 @@ class ArcaneFormDialog extends StatelessWidget {
             Flexible(
               child: CupertinoScrollbar(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 15),
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
                   child: child,
                 ),
               ),

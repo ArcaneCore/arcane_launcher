@@ -144,7 +144,9 @@ class ServiceControl extends StatelessWidget {
             ArcaneIconButton(
               onPressed: pending != null && !cancel ? null : act,
               semanticLabel: '$action ${kind.title}',
-              fill: onArtwork ? Arcane.imageInk.withValues(alpha: .09) : null,
+              fill: onArtwork
+                  ? Arcane.imageInk.withValues(alpha: .09)
+                  : cs.surfaceContainerHigh.withValues(alpha: .62),
               ink: running ? color : cs.onSurfaceVariant,
               icon: Icon(
                 cancel

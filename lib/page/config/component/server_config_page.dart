@@ -196,6 +196,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
           ],
         ],
         action: disk == null ? 'Retry' : 'Discard and reload',
+        danger: disk != null,
       );
       if (!mounted || confirm != true) return;
       if (disk == null) return _reload(conflict: true);

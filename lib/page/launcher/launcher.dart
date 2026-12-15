@@ -13,6 +13,7 @@ import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/service_tile.dart';
 import 'package:arcane_launcher/widget/start_button.dart';
 import 'package:get_it/get_it.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
 
 /// Keep the scene fixed as pages change. Shade the reading area below the title.
@@ -339,13 +340,24 @@ class _ServiceDock extends StatelessWidget {
             ),
             Pressable(
               onPressed: open,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              child: const Text(
-                'Service logs',
-                style: TextStyle(
-                  color: Arcane.imageInk,
-                  fontWeight: FontWeight.w600,
-                ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Service logs',
+                    style: TextStyle(
+                      color: Arcane.imageInk,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(width: 4),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 16,
+                    color: Arcane.gold,
+                  ),
+                ],
               ),
             ),
           ],
@@ -359,13 +371,20 @@ class _ServiceDock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Service logs',
-            style: TextStyle(
-              color: Arcane.imageInk,
-              fontWeight: FontWeight.w600,
-              fontSize: 16,
-            ),
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Service logs',
+                style: TextStyle(
+                  color: Arcane.imageInk,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                ),
+              ),
+              SizedBox(width: 4),
+              Icon(LucideIcons.chevronRight, size: 16, color: Arcane.gold),
+            ],
           ),
           const SizedBox(height: 5),
           SignalBuilder(

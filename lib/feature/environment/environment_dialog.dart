@@ -48,12 +48,18 @@ class _EnvironmentViewState extends State<EnvironmentView> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Checks run local Git, CMake and Visual Studio tools. Only check trusted folders. Existing services do not need build tools.',
+            style: theme.textTheme.bodyMedium,
           ),
           if (manager.warning != null) Notice(manager.warning!, error: true),
-          if (!Platform.isWindows)
-            const Text('Detection and installation require Windows.'),
+          if (!Platform.isWindows) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Detection and installation require Windows.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
           Align(
             alignment: Alignment.centerLeft,
             child: Padding(
@@ -87,6 +93,7 @@ class _EnvironmentViewState extends State<EnvironmentView> {
               enabled: Platform.isWindows && !busy,
             ),
           ],
+          const SizedBox(height: 6),
         ],
       );
     },

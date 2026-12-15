@@ -154,16 +154,17 @@ class _ModuleSourceFormState extends State<ModuleSourceForm> {
               child: ArcaneInput(controller: commit),
             ),
         ],
+        const SizedBox(height: 4),
         Text(
           widget.local
               ? 'Arcane reads the selected files without creating a repository.'
               : 'Review fetches a separate copy. Build only trusted code.',
+          style: Arcane.of(context).textTheme.bodySmall,
         ),
       ],
     ),
     actions: [
       ArcaneButton(
-        tone: ButtonTone.quiet,
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
@@ -232,7 +233,6 @@ Future<PlanDecision?> reviewModules(
       ),
       actions: [
         ArcaneButton(
-          tone: ButtonTone.quiet,
           onPressed: () => Navigator.pop(ctx),
           child: const Text('Back'),
         ),
@@ -287,8 +287,13 @@ class ModuleDetails extends StatelessWidget {
           ),
           if (blocked)
             Notice(assessment.reason, error: true)
-          else
-            Text(assessment.reason),
+          else ...[
+            const SizedBox(height: 4),
+            Text(
+              assessment.reason,
+              style: Arcane.of(context).textTheme.bodySmall,
+            ),
+          ],
           if (r.description.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -332,20 +337,27 @@ class ModuleDetails extends StatelessWidget {
             false => 'No SQL declared',
             _ => 'Unknown · check module files',
           }),
-          const Text(
+          const SizedBox(height: 14),
+          Text(
             'Catalog information comes from the source. Review the exact checkout before trusting it.',
+            style: Arcane.of(context).textTheme.bodySmall,
           ),
           if (canManage && !blocked)
             for (final id in matches)
-              ArcaneButton(
-                onPressed: () => Navigator.pop(context, id),
-                child: Text('Attach details to $id'),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ArcaneButton(
+                    onPressed: () => Navigator.pop(context, id),
+                    child: Text('Attach details to $id'),
+                  ),
+                ),
               ),
         ],
       ),
       actions: [
         ArcaneButton(
-          tone: ButtonTone.quiet,
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),

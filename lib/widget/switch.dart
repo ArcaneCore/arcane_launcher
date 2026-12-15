@@ -26,10 +26,14 @@ class ArcaneSwitch extends StatelessWidget {
       height: checkbox ? 18 : 22,
       padding: EdgeInsets.all(checkbox ? 0 : 2),
       decoration: BoxDecoration(
-        color: onChanged == null ? cs.surfaceContainerHigh : fill,
+        color: onChanged == null ? cs.surfaceContainerLow : fill,
         borderRadius: BorderRadius.circular(checkbox ? 4 : 12),
         border: Border.all(
-          color: !value || onChanged == null ? cs.outline : fill,
+          color: onChanged == null
+              ? cs.outlineVariant
+              : !value
+              ? cs.outline
+              : fill,
         ),
       ),
       child: checkbox
@@ -62,7 +66,7 @@ class ArcaneSwitch extends StatelessWidget {
         onPressed: onChanged == null ? null : () => onChanged!(!value),
         toggled: checkbox ? null : value,
         checked: checkbox ? value : null,
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+        padding: EdgeInsets.fromLTRB(title != null ? 2 : 5, 6, 5, 6),
         child: Row(
           mainAxisSize: title == null ? MainAxisSize.min : MainAxisSize.max,
           children: [

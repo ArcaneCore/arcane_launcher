@@ -43,7 +43,7 @@ class ArcaneMenu<T> extends StatelessWidget {
   Future<void> _open(BuildContext context) async {
     final box = context.findRenderObject()! as RenderBox;
     final anchor = box.localToGlobal(Offset.zero) & box.size;
-    final result = await showGeneralDialog<T>(
+    final result = await showGeneralDialog<MenuChoice<T>>(
       context: context,
       barrierDismissible: true,
       barrierColor: ArcanePalette.transparent,
@@ -106,10 +106,13 @@ class ArcaneMenu<T> extends StatelessWidget {
                                 autofocus: i == initial,
                                 selected: item.value == selected,
                                 fill: item.value == selected
-                                    ? cs.primary.withValues(alpha: .11)
+                                    ? Color.alphaBlend(
+                                        cs.primary.withValues(alpha: .07),
+                                        cs.surfaceContainerHigh,
+                                      )
                                     : null,
                                 onPressed: item.enabled
-                                    ? () => Navigator.pop(context, item.value)
+                                    ? () => Navigator.pop(context, item)
                                     : null,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -152,7 +155,7 @@ class ArcaneMenu<T> extends StatelessWidget {
         );
       },
     );
-    if (result != null && context.mounted) onSelected(result);
+    if (result != null && context.mounted) onSelected(result.value);
   }
 
   @override

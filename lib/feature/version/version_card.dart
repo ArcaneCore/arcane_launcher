@@ -81,7 +81,6 @@ class _VersionCardState extends State<VersionCard> {
             ),
             actions: [
               ArcaneButton(
-                tone: ButtonTone.quiet,
                 autofocus: true,
                 onPressed: () => Navigator.pop(context, false),
                 child: const Text('Cancel'),

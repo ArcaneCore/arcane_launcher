@@ -184,10 +184,9 @@ class _Tool extends StatelessWidget {
         const SizedBox(width: 8),
         ArcaneIconButton(
           semanticLabel: app.pinned ? 'Unpin from Home' : 'Pin to Home',
-          icon: Icon(
-            app.pinned ? LucideIcons.pinOff : LucideIcons.pin,
-            size: 18,
-          ),
+          ink: app.pinned ? cs.primary : null,
+          fill: app.pinned ? cs.primary.withValues(alpha: .10) : null,
+          icon: const Icon(LucideIcons.pin, size: 18),
           onPressed: () => runAction(context, () => vm.togglePin(app)),
         ),
         ArcaneIconButton(
@@ -266,19 +265,26 @@ class PinnedTools extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Pressable(
               onPressed: first ? () => _edit(context) : onManage,
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                first ? 'Add a quick tool' : 'Pin tools to Home',
-                style: const TextStyle(
-                  color: Arcane.imageInk,
-                  fontWeight: FontWeight.w600,
-                ),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.plus, size: 15, color: Arcane.gold),
+                  const SizedBox(width: 6),
+                  Text(
+                    first ? 'Add a quick tool' : 'Pin tools to Home',
+                    style: const TextStyle(
+                      color: Arcane.imageInk,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
           );
         }
         return Wrap(
-          spacing: 12,
+          spacing: 10,
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -286,10 +292,15 @@ class PinnedTools extends StatelessWidget {
               'Quick tools',
               style: TextStyle(color: muted, fontSize: 14),
             ),
+            Container(
+              height: 14,
+              width: 1,
+              color: Arcane.imageInk.withValues(alpha: .22),
+            ),
             for (final app in apps.take(5))
               Pressable(
                 onPressed: () => runAction(context, () => vm.launch(app)),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 180),
                   child: Text(
@@ -315,6 +326,11 @@ class PinnedTools extends StatelessWidget {
                   style: const TextStyle(color: Arcane.imageInk),
                 ),
               ),
+            Container(
+              height: 14,
+              width: 1,
+              color: Arcane.imageInk.withValues(alpha: .22),
+            ),
             Pressable(
               onPressed: onManage,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -392,7 +408,7 @@ class _FormState extends State<_Form> {
               trailing: ArcaneIconButton(
                 semanticLabel: 'Choose a program',
                 onPressed: _pickPath,
-                icon: const Icon(LucideIcons.folderOpen),
+                icon: const Icon(LucideIcons.fileSearch),
               ),
             ),
           ),

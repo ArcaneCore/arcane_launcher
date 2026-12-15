@@ -78,39 +78,55 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
     };
     return ListView(
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 12,
-          children: [
-            PageHeading(LauncherSection.instance.title(server)),
-            if (server.local && server.root.isNotEmpty)
-              ArcaneButton(
-                onPressed: () => showPanel<void>(
-                  context: context,
-                  builder: (_) => RecoveryPanel(server: server.copyWith()),
-                ),
-                child: const Text('Backups & recovery'),
-              ),
-            if (server.local && server.root.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: ArcaneButton(
-                  onPressed: () async {
-                    final create = await showPanel<bool>(
-                      context: context,
-                      builder: (_) => ModulePanel(
-                        server: server.copyWith(),
-                        discovery: _evidence,
-                      ),
-                    );
-                    if (create == true && context.mounted) {
-                      await openWizard(context, SetupMode.source, true);
-                    }
-                  },
-                  child: const Text('Modules'),
-                ),
-              ),
-          ],
+        Builder(
+          builder: (context) {
+            final size = MediaQuery.sizeOf(context);
+            final headingGap = size.height < 640 || size.width < 800
+                ? 12.0
+                : 26.0;
+            return Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                PageHeading(LauncherSection.instance.title(server)),
+                if (server.local && server.root.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: headingGap),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        ArcaneButton(
+                          onPressed: () => showPanel<void>(
+                            context: context,
+                            builder: (_) =>
+                                RecoveryPanel(server: server.copyWith()),
+                          ),
+                          child: const Text('Backups & recovery'),
+                        ),
+                        ArcaneButton(
+                          onPressed: () async {
+                            final create = await showPanel<bool>(
+                              context: context,
+                              builder: (_) => ModulePanel(
+                                server: server.copyWith(),
+                                discovery: _evidence,
+                              ),
+                            );
+                            if (create == true && context.mounted) {
+                              await openWizard(context, SetupMode.source, true);
+                            }
+                          },
+                          child: const Text('Modules'),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         LayoutBuilder(
           builder: (context, box) {
@@ -152,15 +168,23 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (server.local && !server.hasSource)
-                  Text(
-                    'User-supplied installation',
-                    style: Arcane.of(context).textTheme.bodySmall,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'User-supplied installation',
+                      style: Arcane.of(context).textTheme.bodySmall,
+                    ),
                   ),
                 DetailRow('Instance ID', '${server.id}', mono: true),
                 if (server.realmList.isNotEmpty)
                   DetailRow('Realm', server.realmList, mono: true),
                 if (server.hasSource)
-                  DetailRow('Source policy', server.sourcePolicy),
+                  DetailRow(
+                    'Source policy',
+                    server.sourcePolicy.isEmpty
+                        ? 'Developer'
+                        : '${server.sourcePolicy[0].toUpperCase()}${server.sourcePolicy.substring(1)}',
+                  ),
                 if (server.hasSource && server.catalog != null) ...[
                   DetailRow('Installed from', server.catalog!.key, mono: true),
                   DetailRow(
@@ -289,20 +313,24 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
           ),
         const SizedBox(height: 18),
         ArcaneCard(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           child: Column(
             children: [
-              if (server.local && server.root.isNotEmpty)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ExtractButton(server: server),
-                ),
               SectionTitle(
                 'Paths',
-                action: ArcaneButton(
-                  tone: ButtonTone.quiet,
-                  onPressed: () => setState(() => _evidence = _inspect()),
-                  child: const Text('Recheck paths'),
+                action: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (server.local && server.root.isNotEmpty)
+                      ExtractButton(server: server),
+                    ArcaneButton(
+                      tone: ButtonTone.quiet,
+                      onPressed: () => setState(() => _evidence = _inspect()),
+                      child: const Text('Recheck paths'),
+                    ),
+                  ],
                 ),
               ),
               const Hairline(height: 14),
@@ -424,7 +452,16 @@ class _PathRowState extends State<_PathRow> {
           return Row(
             children: [
               SizedBox(width: 172 * scale, child: label),
-              Expanded(child: empty ? const SizedBox.shrink() : file),
+              Expanded(
+                child: empty
+                    ? Text(
+                        '—',
+                        style: Arcane.code.copyWith(
+                          color: cs.onSurfaceVariant.withValues(alpha: .45),
+                        ),
+                      )
+                    : file,
+              ),
               const SizedBox(width: 12),
               SizedBox(
                 width: 145 * scale,

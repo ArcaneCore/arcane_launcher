@@ -16,32 +16,85 @@ Future<bool?> reviewConfig(
   required String action,
   String cancel = 'Keep draft',
   bool save = false,
+  bool danger = false,
 }) => showPanel<bool>(
   context: context,
-  builder: (ctx) => ReviewPanel(
-    title: Text(title),
-    width: 740,
-    scrollable: true,
-    content: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CopyText(path),
-        const SizedBox(height: 14),
-        for (final line in lines)
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(line)),
-        if (save)
-          Text(backupWarning, style: Arcane.of(context).textTheme.bodySmall),
-      ],
-    ),
-    actions: [
-      ArcaneButton(onPressed: () => Navigator.pop(ctx), child: Text(cancel)),
-      ArcaneButton(
-        tone: ButtonTone.primary,
-        onPressed: () => Navigator.pop(ctx, true),
-        child: Text(action),
+  builder: (ctx) {
+    final theme = Arcane.of(ctx);
+    final cs = theme.colorScheme;
+    final notes = <String>[];
+    final diffs = <String>[];
+    for (final line in lines) {
+      if (line.startsWith('L')) {
+        diffs.add(line);
+      } else {
+        notes.add(line);
+      }
+    }
+    return ReviewPanel(
+      title: Text(title),
+      width: 740,
+      scrollable: true,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CopyText(
+            path,
+            style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            for (final line in notes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(line),
+              ),
+          ],
+          if (diffs.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.field,
+                borderRadius: Arcane.controlRadius,
+                border: Border.all(color: cs.outlineVariant),
+              ),
+              child: CopyRegion(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, line) in diffs.indexed)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: i == diffs.length - 1 ? 0 : 6,
+                        ),
+                        child: Text(line, style: Arcane.code),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (save) ...[
+            const SizedBox(height: 14),
+            Text(backupWarning, style: theme.textTheme.bodySmall),
+          ],
+        ],
       ),
-    ],
-  ),
+      actions: [
+        ArcaneButton(
+          autofocus: danger,
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(cancel),
+        ),
+        ArcaneButton(
+          tone: danger ? ButtonTone.danger : ButtonTone.primary,
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(action),
+        ),
+      ],
+    );
+  },
 );
 
 /// A null result cancels the entire review. The bool is the separate opt-in
@@ -91,7 +144,10 @@ Future<bool?> reviewTemplates(BuildContext context, ConfigAudit plan) {
                       : "Add ${pair.diff.missing.length} keys"}',
                   style: theme.textTheme.titleSmall,
                 ),
-                CopyText(pair.live.path),
+                CopyText(
+                  pair.live.path,
+                  style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
+                ),
                 if (pair.template.exists)
                   Text(
                     'From ${pair.name}.dist',
@@ -143,8 +199,10 @@ Future<bool?> reviewTemplates(BuildContext context, ConfigAudit plan) {
                     onChanged: (v) => update(() => transfer = v),
                   ),
                 ),
-              if (changes.isNotEmpty)
+              if (changes.isNotEmpty) ...[
+                const SizedBox(height: 10),
                 Text(backupWarning, style: theme.textTheme.bodySmall),
+              ],
             ],
           ),
           actions: [

@@ -193,6 +193,7 @@ class _ConfigFormState extends State<ConfigForm> {
 
   Widget _source(BuildContext context) {
     final theme = Arcane.of(context);
+    final cs = theme.colorScheme;
     return CupertinoTextField(
       key: const ValueKey('config-source'),
       focusNode: _sourceFocus,
@@ -202,15 +203,16 @@ class _ConfigFormState extends State<ConfigForm> {
       expands: true,
       textAlignVertical: TextAlignVertical.top,
       decoration: BoxDecoration(
-        color: theme.colorScheme.field,
+        color: cs.field,
         borderRadius: Arcane.controlRadius,
+        border: Border.all(color: cs.outlineVariant),
       ),
       style: theme.textTheme.bodyMedium.copyWith(
         fontFamily: 'Consolas',
-        height: 1.45,
+        height: 1.5,
       ),
-      cursorColor: theme.colorScheme.primary,
-      padding: const EdgeInsets.all(12),
+      cursorColor: cs.primary,
+      padding: const EdgeInsets.all(14),
       autocorrect: false,
       enableSuggestions: false,
       onChanged: (text) {
@@ -246,28 +248,32 @@ class _ConfigFormState extends State<ConfigForm> {
                         : 'No matching settings',
                   ),
                 )
-              : ListView.builder(
-                  shrinkWrap: short,
+              : CupertinoScrollbar(
                   controller: _scroll,
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) {
-                    final row = rows[index];
-                    if (row is _SectionRow) return _SectionHeader(row: row);
-                    final e = (row as _EntryRow).entry;
-                    return _ConfigEntryTile(
-                      key: ValueKey(e),
-                      entry: e,
-                      field: _fields[e.key],
-                      language: _language,
-                      basic: _view == _View.basic,
-                      duplicate: doc.unique(e.key) == null,
-                      template: widget.template,
-                      invalid: _invalid[e],
-                      onChanged: _edited,
-                      onDefault: widget.onDefault,
-                      onLocate: () => _select(_View.source, line: e.number),
-                    );
-                  },
+                  child: ListView.builder(
+                    shrinkWrap: short,
+                    controller: _scroll,
+                    padding: const EdgeInsets.only(bottom: 12),
+                    itemCount: rows.length,
+                    itemBuilder: (context, index) {
+                      final row = rows[index];
+                      if (row is _SectionRow) return _SectionHeader(row: row);
+                      final e = (row as _EntryRow).entry;
+                      return _ConfigEntryTile(
+                        key: ValueKey(e),
+                        entry: e,
+                        field: _fields[e.key],
+                        language: _language,
+                        basic: _view == _View.basic,
+                        duplicate: doc.unique(e.key) == null,
+                        template: widget.template,
+                        invalid: _invalid[e],
+                        onChanged: _edited,
+                        onDefault: widget.onDefault,
+                        onLocate: () => _select(_View.source, line: e.number),
+                      );
+                    },
+                  ),
                 ),
         ),
       ],
@@ -293,10 +299,13 @@ class _ConfigFormState extends State<ConfigForm> {
           selected: selected,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: selected
-              ? theme.colorScheme.primary.withValues(alpha: .35)
+              ? theme.colorScheme.primary.withValues(alpha: .42)
               : null,
           fill: selected
-              ? theme.colorScheme.primary.withValues(alpha: .10)
+              ? Color.alphaBlend(
+                  theme.colorScheme.primary.withValues(alpha: .07),
+                  theme.colorScheme.surfaceContainerHigh,
+                )
               : null,
           onPressed: () => _filterRows(() => _section = item),
           child: Row(
@@ -386,13 +395,9 @@ class _ConfigFormState extends State<ConfigForm> {
             if (wide) ...[
               Expanded(child: file),
               if (title != null)
-                Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall.copyWith(color: cs.error),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: ArcaneTag(label: title, color: cs.error),
                 ),
             ] else
               const Spacer(),
@@ -447,13 +452,14 @@ class _ConfigFormState extends State<ConfigForm> {
                 ),
               ),
             if (!indexed && _view == _View.full && doc.sections.length > 1)
-              ArcaneMenu<ConfigSection>(
+              ArcaneMenu<ConfigSection?>(
                 semanticLabel: _section?.title ?? 'Filter by section',
                 selected: _section,
                 choices: [
+                  const MenuChoice<ConfigSection?>(null, 'All settings'),
                   for (final section in doc.sections)
                     if (section.entries.isNotEmpty)
-                      MenuChoice(section, section.title),
+                      MenuChoice<ConfigSection?>(section, section.title),
                 ],
                 onSelected: (section) => _filterRows(
                   () => _section = _section == section ? null : section,
@@ -465,22 +471,22 @@ class _ConfigFormState extends State<ConfigForm> {
               ),
             const SizedBox(width: 8),
             if (!compact || changed > 0)
-              ArcaneTag(
-                label: issue != null
-                    ? compact
-                          ? '!'
-                          : '$changed changed · invalid'
-                    : changed == 0
-                    ? 'No changes'
-                    : compact
-                    ? '+$changed'
-                    : '$changed changed',
-                color: issue != null
-                    ? cs.error
-                    : changed > 0
-                    ? cs.primary
-                    : null,
-              ),
+              if (issue == null && changed == 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text('No changes', style: theme.textTheme.labelMedium),
+                )
+              else
+                ArcaneTag(
+                  label: issue != null
+                      ? compact
+                            ? '!'
+                            : '$changed changed · invalid'
+                      : compact
+                      ? '+$changed'
+                      : '$changed changed',
+                  color: issue != null ? cs.error : cs.primary,
+                ),
             const SizedBox(width: 8),
             ArcaneButton(
               tone: ButtonTone.primary,
@@ -494,52 +500,71 @@ class _ConfigFormState extends State<ConfigForm> {
         if (issue != null ||
             (!indexed && _section != null) ||
             (!wide && widget.fileName != null && height > scale.scale(220)))
-          Row(
-            children: [
-              if (issue != null)
-                Flexible(
-                  child: ArcaneButton(
-                    tone: ButtonTone.quiet,
-                    onPressed: () {
-                      if (errors.isNotEmpty || raw) {
-                        _select(
-                          _View.source,
-                          line: errors.isNotEmpty
-                              ? errors.keys.first
-                              : _invalid.keys.first.number,
-                        );
-                      } else {
-                        _filterRows(() {
-                          _view = _View.full;
-                          _section = null;
-                          _query = _invalid.keys.first.key;
-                          _search.text = _query;
-                        });
-                      }
-                    },
-                    child: Text(
-                      issue,
-                      style: TextStyle(color: cs.error),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                if (issue != null)
+                  Flexible(
+                    child: ArcaneButton(
+                      tone: ButtonTone.quiet,
+                      flush: true,
+                      onPressed: () {
+                        if (errors.isNotEmpty || raw) {
+                          _select(
+                            _View.source,
+                            line: errors.isNotEmpty
+                                ? errors.keys.first
+                                : _invalid.keys.first.number,
+                          );
+                        } else {
+                          _filterRows(() {
+                            _view = _View.full;
+                            _section = null;
+                            _query = _invalid.keys.first.key;
+                            _search.text = _query;
+                          });
+                        }
+                      },
+                      child: Text(
+                        issue,
+                        style: TextStyle(color: cs.error),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                else if (!indexed && _section != null)
+                  Flexible(
+                    child: ArcaneButton(
+                      tone: ButtonTone.quiet,
+                      flush: true,
+                      onPressed: () => _filterRows(() => _section = null),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _section!.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Icon(LucideIcons.x, size: 13, color: cs.primary),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2, bottom: 2),
+                      child: file,
                     ),
                   ),
-                )
-              else if (!indexed && _section != null)
-                Flexible(
-                  child: ArcaneButton(
-                    tone: ButtonTone.quiet,
-                    onPressed: () => _filterRows(() => _section = null),
-                    child: Text(
-                      _section!.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                )
-              else
-                Expanded(child: file),
-            ],
+              ],
+            ),
           ),
       ],
     );
@@ -706,11 +731,14 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
           ),
         if (meta.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 3),
+            padding: const EdgeInsets.only(top: 4),
             child: Text(
               meta,
-              style: theme.textTheme.bodySmall.copyWith(
-                color: widget.duplicate ? cs.error : cs.brass,
+              style: theme.textTheme.labelMedium.copyWith(
+                fontWeight: FontWeight.w400,
+                color: widget.duplicate
+                    ? cs.error
+                    : cs.onSurfaceVariant.withValues(alpha: .76),
               ),
             ),
           ),

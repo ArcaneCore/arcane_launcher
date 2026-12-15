@@ -20,17 +20,18 @@ class ServiceConsole extends StatefulWidget {
 }
 
 class _ServiceConsoleState extends State<ServiceConsole> {
-  static const services = [
-    ServiceKind.world,
-    ServiceKind.auth,
-    ServiceKind.mysql,
-  ];
-  late ServiceKind selected = services.firstWhere(
-    (kind) =>
-        kind.executable(widget.server).isNotEmpty ||
-        kind.log(widget.server).isNotEmpty,
-    orElse: () => services.first,
-  );
+  static const services = ServiceKind.values;
+  late ServiceKind selected =
+      const [
+        ServiceKind.world,
+        ServiceKind.auth,
+        ServiceKind.mysql,
+      ].firstWhere(
+        (kind) =>
+            kind.executable(widget.server).isNotEmpty ||
+            kind.log(widget.server).isNotEmpty,
+        orElse: () => ServiceKind.world,
+      );
   late final visited = {selected};
 
   void _select(ServiceKind kind) => setState(() {
@@ -143,8 +144,9 @@ class _ServiceConsoleState extends State<ServiceConsole> {
                           else ...[
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                              padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
                               child: Row(
+                                spacing: 4,
                                 children: [
                                   for (final kind in services)
                                     ArcaneSegment(

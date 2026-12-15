@@ -205,7 +205,6 @@ class WizardLayout extends StatelessWidget {
                 children: [
                   if (back != null)
                     ArcaneButton(
-                      tone: ButtonTone.quiet,
                       onPressed: back,
                       child: const Text('Back'),
                     ),

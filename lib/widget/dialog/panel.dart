@@ -208,16 +208,43 @@ class ReviewPanel extends StatelessWidget {
         children: [
           PanelHeading(title, icon: icon),
           Flexible(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
-              child: scrollable
-                  ? SingleChildScrollView(child: content)
-                  : content,
-            ),
+            child: scrollable
+                ? _ScrollablePanelBody(child: content)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
+                    child: content,
+                  ),
           ),
-          PanelActions(actions),
+          if (actions.isNotEmpty) PanelActions(actions),
         ],
       ),
+    ),
+  );
+}
+
+class _ScrollablePanelBody extends StatefulWidget {
+  const _ScrollablePanelBody({required this.child});
+  final Widget child;
+  @override
+  State<_ScrollablePanelBody> createState() => _ScrollablePanelBodyState();
+}
+
+class _ScrollablePanelBodyState extends State<_ScrollablePanelBody> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CupertinoScrollbar(
+    controller: _scroll,
+    child: SingleChildScrollView(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+      child: widget.child,
     ),
   );
 }

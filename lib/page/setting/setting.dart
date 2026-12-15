@@ -78,7 +78,6 @@ class _SettingPageState extends State<SettingPage> {
               child: const Text('Licenses'),
             ),
             ArcaneButton(
-              tone: ButtonTone.primary,
               onPressed: () => Navigator.pop(context),
               child: const Text('Close'),
             ),

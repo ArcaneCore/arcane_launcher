@@ -118,9 +118,10 @@ class _SourceEditorState extends State<SourceEditor> {
         label: 'Branch or full commit',
         child: ArcaneInput(controller: ref),
       ),
-    const SizedBox(height: 12),
-    const Text(
+    const SizedBox(height: 8),
+    Text(
       'Check the index and review changes before saving. No tools or server packages will be installed.',
+      style: Arcane.of(context).textTheme.bodySmall,
     ),
   ];
 
@@ -229,7 +230,6 @@ class _SourceEditorState extends State<SourceEditor> {
       actions: [
         if (!busy)
           ArcaneButton(
-            tone: ButtonTone.quiet,
             onPressed: () => change == null
                 ? Navigator.pop(context)
                 : setState(() {

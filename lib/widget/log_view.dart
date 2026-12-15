@@ -95,7 +95,6 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                   ),
                   actions: [
                     ArcaneButton(
-                      tone: ButtonTone.quiet,
                       onPressed: () => Navigator.pop(context),
                       child: const Text('Close'),
                     ),

@@ -48,8 +48,10 @@ class ExtractButton extends StatelessWidget {
                       s.clientPath.isEmpty ? 'Not configured' : s.clientPath,
                       mono: true,
                     ),
-                    const Text(
+                    const SizedBox(height: 8),
+                    Text(
                       'Stop World first. Only run matching extraction tools you trust. Arcane backs up the selected folders before replacing them.',
+                      style: Arcane.of(context).textTheme.bodySmall,
                     ),
                     const Hairline(height: 22),
                     ArcaneSwitch(
@@ -79,8 +81,10 @@ class ExtractButton extends StatelessWidget {
                           error = null;
                         }),
                       ),
-                    const Text(
+                    const SizedBox(height: 10),
+                    Text(
                       'Pathfinding (mmaps) needs maps and vmaps. Existing sets are copied to temporary storage when omitted.',
+                      style: Arcane.of(context).textTheme.bodySmall,
                     ),
                   ],
                   if (error != null) Notice(error!, error: true),

@@ -88,7 +88,6 @@ class ServersPage extends StatelessWidget {
                   ),
                   if (!vm.repository.migrated)
                     ArcaneButton(
-                      tone: ButtonTone.quiet,
                       onPressed: () => showMigration(context),
                       child: const Text('Import legacy settings'),
                     ),
@@ -270,9 +269,17 @@ class _ServerFormState extends State<ServerForm> {
         const SizedBox(height: 10),
         if (widget.report != null) ...[
           DetailRow('Server directory', draft.root, mono: true),
-          if (draft.version.isEmpty) const Text('Deployed version unknown'),
-          const Text(
+          if (draft.version.isEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Deployed version unknown',
+              style: Arcane.of(context).textTheme.bodySmall,
+            ),
+          ],
+          const SizedBox(height: 4),
+          Text(
             'Registration keeps existing data and configuration. No service will be started or stopped.',
+            style: Arcane.of(context).textTheme.bodySmall,
           ),
           const Hairline(height: 18),
         ] else if (draft.local)
@@ -313,6 +320,7 @@ class _ServerFormState extends State<ServerForm> {
             alignment: Alignment.centerLeft,
             child: ArcaneButton(
               tone: ButtonTone.quiet,
+              flush: true,
               onPressed: scanning
                   ? null
                   : () => _schedule('root', immediate: true),
@@ -386,7 +394,21 @@ class _ServerFormState extends State<ServerForm> {
               expanded: expanded,
               child: ArcaneButton(
                 tone: ButtonTone.quiet,
-                child: Text(expanded ? 'Hide advanced' : 'Advanced'),
+                flush: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(expanded ? 'Hide advanced' : 'Advanced'),
+                    const SizedBox(width: 5),
+                    Icon(
+                      expanded
+                          ? LucideIcons.chevronUp
+                          : LucideIcons.chevronDown,
+                      size: 15,
+                      color: Arcane.of(context).colorScheme.primary,
+                    ),
+                  ],
+                ),
                 onPressed: () => setState(() => expanded = !expanded),
               ),
             ),
@@ -423,9 +445,9 @@ class _ServerFormState extends State<ServerForm> {
               ),
           ],
         ],
-        const Hairline(height: 24),
+        const Hairline(height: 16),
         Text('Game client', style: Arcane.of(context).textTheme.titleLarge),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         _pair(
           _field('realm', 'Realm List', stacked: true),
           _field('client_path', 'Client Executable', file: true, stacked: true),

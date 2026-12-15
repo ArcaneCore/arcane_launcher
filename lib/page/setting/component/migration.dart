@@ -31,7 +31,6 @@ void showPortablePaths(BuildContext context) {
       ),
       actions: [
         ArcaneButton(
-          tone: ButtonTone.quiet,
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),
@@ -68,10 +67,11 @@ class PortablePathsView extends StatelessWidget {
       for (final server in vm.servers.servers) {
         check(server.name, server.root);
         for (final entry in server.paths.entries) {
-          check(
-            '${server.name} · ${entry.key.replaceAll('_', ' ')}',
-            entry.value,
-          );
+          final key = entry.key.replaceAll('_', ' ');
+          final title = key.isEmpty
+              ? key
+              : '${key[0].toUpperCase()}${key.substring(1)}';
+          check('${server.name} · $title', entry.value);
         }
       }
       for (final app in vm.apps.applications) {
@@ -186,17 +186,19 @@ class _PortableNoticeState extends State<PortableNotice> {
     final error = GetIt.instance<YamlStore>().readOnlyReason;
     if (error == null) return const SizedBox.shrink();
     const color = Arcane.gold;
+    final width = MediaQuery.sizeOf(context).width;
+    final inset = width < 1050 ? Arcane.gutter(width) : Arcane.sceneInset(width);
     return ColoredBox(
       color: const Color(0xb50b182b),
       child: ActionRow(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        leading: Icon(LucideIcons.triangleAlert, color: color),
-        trailing: Icon(LucideIcons.chevronRight, size: 16, color: color),
+        contentPadding: EdgeInsets.symmetric(horizontal: inset, vertical: 10),
+        leading: const Icon(LucideIcons.triangleAlert, size: 17, color: color),
+        trailing: const Icon(LucideIcons.chevronRight, size: 16, color: color),
         title: Text(
           error,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: color),
+          style: const TextStyle(color: color),
         ),
         onTap: () => showPanel<void>(
           context: context,
@@ -205,7 +207,6 @@ class _PortableNoticeState extends State<PortableNotice> {
             content: SingleChildScrollView(child: CopyText(error)),
             actions: [
               ArcaneButton(
-                tone: ButtonTone.quiet,
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Close'),
               ),
@@ -281,7 +282,6 @@ Future<void> showMigration(
           ),
           actions: [
             ArcaneButton(
-              tone: ButtonTone.quiet,
               onPressed: () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),

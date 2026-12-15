@@ -48,6 +48,8 @@ Future<void> desktopFonts() async {
             '/System/Library/Fonts/Supplemental/Georgia Bold.ttf',
           ],
           'Consolas': ['/System/Library/Fonts/SFNSMono.ttf'],
+          'Microsoft YaHei UI': ['/System/Library/Fonts/Hiragino Sans GB.ttc'],
+          'PingFang SC': ['/System/Library/Fonts/Hiragino Sans GB.ttc'],
         }
       : const <String, List<String>>{};
   for (final entry in fonts.entries) {

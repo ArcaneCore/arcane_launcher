@@ -148,37 +148,49 @@ class ArcaneButton extends StatelessWidget {
     required this.child,
     this.autofocus = false,
     this.tone = ButtonTone.secondary,
+    this.flush = false,
   });
   final VoidCallback? onPressed;
   final Widget child;
   final bool autofocus;
   final ButtonTone tone;
+  final bool flush;
   @override
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
     final cs = theme.colorScheme;
     final quiet = tone == ButtonTone.quiet;
+    final disabled = onPressed == null;
     final (fill, ink) = switch (tone) {
       ButtonTone.primary => (Arcane.gold, Arcane.onGold),
       ButtonTone.danger => (cs.error, cs.onError),
       ButtonTone.secondary => (cs.surfaceContainerLow, cs.onSurface),
       ButtonTone.quiet => (ArcanePalette.transparent, cs.primary),
     };
-    final fg = onPressed == null
-        ? cs.onSurfaceVariant.withValues(alpha: .65)
+    final fg = disabled
+        ? cs.onSurfaceVariant.withValues(alpha: .52)
         : ink;
     return Pressable(
       onPressed: onPressed,
       autofocus: autofocus,
-      fill: onPressed == null && !quiet ? cs.surfaceContainerHigh : fill,
+      fill: disabled && !quiet
+          ? cs.surfaceContainerLowest.withValues(alpha: .72)
+          : fill,
       minHeight: quiet ? 34 : 39,
       border: switch (tone) {
-        ButtonTone.secondary => Arcane.stroke(cs),
-        ButtonTone.primary when onPressed != null => const Color(0xffffe3b8),
+        ButtonTone.secondary => disabled
+            ? cs.outlineVariant.withValues(alpha: .58)
+            : Arcane.stroke(cs),
+        ButtonTone.primary => disabled
+            ? cs.outlineVariant.withValues(alpha: .58)
+            : const Color(0xffffe3b8),
+        ButtonTone.danger when disabled => cs.outlineVariant.withValues(
+          alpha: .58,
+        ),
         _ => null,
       },
       padding: EdgeInsets.symmetric(
-        horizontal: quiet ? 9 : 17,
+        horizontal: quiet ? (flush ? 4 : 9) : 17,
         vertical: quiet ? 7 : 8,
       ),
       child: DefaultTextStyle(
@@ -265,8 +277,13 @@ class ActionRow extends StatelessWidget {
       onPressed: onTap,
       selected: selected,
       padding: contentPadding,
-      fill: selected == true ? cs.primary.withValues(alpha: .095) : null,
-      border: selected == true ? cs.primary.withValues(alpha: .32) : null,
+      fill: selected == true
+          ? Color.alphaBlend(
+              cs.primary.withValues(alpha: .06),
+              cs.surfaceContainerHigh,
+            )
+          : null,
+      border: selected == true ? cs.primary.withValues(alpha: .42) : null,
       child: Row(
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 12)],
@@ -365,8 +382,13 @@ class ArcaneSegment extends StatelessWidget {
       minHeight: 34,
       radius: BorderRadius.circular(5),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      fill: selected ? cs.primary.withValues(alpha: .135) : null,
-      border: selected ? cs.primary.withValues(alpha: .44) : null,
+      fill: selected
+          ? Color.alphaBlend(
+              cs.primary.withValues(alpha: .08),
+              cs.surfaceContainerHigh,
+            )
+          : null,
+      border: selected ? cs.primary.withValues(alpha: .48) : null,
       child: Center(
         widthFactor: 1,
         child: Text(

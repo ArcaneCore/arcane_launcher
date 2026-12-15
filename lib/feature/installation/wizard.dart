@@ -483,20 +483,27 @@ class _InstallationWizardState extends State<InstallationWizard> {
           ),
           const Hairline(height: 12),
         ],
-        Wrap(
-          spacing: 14,
-          children: [
-            ArcaneButton(
-              tone: ButtonTone.quiet,
-              onPressed: () => choose(SetupMode.client),
-              child: const Text('Add client only'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4, left: 6),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              children: [
+                ArcaneButton(
+                  tone: ButtonTone.quiet,
+                  onPressed: () => choose(SetupMode.client),
+                  child: const Text('Add client only'),
+                ),
+                ArcaneButton(
+                  tone: ButtonTone.quiet,
+                  onPressed: () => choose(SetupMode.manual),
+                  child: const Text('Enter paths manually'),
+                ),
+              ],
             ),
-            ArcaneButton(
-              tone: ButtonTone.quiet,
-              onPressed: () => choose(SetupMode.manual),
-              child: const Text('Enter paths manually'),
-            ),
-          ],
+          ),
         ),
       ],
     ),
@@ -509,12 +516,29 @@ class _InstallationWizardState extends State<InstallationWizard> {
       case 0:
         return [
           ...savedBuilds(),
-          ActionRow(
-            title: const Text('Choose emulator'),
-            subtitle: Text(binding?.key ?? 'Custom repository'),
-            leading: const Icon(LucideIcons.library),
-            trailing: const Icon(LucideIcons.chevronRight, size: 18),
-            onTap: chooseDefinition,
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: Arcane.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: Arcane.controlRadius,
+              border: Border.all(
+                color: Arcane.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            child: ActionRow(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 8,
+              ),
+              title: const Text('Choose emulator'),
+              subtitle: Text(binding?.key ?? 'Custom repository'),
+              leading: Icon(
+                LucideIcons.library,
+                color: Arcane.of(context).colorScheme.brass,
+              ),
+              trailing: const Icon(LucideIcons.chevronRight, size: 18),
+              onTap: chooseDefinition,
+            ),
           ),
           field('name', 'Instance name', focus: true),
           field(
@@ -526,8 +550,12 @@ class _InstallationWizardState extends State<InstallationWizard> {
           field('branch', 'Branch'),
           field('root', 'New or empty directory', directory: true),
           portFields(),
-          const Text(
-            'Checks disk space, write access, ports and trusted local build tools. No download or installation yet.',
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Checks disk space, write access, ports and trusted local build tools. No download or installation yet.',
+              style: Arcane.of(context).textTheme.bodySmall,
+            ),
           ),
         ];
       case 1:
@@ -710,8 +738,12 @@ class _InstallationWizardState extends State<InstallationWizard> {
           directory: true,
           hint: 'Optional',
         ),
-        const Text(
-          'Check programs, configuration, logs and data without changing any files. Review paths before registering.',
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Check programs, configuration, logs and data without changing any files. Review paths before registering.',
+            style: Arcane.of(context).textTheme.bodySmall,
+          ),
         ),
       ];
     }
@@ -719,8 +751,12 @@ class _InstallationWizardState extends State<InstallationWizard> {
       return [
         field('archive', 'Local ZIP file', file: true, focus: true),
         field('root', 'New or empty directory', directory: true),
-        const Text(
-          'Use a trusted Windows server package. Arcane checks the archive before extraction and never runs setup scripts.',
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Use a trusted Windows server package. Arcane checks the archive before extraction and never runs setup scripts.',
+            style: Arcane.of(context).textTheme.bodySmall,
+          ),
         ),
       ];
     }
@@ -729,11 +765,15 @@ class _InstallationWizardState extends State<InstallationWizard> {
       DetailRow('Destination', package!.root, mono: true),
       DetailRow(
         'Contents',
-        '${package!.summary.files} files · ${package!.summary.bytes} bytes unpacked',
+        '${package!.summary.files} ${package!.summary.files == 1 ? "file" : "files"} · ${package!.summary.bytes} bytes unpacked',
       ),
       DetailRow('SHA-256', package!.digest, mono: true),
-      const Text(
-        'Files remain in this folder if you cancel registration. Review detected paths next.',
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(
+          'Files remain in this folder if you cancel registration. Review detected paths next.',
+          style: Arcane.of(context).textTheme.bodySmall,
+        ),
       ),
     ];
   }

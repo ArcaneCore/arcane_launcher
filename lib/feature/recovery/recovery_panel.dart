@@ -113,6 +113,7 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
                   itemCount: lines.length + 1,
                   itemBuilder: (context, index) {
                     if (index == 0) {
+                      final cs = Arcane.of(context).colorScheme;
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -120,14 +121,28 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
                             server.name,
                             style: Arcane.of(context).textTheme.titleMedium,
                           ),
-                          CopyText(server.root),
+                          const SizedBox(height: 2),
+                          CopyText(
+                            server.root,
+                            style: Arcane.code.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
                           const Hairline(height: 22),
                         ],
                       );
                     }
+                    final line = lines[index - 1];
+                    final isCode =
+                        line.startsWith('L') ||
+                        line.startsWith('backups/') ||
+                        line.endsWith('.conf');
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(lines[index - 1]),
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        line,
+                        style: isCode ? Arcane.code : null,
+                      ),
                     );
                   },
                 ),
@@ -163,7 +178,7 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
     final preview = await manager.previewBackup(id, full: full);
     final db = preview.database;
     if (await _confirm('Create backup', 'Confirm backup', [
-      '${preview.files.length} files · ${_size(preview.bytes)} · backups/',
+      '${preview.files.length} ${preview.files.length == 1 ? "file" : "files"} · ${_size(preview.bytes)} · backups/',
       if (db != null)
         'Copy the entire stopped MySQL directory including ${db.schemas.join(", ")}. Confirm this is a private instance with no other writers, external tablespaces or separate key storage.',
       'Backups can contain credentials and player data in plain text. Protect this folder.',
@@ -302,7 +317,7 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
           title: Text('${entry.kind.label}  ·  ${_time(entry.created)}'),
           subtitle: Text(
             entry.problem ??
-                '${entry.count} files  ·  ${_size(entry.bytes)}${entry.version.isEmpty ? "" : "  ·  Build ${entry.version}"}\n${entry.folder}',
+                '${entry.count} ${entry.count == 1 ? "file" : "files"}  ·  ${_size(entry.bytes)}${entry.version.isEmpty ? "" : "  ·  Build ${entry.version}"}\n${entry.folder}',
           ),
           trailing: blocked || entry.problem != null
               ? null
@@ -347,11 +362,13 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
             }),
           ),
         ),
-      if (snapshot.protected.isNotEmpty)
+      if (snapshot.protected.isNotEmpty) ...[
+        const Hairline(height: 20),
         Disclosure(
           title: Text('Protected · ${snapshot.protected.length}'),
           children: [for (final reason in snapshot.protected) Text(reason)],
         ),
+      ],
     ];
   }
 
@@ -365,9 +382,13 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
     ])
       Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(text)),
     for (final warning in warnings) Notice(warning),
-    ArcaneButton(
-      onPressed: () => showPortablePaths(context),
-      child: const Text('Check portable paths'),
+    const SizedBox(height: 6),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: ArcaneButton(
+        onPressed: () => showPortablePaths(context),
+        child: const Text('Check portable paths'),
+      ),
     ),
   ];
 
@@ -377,9 +398,10 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
     return ReviewPanel(
       title: const Text('Backups & recovery'),
       width: 920,
-      content: SizedBox(
-        width: 850,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 850, maxHeight: 560),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -399,9 +421,11 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
                 ),
               ],
             ),
+            const SizedBox(height: 6),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
+                spacing: 4,
                 children: [
                   for (final item in _Tab.values)
                     ArcaneSegment(
@@ -420,11 +444,15 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
               ),
             ),
             const Hairline(height: 18),
-            Expanded(
+            Flexible(
               child: busy && ModalRoute.of(context)?.isCurrent == true
-                  ? const Center(child: CupertinoActivityIndicator())
+                  ? const SizedBox(
+                      height: 140,
+                      child: Center(child: CupertinoActivityIndicator()),
+                    )
                   : ListView(
                       key: ValueKey(tab),
+                      shrinkWrap: true,
                       children: [
                         if (message != null) Notice(message!, error: failed),
                         ...switch (tab) {
@@ -439,13 +467,12 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
         ),
       ),
       actions: [
+        ArcaneButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
         if (tab == _Tab.storage && selected.isNotEmpty)
-          _button('Review cleanup (${selected.length})', _clean, primary: true)
-        else
-          ArcaneButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
+          _button('Review cleanup (${selected.length})', _clean, primary: true),
       ],
     );
   }

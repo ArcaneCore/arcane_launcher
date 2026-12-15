@@ -28,15 +28,16 @@ Future<CatalogEntry?> showCatalog(
   context: context,
   builder: (_) => DesktopPanel(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 820, maxHeight: 830),
+      constraints: const BoxConstraints(maxWidth: 820, maxHeight: 660),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           PanelHeading(
             Text(selectEmulator ? 'Choose emulator' : 'Extension sources'),
           ),
-          Expanded(
+          Flexible(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
               child: CatalogView(selectEmulator: selectEmulator),
             ),
           ),
@@ -57,11 +58,13 @@ class _CatalogViewState extends State<CatalogView> {
   final manager = GetIt.instance<CatalogManager>();
   late bool browse = widget.selectEmulator;
   final search = TextEditingController();
+  final sourcesScroll = ScrollController();
   ResourceKind? kind;
   String? sourceFilter;
   @override
   void dispose() {
     search.dispose();
+    sourcesScroll.dispose();
     super.dispose();
   }
 
@@ -155,11 +158,15 @@ class _CatalogViewState extends State<CatalogView> {
             if (s.warning != null)
               Notice(s.warning!, error: true)
             else if (s.data == null)
-              const Text(
-                'No cached listings. Connect and refresh to browse offline.',
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'No cached listings. Connect and refresh to browse offline.',
+                  style: theme.textTheme.bodySmall,
+                ),
               ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -316,7 +323,7 @@ class _CatalogViewState extends State<CatalogView> {
     ];
     return CustomScrollView(
       key: ValueKey((query, filter)),
-      shrinkWrap: !bounded,
+      shrinkWrap: !bounded || widget.selectEmulator,
       physics: bounded ? null : const NeverScrollableScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(
@@ -403,16 +410,22 @@ class _CatalogViewState extends State<CatalogView> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final bounded = constraints.hasBoundedHeight;
+      final shrinkModal = widget.selectEmulator;
       final content = SignalBuilder(
         builder: (context) => browse
             ? listings(bounded: bounded)
             : bounded
-            ? ListView(
-                children: [
-                  if (manager.warning != null)
-                    Notice(manager.warning!, error: true),
-                  for (final s in manager.sources) sourceCard(s),
-                ],
+            ? CupertinoScrollbar(
+                controller: sourcesScroll,
+                child: ListView(
+                  controller: sourcesScroll,
+                  padding: const EdgeInsets.only(bottom: 12),
+                  children: [
+                    if (manager.warning != null)
+                      Notice(manager.warning!, error: true),
+                    for (final s in manager.sources) sourceCard(s),
+                  ],
+                ),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -424,28 +437,38 @@ class _CatalogViewState extends State<CatalogView> {
               ),
       );
       return Column(
-        mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisSize: bounded && !shrinkModal
+            ? MainAxisSize.max
+            : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!widget.selectEmulator) ...[
             Wrap(
-              spacing: 6,
-              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
               children: [
-                ArcaneSegment(
-                  'Sources',
-                  selected: !browse,
-                  onSelect: () => setState(() => browse = false),
-                ),
-                ArcaneSegment(
-                  'Resources',
-                  selected: browse,
-                  onSelect: () => setState(() {
-                    browse = true;
-                    search.clear();
-                    sourceFilter = null;
-                    kind = null;
-                  }),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    ArcaneSegment(
+                      'Sources',
+                      selected: !browse,
+                      onSelect: () => setState(() => browse = false),
+                    ),
+                    ArcaneSegment(
+                      'Resources',
+                      selected: browse,
+                      onSelect: () => setState(() {
+                        browse = true;
+                        search.clear();
+                        sourceFilter = null;
+                        kind = null;
+                      }),
+                    ),
+                  ],
                 ),
                 if (!browse)
                   ArcaneButton(
@@ -455,7 +478,7 @@ class _CatalogViewState extends State<CatalogView> {
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
           ],
           if (browse) ...[
             ArcaneInput(
@@ -466,7 +489,12 @@ class _CatalogViewState extends State<CatalogView> {
             ),
             const SizedBox(height: 8),
           ],
-          if (bounded) Expanded(child: content) else content,
+          if (bounded && !shrinkModal)
+            Expanded(child: content)
+          else if (bounded)
+            Flexible(child: content)
+          else
+            content,
         ],
       );
     },
