@@ -103,7 +103,6 @@ class _ArcaneDropdownOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
     final colorScheme = theme.colorScheme;
-    final surface = colorScheme.surface;
     return Stack(
       children: [
         GestureDetector(
@@ -123,10 +122,7 @@ class _ArcaneDropdownOverlay extends StatelessWidget {
                 boxShadow: Arcane.shadow(colorScheme),
               ),
               child: Container(
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: Arcane.panelRadius,
-                ),
+                decoration: colorScheme.plate(floating: true),
                 clipBehavior: Clip.antiAlias,
                 child: Container(
                   constraints: BoxConstraints(

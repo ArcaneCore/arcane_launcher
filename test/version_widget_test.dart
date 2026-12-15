@@ -49,6 +49,9 @@ void main() {
         await tester.tap(find.text('Build local code'));
         await tester.pumpAndSettle();
         expect(find.text('Review build'), findsOneWidget);
+        expect(find.text(' · '), findsNothing);
+        expect(find.text('Enabled modules · None'), findsOneWidget);
+        await app.capture(tester, 'review-build');
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(manager.queue.tasks, hasLength(1));

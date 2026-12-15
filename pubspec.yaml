@@ -101,5 +101,5 @@ flutter:
 flutter_launcher_icons:
   windows:
     generate: true
-    image_path: "asset/icon.png"
-    icon_size: 48
+    image_path: "asset/arcane_mark.png"
+    icon_size: 256

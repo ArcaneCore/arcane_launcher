@@ -247,6 +247,7 @@ void main() {
       await until(tester, () => !app.apps.applications.single.pinned);
       await tester.tap(find.byTooltip('Edit tool'));
       await tester.pumpAndSettle();
+      await app.capture(tester, 'edit-tool');
       await tester.enterText(inputs.first, 'Renamed');
       await tester.tap(find.text('Save'));
       await until(tester, () => app.apps.applications.single.name == 'Renamed');
@@ -263,10 +264,12 @@ void main() {
       await until(tester, () => app.apps.applications.single.pinned);
       await tester.tap(find.byTooltip('Remove shortcut'));
       await tester.pumpAndSettle();
+      expect(find.text('Remove shortcut').hitTestable(), findsOneWidget);
+      await app.capture(tester, 'remove-tool');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(app.apps.applications.length, 1);
-      expect(find.text('Confirm'), findsNothing);
+      expect(find.text('Remove shortcut'), findsNothing);
       await tester.tap(find.byTooltip('Remove shortcut'));
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);

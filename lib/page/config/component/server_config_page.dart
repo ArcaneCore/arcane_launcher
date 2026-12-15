@@ -65,8 +65,8 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
             children: [
               Icon(
                 LucideIcons.fileCog,
-                size: 32,
-                color: Arcane.of(context).colorScheme.outline,
+                size: 30,
+                color: Arcane.of(context).colorScheme.brass,
               ),
               const SizedBox(height: 12),
               CopyText(
@@ -74,6 +74,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
               ),
               const SizedBox(height: 16),
               ArcaneButton(
+                tone: ButtonTone.primary,
                 onPressed: () => showServerEditor(
                   context,
                   server: widget.server,
@@ -89,39 +90,12 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
       );
     }
     final path = widget.viewModel.config(_server);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              LucideIcons.fileText,
-              size: 15,
-              color: Arcane.of(context).colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ArcaneHint(
-                message: path,
-                child: Text(
-                  '${_server.name}  /  ${p.basename(path)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Arcane.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: ConfigForm(
-            document: document,
-            onSave: _save,
-            onEdited: () => widget.viewModel.remember(_server, document),
-          ),
-        ),
-      ],
+    return ConfigForm(
+      document: document,
+      fileName: '${_server.name}  /  ${p.basename(path)}',
+      path: path,
+      onSave: _save,
+      onEdited: () => widget.viewModel.remember(_server, document),
     );
   }
 

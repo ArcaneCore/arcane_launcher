@@ -45,15 +45,21 @@ class _PressableState extends State<Pressable> {
     final cs = Arcane.of(context).colorScheme;
     final enabled = widget.onPressed != null;
     final base = widget.fill ?? ArcanePalette.transparent;
-    final overlay = cs.onSurface.withValues(
-      alpha: !enabled
-          ? 0
-          : pressed
-          ? .14
-          : hover
-          ? .065
-          : 0,
-    );
+    final focusInk = base == Arcane.gold
+        ? Arcane.onGold
+        : base == cs.error
+        ? cs.onError
+        : cs.primary;
+    final overlay = (base == Arcane.gold ? Arcane.onGold : cs.onSurface)
+        .withValues(
+          alpha: !enabled
+              ? 0
+              : pressed
+              ? .14
+              : hover
+              ? .065
+              : 0,
+        );
     final interactive = Semantics(
       button: widget.checked == null && widget.toggled == null,
       selected: widget.selected,
@@ -121,9 +127,7 @@ class _PressableState extends State<Pressable> {
               borderRadius: widget.radius,
               border: Border.all(
                 width: 2,
-                color: enabled && focus
-                    ? cs.primary
-                    : ArcanePalette.transparent,
+                color: enabled && focus ? focusInk : ArcanePalette.transparent,
               ),
             ),
             child: Align(widthFactor: 1, heightFactor: 1, child: widget.child),
@@ -161,9 +165,9 @@ class ArcaneButton extends StatelessWidget {
     final cs = theme.colorScheme;
     final quiet = tone == ButtonTone.quiet;
     final (fill, ink) = switch (tone) {
-      ButtonTone.primary => (cs.onSurface, cs.surface),
+      ButtonTone.primary => (Arcane.gold, Arcane.onGold),
       ButtonTone.danger => (cs.error, cs.onError),
-      ButtonTone.secondary => (cs.surface, cs.onSurface),
+      ButtonTone.secondary => (cs.surfaceContainerLow, cs.onSurface),
       ButtonTone.quiet => (ArcanePalette.transparent, cs.primary),
     };
     final fg = onPressed == null
@@ -174,12 +178,26 @@ class ArcaneButton extends StatelessWidget {
       autofocus: autofocus,
       tooltip: tooltip,
       fill: onPressed == null && !quiet ? cs.surfaceContainerHigh : fill,
-      border: tone == ButtonTone.secondary ? Arcane.stroke(cs) : null,
-      padding: EdgeInsets.symmetric(horizontal: quiet ? 8 : 14, vertical: 7),
+      minHeight: quiet ? 34 : 39,
+      border: switch (tone) {
+        ButtonTone.secondary => Arcane.stroke(cs),
+        ButtonTone.primary when onPressed != null =>
+          cs.dark ? const Color(0xffffe3b8) : const Color(0xffd6a15c),
+        _ => null,
+      },
+      padding: EdgeInsets.symmetric(
+        horizontal: quiet ? 9 : 17,
+        vertical: quiet ? 7 : 8,
+      ),
       child: IconTheme.merge(
         data: IconThemeData(color: fg, size: 16),
         child: DefaultTextStyle(
-          style: theme.textTheme.labelLarge.copyWith(color: fg),
+          style: theme.textTheme.titleSmall.copyWith(
+            color: fg,
+            fontWeight: tone == ButtonTone.primary
+                ? FontWeight.w700
+                : FontWeight.w600,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -265,7 +283,8 @@ class ActionRow extends StatelessWidget {
       onPressed: onTap,
       selected: selected,
       padding: contentPadding,
-      fill: selected == true ? cs.primary.withValues(alpha: .10) : null,
+      fill: selected == true ? cs.primary.withValues(alpha: .095) : null,
+      border: selected == true ? cs.primary.withValues(alpha: .32) : null,
       child: Row(
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 12)],
@@ -361,18 +380,18 @@ class ArcaneSegment extends StatelessWidget {
     return Pressable(
       onPressed: onSelect,
       selected: selected,
-      minHeight: 30,
+      minHeight: 34,
       radius: BorderRadius.circular(5),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      fill: selected ? cs.surface : null,
-      border: selected ? cs.outlineVariant : null,
+      fill: selected ? cs.primary.withValues(alpha: .135) : null,
+      border: selected ? cs.primary.withValues(alpha: .44) : null,
       child: Center(
         widthFactor: 1,
         child: Text(
           label,
           maxLines: 1,
           style: theme.textTheme.labelLarge.copyWith(
-            color: selected ? cs.onSurface : cs.onSurfaceVariant,
+            color: selected ? cs.primary : cs.onSurfaceVariant,
           ),
         ),
       ),
@@ -431,9 +450,8 @@ class _ArcanePanesState extends State<ArcanePanes> {
     final cs = Arcane.of(context).colorScheme;
     final tabs = DecoratedBox(
       decoration: BoxDecoration(
-        color: widget.inset == 0
-            ? cs.surfaceContainerHigh
-            : cs.surfaceContainerLowest,
+        color: cs.surfaceContainerLow,
+        border: Border.all(color: Arcane.stroke(cs)),
         borderRadius: Arcane.controlRadius,
       ),
       child: Padding(
@@ -464,11 +482,16 @@ class _ArcanePanesState extends State<ArcanePanes> {
                 widget.inset,
                 widget.inset == 0 ? 0 : 10,
                 widget.inset,
-                widget.inset == 0 ? 18 : 10,
+                widget.inset == 0
+                    ? (MediaQuery.sizeOf(context).height < 640 ? 10 : 26)
+                    : 10,
               ),
               child: Row(
                 children: [
-                  if (show) Expanded(child: widget.title!),
+                  if (show) ...[
+                    Flexible(child: widget.title!),
+                    const SizedBox(width: 26),
+                  ],
                   if (show)
                     tabs
                   else
@@ -483,7 +506,7 @@ class _ArcanePanesState extends State<ArcanePanes> {
             );
           },
         ),
-        const Hairline(),
+        if (widget.inset != 0) const Hairline(),
         Expanded(
           child: IndexedStack(
             index: index,

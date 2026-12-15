@@ -1,9 +1,11 @@
 import 'package:arcane_launcher/feature/environment/environment_dialog.dart';
+import 'package:arcane_launcher/page/setting/component/licenses.dart';
 import 'package:arcane_launcher/page/setting/component/migration.dart';
 import 'package:arcane_launcher/page/setting/component/server.dart';
 import 'package:arcane_launcher/schema/setting.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
+import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
@@ -30,19 +32,21 @@ class _SettingPageState extends State<SettingPage> {
       String title,
       VoidCallback action, {
       bool? selected,
-    }) => ActionRow(
-      leading: Icon(
-        icon,
-        size: 18,
-        color: selected == true ? theme.colorScheme.primary : null,
-      ),
-      title: Text(title),
+    }) => SceneOption(
       selected: selected,
       onTap: action,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      trailing: selected == null
-          ? const Icon(LucideIcons.arrowUpRight, size: 14)
-          : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            Icon(icon),
+            const SizedBox(width: 14),
+            Expanded(child: Text(title)),
+            if (selected == null)
+              const Icon(LucideIcons.arrowUpRight, size: 15),
+          ],
+        ),
+      ),
     );
     final options = [
       option(
@@ -57,7 +61,11 @@ class _SettingPageState extends State<SettingPage> {
         () => setState(() => instances = true),
         selected: instances,
       ),
-      const Hairline(height: 28),
+      Container(
+        height: 1,
+        color: const Color(0x38ffffff),
+        margin: const EdgeInsets.symmetric(vertical: 16),
+      ),
       option(LucideIcons.wrench, 'Environment', () => showEnvironment(context)),
       option(
         LucideIcons.folderOpen,
@@ -75,8 +83,17 @@ class _SettingPageState extends State<SettingPage> {
         () => showPanel<void>(
           context: context,
           builder: (context) => ReviewPanel(
+            width: 470,
+            icon: const CustomPaint(
+              size: Size.square(28),
+              painter: ArcaneMark(Arcane.gold),
+            ),
             title: const Text('Arcane Launcher'),
-            content: const Text('Version 1.0.0+1'),
+            content: const DetailRow(
+              'Windows x64',
+              'Version 1.0.0+1',
+              mono: true,
+            ),
             actions: [
               ArcaneButton(
                 onPressed: () => _licenses(context),
@@ -92,25 +109,16 @@ class _SettingPageState extends State<SettingPage> {
         ),
       ),
     ];
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          instances ? 'Manage instances' : 'Theme',
-          style: theme.textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 18),
-        if (instances) const ServersPage() else const _Appearance(),
-      ],
-    );
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth < MediaQuery.textScalerOf(context).scale(770)) {
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const PageHeading('Settings'),
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final compact = box.maxWidth < scale * 810;
+        final body = ArcaneCard(
+          padding: EdgeInsets.all(compact ? 18 : 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (compact)
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
@@ -125,29 +133,53 @@ class _SettingPageState extends State<SettingPage> {
                         onSelect: () => setState(() => instances = value),
                       ),
                   ],
+                )
+              else
+                Text(
+                  instances ? 'Manage instances' : 'Theme',
+                  style: Arcane.display(28)
+                      .copyWith(color: theme.colorScheme.onSurface),
                 ),
-                const SizedBox(height: 20),
+              const SizedBox(height: 18),
+              if (instances) const ServersPage() else const _Appearance(),
+            ],
+          ),
+        );
+        if (compact) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const PageHeading('Settings'),
                 body,
-                const Hairline(height: 32),
+                const SizedBox(height: 18),
                 ...options.skip(3),
               ],
             ),
           );
         }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: MediaQuery.textScalerOf(context).scale(246),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [const PageHeading('Settings'), ...options],
-                ),
+            const PageHeading('Settings'),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: (box.maxWidth * .25).clamp(252 * scale, 326 * scale),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: options,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: box.maxWidth * .035),
+                  Expanded(child: SingleChildScrollView(child: body)),
+                ],
               ),
             ),
-            const Hairline.vertical(width: 64),
-            Expanded(child: SingleChildScrollView(child: body)),
           ],
         );
       },
@@ -165,23 +197,25 @@ class _SettingPageState extends State<SettingPage> {
           future: licenses,
           builder: (context, snapshot) {
             final items = snapshot.data;
-            if (items == null) {
-              return const Center(child: CupertinoActivityIndicator());
+            if (snapshot.hasError) {
+              return SingleChildScrollView(
+                child: Notice('${snapshot.error}', error: true),
+              );
             }
-            return ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (context, i) {
-                final entry = items[i];
-                return Disclosure(
-                  title: Text(entry.packages.join(', ')),
-                  children: [
-                    CopyText(
-                      entry.paragraphs.map((p) => p.text).join('\\n\\n'),
-                    ),
-                  ],
-                );
-              },
-            );
+            if (items == null) {
+              return Center(
+                child: CupertinoActivityIndicator(
+                  color: Arcane.of(context).colorScheme.brass,
+                ),
+              );
+            }
+            if (items.isEmpty) {
+              return const SizedBox(
+                height: 180,
+                child: EmptyState(LucideIcons.fileText, 'No licenses found'),
+              );
+            }
+            return PackageLicenses(entries: items);
           },
         ),
         actions: [
@@ -265,6 +299,7 @@ class _Appearance extends StatefulWidget {
 class _AppearanceState extends State<_Appearance> {
   bool expanded = false;
   static const _colors = [
+    'Arcane gold',
     'Arcane blue',
     'Red',
     'Pink',
@@ -305,7 +340,7 @@ class _AppearanceState extends State<_Appearance> {
           Row(
             children: [
               for (final dark in [false, true]) ...[
-                if (dark) const SizedBox(width: 12),
+                if (dark) const SizedBox(width: 18),
                 Expanded(
                   child: _ModePreview(
                     dark: dark,
@@ -320,11 +355,11 @@ class _AppearanceState extends State<_Appearance> {
               ],
             ],
           ),
-          const Hairline(height: 36),
+          const Hairline(height: 46),
           Row(
             children: [
               Expanded(
-                child: Text('Accent color', style: theme.textTheme.titleSmall),
+                child: Text('Accent color', style: theme.textTheme.titleLarge),
               ),
               Text(
                 selected < 0 ? 'Custom' : _colors[selected],
@@ -341,7 +376,7 @@ class _AppearanceState extends State<_Appearance> {
               for (final (index, color) in colors.indexed)
                 if (expanded ||
                     index == selected ||
-                    const {0, 4, 8, 9, 14, 16, 18}.contains(index))
+                    const {0, 1, 5, 9, 10, 17, 19}.contains(index))
                   ArcaneIconButton(
                     tooltip: _colors[index],
                     selected: selected == index,
@@ -404,92 +439,71 @@ class _ModePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
     final cs = theme.colorScheme;
-    final window = dark ? Arcane.dusk : ArcanePalette.white;
-    return Semantics(
+    return Pressable(
+      onPressed: onTap,
       selected: selected,
-      child: Pressable(
-        onPressed: onTap,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: feedbackTime(context),
-              decoration: BoxDecoration(
-                borderRadius: Arcane.controlRadius,
-                border: Border.all(
-                  width: 2,
-                  color: selected ? cs.primary : cs.outlineVariant,
+      child: AnimatedContainer(
+        duration: feedbackTime(context),
+        decoration: BoxDecoration(
+          borderRadius: Arcane.panelRadius,
+          border: Border.all(
+            width: 2,
+            color: selected ? cs.primary : cs.outlineVariant,
+          ),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: ClipRRect(
+          borderRadius: Arcane.controlRadius,
+          child: Stack(
+            alignment: Alignment.bottomLeft,
+            children: [
+              AspectRatio(
+                aspectRatio: 1.75,
+                child: Image.asset(
+                  dark ? 'asset/frost.png' : 'asset/gateway.png',
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
                 ),
               ),
-              padding: const EdgeInsets.all(3),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: Stack(
-                  alignment: Alignment.bottomCenter,
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x00071020),
+                        Color(0x26071020),
+                        Color(0xf9071020),
+                      ],
+                      stops: [0, .53, 1],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
                   children: [
-                    SizedBox(
-                      width: double.infinity,
-                      height: (MediaQuery.sizeOf(context).width * .135).clamp(
-                        92,
-                        176,
-                      ),
-                      child: Image.asset(
-                        dark ? 'asset/frost.png' : 'asset/gateway.png',
-                        alignment: const Alignment(.65, -.72),
-                        fit: BoxFit.cover,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                    ColoredBox(
-                      color: window,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            for (final length in [2, 1, 1])
-                              Expanded(
-                                flex: length,
-                                child: Container(
-                                  height: 6,
-                                  margin: const EdgeInsets.only(right: 4),
-                                  decoration: BoxDecoration(
-                                    color: length == 2
-                                        ? cs.primary
-                                        : (dark
-                                                  ? ArcanePalette.white
-                                                  : ArcanePalette.black)
-                                              .withValues(alpha: .22),
-                                    borderRadius: Arcane.controlRadius,
-                                  ),
-                                ),
-                              ),
-                          ],
+                    Expanded(
+                      child: Text(
+                        dark ? 'Dark mode' : 'Light mode',
+                        style: theme.textTheme.titleMedium.copyWith(
+                          color: Arcane.imageInk,
                         ),
                       ),
                     ),
+                    if (selected)
+                      const Icon(
+                        LucideIcons.circleCheck,
+                        size: 18,
+                        color: Arcane.gold,
+                      ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (selected) ...[
-                  Icon(LucideIcons.circleCheck, size: 16, color: cs.primary),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    dark ? 'Dark mode' : 'Light mode',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

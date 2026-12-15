@@ -86,11 +86,7 @@ class ArcaneMenu<T> extends StatelessWidget {
                   ),
                   child: Container(
                     clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: cs.surface,
-                      borderRadius: Arcane.panelRadius,
-                      border: Border.all(color: Arcane.stroke(cs)),
-                    ),
+                    decoration: cs.plate(floating: true),
                     child: CallbackShortcuts(
                       bindings: {
                         const SingleActivator(
@@ -101,7 +97,7 @@ class ArcaneMenu<T> extends StatelessWidget {
                             FocusManager.instance.primaryFocus?.previousFocus(),
                       },
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(5),
+                        padding: const EdgeInsets.all(6),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -109,6 +105,9 @@ class ArcaneMenu<T> extends StatelessWidget {
                               Pressable(
                                 autofocus: i == initial,
                                 selected: item.value == selected,
+                                fill: item.value == selected
+                                    ? cs.primary.withValues(alpha: .11)
+                                    : null,
                                 onPressed: item.enabled
                                     ? () => Navigator.pop(context, item.value)
                                     : null,
@@ -190,8 +189,8 @@ class ArcaneSelect<T> extends StatelessWidget {
       ],
       onSelected: onChanged,
       border: Arcane.stroke(cs),
-      fill: cs.surfaceContainerLow,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      fill: cs.field,
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

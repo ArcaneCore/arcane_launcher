@@ -59,12 +59,12 @@ class _ArcaneInputState extends State<ArcaneInput> {
               final ring = invalid ? cs.error : cs.primary;
               return AnimatedContainer(
                 duration: feedbackTime(context),
-                constraints: const BoxConstraints(minHeight: 38),
+                constraints: const BoxConstraints(minHeight: 40),
                 decoration: BoxDecoration(
                   borderRadius: Arcane.controlRadius,
-                  color: cs.brightness == Brightness.dark
-                      ? cs.surfaceContainerLowest
-                      : cs.surface,
+                  color: node.hasFocus
+                      ? Color.alphaBlend(ring.withValues(alpha: .045), cs.field)
+                      : cs.field,
                   border: Border.all(
                     color: node.hasFocus || invalid
                         ? ring
@@ -75,7 +75,7 @@ class _ArcaneInputState extends State<ArcaneInput> {
                   boxShadow: [
                     BoxShadow(
                       color: ring.withValues(alpha: node.hasFocus ? .18 : 0),
-                      spreadRadius: 3,
+                      spreadRadius: 2,
                     ),
                   ],
                 ),
@@ -87,7 +87,7 @@ class _ArcaneInputState extends State<ArcaneInput> {
                         child: Icon(
                           widget.icon,
                           size: 16,
-                          color: cs.onSurfaceVariant,
+                          color: node.hasFocus ? ring : cs.onSurfaceVariant,
                         ),
                       ),
                     Expanded(
@@ -102,7 +102,7 @@ class _ArcaneInputState extends State<ArcaneInput> {
                         cursorWidth: 1.5,
                         style: theme.textTheme.bodyMedium,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
+                          horizontal: 13,
                           vertical: 8,
                         ),
                         onChanged: widget.onChanged,
@@ -135,9 +135,12 @@ class _ArcaneInputState extends State<ArcaneInput> {
         if (invalid)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              widget.errorText!,
-              style: theme.textTheme.bodySmall.copyWith(color: cs.error),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                widget.errorText!,
+                style: theme.textTheme.bodySmall.copyWith(color: cs.error),
+              ),
             ),
           ),
       ],

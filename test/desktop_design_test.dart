@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/model/config_document.dart';
+import 'package:arcane_launcher/page/setting/component/licenses.dart';
 import 'package:arcane_launcher/schema/setting.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/menu.dart';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,6 +102,34 @@ void main() {
     },
   );
 
+  testWidgets('license search preserves all shared and individual notices', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const DesktopApp(
+        home: PackageLicenses(
+          entries: [
+            LicenseEntryWithLineBreaks(['first', 'second'], 'Shared terms'),
+            LicenseEntryWithLineBreaks(['first'], 'Other terms'),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('first'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'fir');
+    await tester.pumpAndSettle();
+    expect(find.text('second'), findsNothing);
+    await tester.tap(find.text('first'));
+    await tester.pumpAndSettle();
+    expect(find.text('first, second'), findsOneWidget);
+    expect(find.text('Shared terms'), findsOneWidget);
+    expect(find.text('Other terms'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to packages'));
+    await tester.pumpAndSettle();
+    expect(find.text('fir'), findsOneWidget);
+    expect(find.text('second'), findsNothing);
+  });
+
   group('Desktop layouts', () {
     late DesktopFixture app;
     setUp(() => app = DesktopFixture());
@@ -157,10 +187,105 @@ void main() {
         await tester.pumpAndSettle();
         await app.capture(tester, 'instances');
         await shortcut(tester, LogicalKeyboardKey.keyN);
+        expect(
+          find.textContaining('Saving registers').hitTestable(),
+          findsOneWidget,
+        );
         await app.capture(tester, 'new-instance');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'secondary windows share the scene and restore the page on Escape',
+      (tester) async {
+        await tester.runAsync(() => app.register());
+        await app.open(tester, size: const Size(1280, 800));
+        Future<void> dismiss() async {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        await shortcut(tester, LogicalKeyboardKey.digit2, alt: true);
+        await app.capture(tester, 'instance');
+        await tester.tap(find.text('Edit instance'));
+        await tester.pumpAndSettle();
+        expect(find.text('Game client'), findsWidgets);
+        await app.capture(tester, 'edit-instance');
+        await tester.tap(find.text('Advanced'));
+        await tester.pumpAndSettle();
+        await app.capture(tester, 'advanced');
+        await dismiss();
+
+        await shortcut(tester, LogicalKeyboardKey.digit4, alt: true);
+        expect(find.text('No tools yet'), findsOneWidget);
+        await app.capture(tester, 'tools-empty');
+        await tester.tap(find.text('Add tool'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Choose a program'), findsOneWidget);
+        expect(tester.testTextInput.isVisible, isTrue);
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+        await app.capture(tester, 'missing-program');
+        await dismiss();
+        expect(find.text('Add tool').hitTestable(), findsOneWidget);
+        expect(app.apps.applications, isEmpty);
+
+        await shortcut(tester, LogicalKeyboardKey.keyN);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.text('Enter an instance name.'), findsOneWidget);
+        await app.capture(tester, 'missing-name');
+        tester.testTextInput.enterText('New instance');
+        await tester.pumpAndSettle();
+        expect(find.text('Enter an instance name.'), findsNothing);
+        await dismiss();
+
+        await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+        for (final (option, screen) in [
+          ('Keyboard shortcuts', 'shortcuts'),
+          ('Portable paths', 'portable-paths'),
+          ('About', 'about'),
+        ]) {
+          await tester.tap(find.text(option));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('Close').hitTestable(), findsOneWidget);
+          await app.capture(tester, screen);
+          if (option == 'About') {
+            expect(
+              tester.getRect(find.text('Licenses')).top -
+                  tester.getRect(find.text('Arcane Launcher')).top,
+              lessThan(200),
+            );
+            await tester.tap(find.text('Licenses'));
+            await tester.pumpAndSettle();
+            expect(find.text('Open source licenses'), findsOneWidget);
+            await app.capture(tester, 'licenses');
+            await dismiss();
+            expect(find.text('Licenses'), findsOneWidget);
+          }
+          await dismiss();
+          expect(find.text('Theme').hitTestable(), findsOneWidget);
+        }
+        await tester.tap(find.text('All colors'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Arcane blue'), findsOneWidget);
+        expect(find.byTooltip('Arcane gold'), findsOneWidget);
+        await app.capture(tester, 'accents');
+        await tester.tap(find.text('Instances'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Unregister'));
+        await tester.pumpAndSettle();
+        await app.capture(tester, 'unregister');
+        await dismiss();
+        expect(app.servers.servers, hasLength(1));
+        await shortcut(tester, LogicalKeyboardKey.keyJ);
+        await app.capture(tester, 'activity-empty');
+        await dismiss();
       },
     );
 
@@ -217,6 +342,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('PLAYERS'));
         await tester.pumpAndSettle();
+        await app.capture(tester, 'section-picker');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(find.text('BindIP'), findsNothing);

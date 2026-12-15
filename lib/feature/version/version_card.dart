@@ -110,17 +110,21 @@ class _VersionCardState extends State<VersionCard> {
       jobs: jobs,
     );
     state.requireBuildable(local: local);
+    final origin = [
+      state.core.record['repository'],
+      state.core.branch,
+    ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
     final accept = await _confirm(
       automatic ? 'Trust automatic preparation?' : 'Review build',
       automatic ? 'Trust and enable' : 'Build candidate',
       [
         'This runs third-party source and module build logic with your user permissions. Only build trusted code.',
-        '${state.core.record['repository']} · ${state.core.branch}',
+        if (origin.isNotEmpty) origin,
         local
             ? 'Local snapshot with current edits · ${state.content}'
             : 'Remote commit · ${state.remote}',
         if (!local) 'Local core edits are excluded. Module copies come from code/modules.',
-        'Enabled modules · ${state.enabled.join(', ')}',
+        'Enabled modules · ${state.enabled.isEmpty ? "None" : state.enabled.join(', ')}',
         for (final entry in state.modules.entries)
           '${entry.key} · ${entry.value['source']} · ${entry.value['repository']} · ${entry.value['commit']} · ${entry.value['digest']}',
         if (automatic)
@@ -472,7 +476,9 @@ class _VersionCardState extends State<VersionCard> {
           ),
         );
       } catch (e) {
-        return Notice('Source inspection unavailable · $e', error: true);
+        return ArcaneCard(
+          child: Notice('Source inspection unavailable · $e', error: true),
+        );
       }
     },
   );

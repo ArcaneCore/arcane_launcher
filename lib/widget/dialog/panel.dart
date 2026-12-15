@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,14 +13,12 @@ Future<T?> showPanel<T>({
     context: context,
     barrierDismissible: true,
     barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: ArcanePalette.black.withValues(
-      alpha: Arcane.of(context).brightness == Brightness.dark ? .58 : .28,
-    ),
+    barrierColor: const Color(0x89040b16),
     transitionDuration: reduced
         ? Duration.zero
         : const Duration(milliseconds: 170),
     pageBuilder: (context, _, _) =>
-        FocusTraversalGroup(child: builder(context)),
+        PanelBackdrop(child: FocusTraversalGroup(child: builder(context))),
     transitionBuilder: (context, animation, _, child) {
       final curve = animation.drive(CurveTween(curve: Curves.easeOutCubic));
       return FadeTransition(
@@ -29,6 +29,18 @@ Future<T?> showPanel<T>({
         ),
       );
     },
+  );
+}
+
+/// Keep focus on the active window, while leaving the route barrier clickable.
+class PanelBackdrop extends StatelessWidget {
+  const PanelBackdrop({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => BackdropFilter(
+    filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+    child: child,
   );
 }
 
@@ -58,11 +70,7 @@ class DesktopPanel extends StatelessWidget {
               ),
               child: Container(
                 clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: Arcane.panelRadius,
-                  border: Border.all(color: Arcane.stroke(cs)),
-                ),
+                decoration: cs.plate(floating: true),
                 child: child,
               ),
             ),
@@ -78,31 +86,67 @@ class PanelHeading extends StatelessWidget {
   final Widget title;
   final Widget? icon;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 14, 14, 14),
-    child: Row(
-      children: [
-        if (icon != null) ...[icon!, const SizedBox(width: 12)],
-        Expanded(
-          child: Semantics(
-            header: true,
-            namesRoute: true,
-            child: DefaultTextStyle(
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Arcane.of(context).textTheme.titleLarge,
-              child: title,
-            ),
+  Widget build(BuildContext context) {
+    final cs = Arcane.of(context).colorScheme;
+    final short = MediaQuery.sizeOf(context).height < 560;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Arcane.dusk,
+        image: DecorationImage(
+          image: AssetImage(cs.scene),
+          fit: BoxFit.cover,
+          alignment: const Alignment(.65, -.43),
+        ),
+        border: const Border(bottom: BorderSide(color: Color(0x88ffd590))),
+      ),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color(0xff0b182b),
+              Color(0xf30b182b),
+              Color(0x720b182b),
+              Color(0x9f0b182b),
+            ],
+            stops: [0, .52, .82, 1],
           ),
         ),
-        ArcaneIconButton(
-          tooltip: 'Close',
-          icon: const Icon(LucideIcons.x),
-          onPressed: () => Navigator.pop(context),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            short ? 10 : 19,
+            16,
+            short ? 10 : 19,
+          ),
+          child: Row(
+            children: [
+              if (icon != null) ...[icon!, const SizedBox(width: 12)],
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  namesRoute: true,
+                  child: DefaultTextStyle(
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Arcane.display(short ? 22 : 27),
+                    child: title,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ArcaneIconButton(
+                tooltip: 'Close',
+                ink: Arcane.imageInk,
+                fill: const Color(0x85071020),
+                icon: const Icon(LucideIcons.x),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class PanelActions extends StatelessWidget {
@@ -117,12 +161,18 @@ class PanelActions extends StatelessWidget {
         border: Border(top: BorderSide(color: cs.outlineVariant)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
         child: Wrap(
           alignment: WrapAlignment.end,
-          spacing: 8,
+          spacing: 10,
           runSpacing: 6,
-          children: actions,
+          children: [
+            for (final action in actions)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 88),
+                child: action,
+              ),
+          ],
         ),
       ),
     );
@@ -155,7 +205,7 @@ class ReviewPanel extends StatelessWidget {
           PanelHeading(title, icon: icon),
           Flexible(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
               child: scrollable
                   ? SingleChildScrollView(child: content)
                   : content,

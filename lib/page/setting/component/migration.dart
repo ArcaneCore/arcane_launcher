@@ -10,6 +10,7 @@ import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/menu.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
+import 'package:arcane_launcher/widget/tag.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -17,21 +18,20 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 void showPortablePaths(BuildContext context) {
   final vm = GetIt.instance<MigrationViewModel>();
   final paths = vm.repository.paths;
-  final entries = <String>[];
+  final entries =
+      <({String label, String path, bool external, bool missing})>[];
   void check(String label, String path) {
     if (path.isEmpty) return;
     final external = paths.isExternal(path);
     final missing =
         FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound;
     if (external || missing) {
-      entries.add(
-        [
-          label,
-          if (external) 'External',
-          if (missing) 'Missing',
-          path,
-        ].join(' · '),
-      );
+      entries.add((
+        label: label,
+        path: path,
+        external: external,
+        missing: missing,
+      ));
     }
   }
 
@@ -59,32 +59,65 @@ void showPortablePaths(BuildContext context) {
       }
     }
   }
-  if (environment.warning case final warning?) entries.add(warning);
+  final warning = environment.warning;
   showPanel<void>(
     context: context,
     builder: (context) => ReviewPanel(
       title: const Text('Portable paths'),
+      width: 660,
       content: SizedBox(
         width: 580,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CopyText(paths.root, style: Arcane.code),
+              DetailRow('Launcher folder', paths.root, mono: true),
               if (vm.store.readOnlyReason != null)
                 Notice(vm.store.readOnlyReason!),
               const SizedBox(height: 12),
-              if (entries.isEmpty)
+              if (warning != null) Notice(warning),
+              if (entries.isEmpty && warning == null)
                 const Text(
                   'All configured paths are present and inside the launcher folder.',
-                )
-              else ...[
+                ),
+              if (entries.isNotEmpty) ...[
                 const Text(
                   'Review external or missing paths before moving. Use Settings or External tools to rebind them.',
                 ),
                 for (final entry in entries) ...[
                   const Hairline(height: 20),
-                  CopyText(entry, style: Arcane.code),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            entry.label,
+                            style: Arcane.of(context).textTheme.titleSmall,
+                          ),
+                          if (entry.external)
+                            const ArcaneTag(label: 'External'),
+                          if (entry.missing)
+                            ArcaneTag(
+                              label: 'Missing',
+                              color: Arcane.of(context).colorScheme.error,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      CopyText(
+                        entry.path,
+                        style: Arcane.code.copyWith(
+                          color: Arcane.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ],
             ],
@@ -130,12 +163,9 @@ class _PortableNoticeState extends State<PortableNotice> {
   Widget build(BuildContext context) {
     final error = GetIt.instance<YamlStore>().readOnlyReason;
     if (error == null) return const SizedBox.shrink();
-    final color = Arcane.caution(Arcane.of(context).colorScheme);
+    const color = Arcane.gold;
     return ColoredBox(
-      color: Color.alphaBlend(
-        color.withValues(alpha: .10),
-        Arcane.of(context).colorScheme.surfaceContainerLow,
-      ),
+      color: const Color(0xb50b182b),
       child: ActionRow(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18),
         leading: Icon(LucideIcons.triangleAlert, color: color),
@@ -194,7 +224,7 @@ Future<void> showMigration(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CopyText(plan.directory, style: Arcane.code),
+                  DetailRow('Import from', plan.directory, mono: true),
                   const SizedBox(height: 8),
                   const Text(
                     'Original YAML files and system preferences will be kept.',

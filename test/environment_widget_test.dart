@@ -9,6 +9,7 @@ import 'package:arcane_launcher/platform/windows/toolchain.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desktop.dart';
@@ -62,8 +63,21 @@ void main() {
     await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
     await tester.tap(find.text('Portable paths'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('CMake · Preferred · Missing'), findsOneWidget);
-    expect(find.textContaining('missing-cmake'), findsOneWidget);
+    final path = find.textContaining('missing-cmake');
+    expect(path, findsOneWidget);
+    final record = find.ancestor(of: path, matching: find.byType(Column)).first;
+    expect(
+      find.descendant(
+        of: record,
+        matching: find.textContaining('CMake · Preferred'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: record, matching: find.text('Missing')),
+      findsOneWidget,
+    );
+    await app.capture(tester, 'missing-dependency');
   });
 
   testWidgets(
@@ -81,10 +95,12 @@ void main() {
         find.text('6 missing or incompatible · review Environment'),
         findsOneWidget,
       );
+      await app.capture(tester, 'environment-check');
       final review = find.text('Review install').first;
       await tester.ensureVisible(review);
       await tester.tap(review);
       await tester.pumpAndSettle();
+      await app.capture(tester, 'review-install');
       expect(find.textContaining('SHA-256'), findsOneWidget);
       expect(find.textContaining('MinGit-'), findsWidgets);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -95,6 +111,7 @@ void main() {
       await tester.pumpAndSettle();
       await shortcut(tester, LogicalKeyboardKey.keyJ);
       expect(find.text('Install Git · Frosthold'), findsOneWidget);
+      await app.capture(tester, 'task-activity');
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(queue.tasks.first.status, TaskStatus.waitingForUser);
@@ -104,6 +121,7 @@ void main() {
       expect(queue.tasks.first.status, TaskStatus.cancelled);
       await tester.tap(find.text('View log').first);
       await tester.pumpAndSettle();
+      await app.capture(tester, 'task-log');
       expect(find.textContaining('logs/tasks/'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

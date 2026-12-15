@@ -33,16 +33,15 @@ Future<void> showEnvironment(BuildContext context) {
             return Column(
               children: [
                 const PanelHeading(Text('Environment')),
-                const Hairline(),
                 Expanded(
                   child: ColoredBox(
-                    color: theme.colorScheme.surfaceContainerLowest,
+                    color: ArcanePalette.transparent,
                     child: ListView(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(24),
                       children: [
                         Text(
                           '${manager.name(id)} · Windows x64',
-                          style: theme.textTheme.titleMedium,
+                          style: theme.textTheme.titleLarge,
                         ),
                         const SizedBox(height: 4),
                         CopyText(
@@ -51,7 +50,7 @@ Future<void> showEnvironment(BuildContext context) {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         const Text(
                           'Checks run local Git, CMake and Visual Studio tools. Only check trusted folders. Existing services do not need build tools.',
                         ),

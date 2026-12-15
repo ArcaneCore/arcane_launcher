@@ -54,76 +54,97 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
       child: Focus(
         autofocus: true,
         skipTraversal: true,
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: PageHeading(
-                'External tools',
-                action: ArcaneButton(
-                  tone: ButtonTone.primary,
-                  onPressed: () => _edit(context),
-                  icon: const Icon(LucideIcons.plus, size: 17),
-                  child: const Text('Add tool'),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 18),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: ArcaneInput(
-                      focusNode: search,
-                      icon: LucideIcons.search,
-                      placeholder: 'Search tools',
-                      onChanged: (v) =>
-                          setState(() => query = v.trim().toLowerCase()),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SignalBuilder(
-              builder: (context) {
-                final apps = vm.applications
-                    .where(
-                      (app) => '${app.name} ${app.path} ${app.description}'
-                          .toLowerCase()
-                          .contains(query),
-                    )
-                    .toList();
-                if (apps.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40),
-                      child: EmptyState(
-                        query.isEmpty
-                            ? LucideIcons.appWindow
-                            : LucideIcons.searchX,
-                        query.isEmpty ? 'No tools yet' : 'No matching tools',
-                        message: query.isEmpty
-                            ? 'Use Add tool to choose a program.'
-                            : 'Try a different name or path.',
-                      ),
-                    ),
-                  );
-                }
-                return SliverList.builder(
-                  itemCount: apps.length,
-                  itemBuilder: (context, index) => DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(
-                          color: Arcane.of(context).colorScheme.outlineVariant,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageHeading('External tools'),
+            Flexible(
+              child: Container(
+                decoration: Arcane.of(context).colorScheme.plate(),
+                clipBehavior: Clip.antiAlias,
+                child: SignalBuilder(
+                  builder: (context) {
+                    final all = vm.applications;
+                    final apps = all
+                        .where(
+                          (app) => '${app.name} ${app.path} ${app.description}'
+                              .toLowerCase()
+                              .contains(query),
+                        )
+                        .toList();
+                    final count = apps.length;
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Row(
+                            children: [
+                              if (MediaQuery.sizeOf(context).width >
+                                  MediaQuery.textScalerOf(context).scale(760))
+                                Expanded(
+                                  child: Text(
+                                    query.isEmpty
+                                        ? '$count ${count == 1 ? "shortcut" : "shortcuts"}'
+                                        : '$count of ${all.length}',
+                                    style: Arcane.of(context)
+                                        .textTheme
+                                        .titleLarge,
+                                  ),
+                                ),
+                              Expanded(
+                                child: ArcaneInput(
+                                  focusNode: search,
+                                  icon: LucideIcons.search,
+                                  placeholder: 'Search tools',
+                                  onChanged: (v) => setState(
+                                    () => query = v.trim().toLowerCase(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              ArcaneButton(
+                                tone: ButtonTone.primary,
+                                onPressed: () => _edit(context),
+                                icon: const Icon(LucideIcons.plus, size: 17),
+                                child: const Text('Add tool'),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
-                    child: _Tool(app: apps[index]),
-                  ),
-                );
-              },
+                        const Hairline(),
+                        Flexible(
+                          child: apps.isEmpty
+                              ? ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 220,
+                                  ),
+                                  child: EmptyState(
+                                    query.isEmpty
+                                        ? LucideIcons.appWindow
+                                        : LucideIcons.searchX,
+                                    query.isEmpty
+                                        ? 'No tools yet'
+                                        : 'No matching tools',
+                                    message: query.isEmpty
+                                        ? 'Use Add tool to choose a program.'
+                                        : 'Try a different name or path.',
+                                  ),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: apps.length,
+                                  separatorBuilder: (_, _) =>
+                                      const Hairline(indent: 20, endIndent: 20),
+                                  itemBuilder: (context, index) =>
+                                      _Tool(app: apps[index]),
+                                ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           ],
         ),
@@ -201,6 +222,7 @@ class _Tool extends StatelessWidget {
             context: context,
             builder: (_) => ArcaneConfirmDialog(
               title: 'Remove ${app.name}?',
+              confirmLabel: 'Remove shortcut',
               content: 'Only the shortcut will be removed. The program will stay on disk.',
               onConfirm: () => vm.destroy(app),
             ),
@@ -209,7 +231,7 @@ class _Tool extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 18),
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
       child: LayoutBuilder(
         builder: (context, box) {
           if (box.maxWidth < MediaQuery.textScalerOf(context).scale(560)) {
@@ -220,6 +242,23 @@ class _Tool extends StatelessWidget {
           }
           return Row(
             children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: Arcane.controlRadius,
+                    color: cs.brass.withValues(alpha: .085),
+                    border: Border.all(color: cs.brass.withValues(alpha: .30)),
+                  ),
+                  child: Text(
+                    app.name.trim().characters.take(1).toString().toUpperCase(),
+                    style: Arcane.display(25).copyWith(color: cs.brass),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 17),
               Expanded(child: details),
               const SizedBox(width: 12),
               actions,
@@ -352,6 +391,8 @@ class _FormState extends State<_Form> {
   final descCtrl = TextEditingController();
   final pathCtrl = TextEditingController();
 
+  final programFocus = FocusNode();
+  bool missingProgram = false;
   bool saving = false;
   @override
   void initState() {
@@ -385,6 +426,13 @@ class _FormState extends State<_Form> {
             label: 'Program',
             child: ArcaneInput(
               controller: pathCtrl,
+              focusNode: programFocus,
+              errorText: missingProgram ? 'Choose a program' : null,
+              onChanged: (value) {
+                if (missingProgram && value.trim().isNotEmpty) {
+                  setState(() => missingProgram = false);
+                }
+              },
               trailing: ArcaneIconButton(
                 tooltip: 'Choose a program',
                 onPressed: _pickPath,
@@ -402,11 +450,19 @@ class _FormState extends State<_Form> {
   void _pickPath() async {
     final result = await FilePicker.platform.pickFiles();
     if (!mounted || result == null) return;
-    pathCtrl.text = result.files.single.path!;
+    setState(() {
+      pathCtrl.text = result.files.single.path!;
+      missingProgram = false;
+    });
   }
 
   void _store() async {
     if (saving) return;
+    if (pathCtrl.text.trim().isEmpty) {
+      setState(() => missingProgram = true);
+      programFocus.requestFocus();
+      return;
+    }
     setState(() => saving = true);
     final app = ApplicationEntity(pinned: widget.application.pinned);
     app.id = widget.application.id;
@@ -425,6 +481,7 @@ class _FormState extends State<_Form> {
 
   @override
   void dispose() {
+    programFocus.dispose();
     nameCtrl.dispose();
     descCtrl.dispose();
     pathCtrl.dispose();

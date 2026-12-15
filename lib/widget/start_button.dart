@@ -73,6 +73,7 @@ class ArcaneStartButton extends StatelessWidget {
             ? ArcaneMenu<_Launch>(
                 enabled: !busy || pending.cancellable,
                 tooltip: 'Launch options',
+                fill: Arcane.gold,
                 alignEnd: true,
                 width: 212,
                 padding: const EdgeInsets.symmetric(
@@ -179,6 +180,7 @@ class LaunchAction extends StatelessWidget {
         Flexible(
           child: Pressable(
             onPressed: onPressed,
+            fill: Arcane.gold,
             minHeight: 50,
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 24),
             child: ConstrainedBox(

@@ -4,7 +4,9 @@ import 'package:arcane_launcher/feature/service/service_manager.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/log_view.dart';
 import 'package:arcane_launcher/widget/service_tile.dart';
 import 'package:get_it/get_it.dart';
@@ -39,144 +41,169 @@ class _ServiceConsoleState extends State<ServiceConsole> {
   @override
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
-    final cs = theme.colorScheme;
     final server = widget.server;
     final path = selected.log(server);
     return LayoutBuilder(
       builder: (context, box) {
         final wide =
             box.maxWidth >= MediaQuery.textScalerOf(context).scale(895);
-        return Row(
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (wide)
-              SizedBox(
-                width: MediaQuery.textScalerOf(context).scale(306),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(right: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Console', style: theme.textTheme.headlineMedium),
-                      const SizedBox(height: 16),
-                      Text(
-                        server.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(server.details, style: theme.textTheme.bodySmall),
-                      const Hairline(height: 32),
-                      for (final kind in ServiceKind.values)
-                        Pressable(
-                          selected: selected == kind,
-                          tooltip: 'Show ${kind.title} logs',
-                          fill: selected == kind
-                              ? cs.primary.withValues(alpha: .12)
-                              : null,
-                          onPressed: () => _select(kind),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: ServiceControl(kind: kind, server: server),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+            if (wide || box.maxHeight > 460) const PageHeading('Console'),
             Expanded(
-              key: const ValueKey('logs'),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerLow,
-                  border: Border.all(color: cs.outlineVariant),
-                  borderRadius: Arcane.panelRadius,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (wide)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 16,
-                        ),
-                        child: Row(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (wide)
+                    SizedBox(
+                      width: MediaQuery.textScalerOf(context).scale(306),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(right: 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              '${selected.title} logs',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            if (path.isNotEmpty) ...[
-                              const SizedBox(width: 20),
-                              Expanded(
-                                child: ArcaneHint(
-                                  message: path,
-                                  child: Text(
-                                    path,
-                                    maxLines: 1,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    server.name,
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.end,
-                                    style: theme.textTheme.bodySmall,
+                                    style: Arcane.display(25),
                                   ),
-                                ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    server.details,
+                                    style: theme.textTheme.bodySmall.copyWith(
+                                      color: const Color(0xffc6d5e7),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ],
-                        ),
-                      )
-                    else ...[
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                        child: Row(
-                          children: [
-                            for (final kind in services)
-                              ArcaneSegment(
-                                kind.title,
+                            ),
+                            Container(
+                              height: 1,
+                              color: const Color(0x38ffffff),
+                              margin: const EdgeInsets.only(top: 7, bottom: 15),
+                            ),
+                            for (final kind in ServiceKind.values)
+                              SceneOption(
                                 selected: selected == kind,
-                                onSelect: () => _select(kind),
+                                tooltip: 'Show ${kind.title} logs',
+                                onTap: () => _select(kind),
+                                child: ServiceControl(
+                                  kind: kind,
+                                  server: server,
+                                  onArtwork: true,
+                                ),
                               ),
                           ],
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: ServiceControl(kind: selected, server: server),
-                      ),
-                    ],
-                    const Hairline(),
-                    // The same log state survives changing the window layout.
-                    Expanded(
-                      key: const ValueKey('streams'),
-                      child: IndexedStack(
-                        index: services.indexOf(selected),
-                        sizing: StackFit.expand,
+                    ),
+                  Expanded(
+                    key: const ValueKey('logs'),
+                    child: ArcaneCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final kind in services)
-                            if (visited.contains(kind))
-                              ExcludeFocus(
-                                excluding: kind != selected,
-                                child: TickerMode(
-                                  enabled: kind == selected,
-                                  child: _ServiceLog(
-                                    key: ValueKey((
-                                      server.id,
-                                      kind,
-                                      kind.log(server),
-                                    )),
-                                    server: server,
-                                    kind: kind,
+                          if (wide)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    '${selected.title} logs',
+                                    style: theme.textTheme.titleLarge,
                                   ),
-                                ),
-                              )
-                            else
-                              const SizedBox.shrink(),
+                                  if (path.isNotEmpty) ...[
+                                    const SizedBox(width: 20),
+                                    Expanded(
+                                      child: ArcaneHint(
+                                        message: path,
+                                        child: Text(
+                                          path,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.end,
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            )
+                          else ...[
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                              child: Row(
+                                children: [
+                                  for (final kind in services)
+                                    ArcaneSegment(
+                                      kind.title,
+                                      selected: selected == kind,
+                                      onSelect: () => _select(kind),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: ServiceControl(
+                                kind: selected,
+                                server: server,
+                              ),
+                            ),
+                          ],
+                          const Hairline(),
+                          // The same log state survives changing the window layout.
+                          Expanded(
+                            key: const ValueKey('streams'),
+                            child: IndexedStack(
+                              index: services.indexOf(selected),
+                              sizing: StackFit.expand,
+                              children: [
+                                for (final kind in services)
+                                  if (visited.contains(kind))
+                                    ExcludeFocus(
+                                      excluding: kind != selected,
+                                      child: TickerMode(
+                                        enabled: kind == selected,
+                                        child: _ServiceLog(
+                                          key: ValueKey((
+                                            server.id,
+                                            kind,
+                                            kind.log(server),
+                                          )),
+                                          server: server,
+                                          kind: kind,
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    const SizedBox.shrink(),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],

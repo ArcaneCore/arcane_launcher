@@ -45,9 +45,9 @@ bool FlutterWindow::OnCreate() {
     SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
     const bool system = (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
     const COLORREF background = system ? 0xffffffffu :
-        (*dark ? RGB(20, 28, 40) : RGB(251, 251, 250));
+        (*dark ? RGB(7, 15, 29) : RGB(251, 248, 241));
     const COLORREF text = system ? 0xffffffffu :
-        (*dark ? RGB(245, 246, 250) : RGB(23, 26, 33));
+        (*dark ? RGB(248, 246, 240) : RGB(37, 32, 27));
     constexpr DWORD kCaptionColor = 35;
     constexpr DWORD kTextColor = 36;
     DwmSetWindowAttribute(GetHandle(), kCaptionColor, &background,

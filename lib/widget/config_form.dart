@@ -19,9 +19,12 @@ class ConfigForm extends StatefulWidget {
     required this.document,
     required this.onSave,
     this.onEdited,
+    this.fileName,
+    this.path,
   });
 
   final VoidCallback? onEdited;
+  final String? fileName, path;
 
   final ConfigDocument document;
 
@@ -91,14 +94,19 @@ class _ConfigFormState extends State<ConfigForm> {
             final indexed =
                 widget.document.sections.length > 1 &&
                 box.maxWidth >= MediaQuery.textScalerOf(context).scale(855);
+            // Only shrink for a short file, never while filtering a large one.
+            final short = !indexed && widget.document.entries.length <= 8;
             return Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _toolbar(context, indexed),
-                const SizedBox(height: 16),
-                Expanded(
+                const Hairline(height: 28),
+                Flexible(
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    crossAxisAlignment: short
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.stretch,
                     children: [
                       if (indexed) ...[
                         SizedBox(
@@ -117,6 +125,7 @@ class _ConfigFormState extends State<ConfigForm> {
                                   'No matching settings',
                                 )
                               : ListView.builder(
+                                  shrinkWrap: short,
                                   controller: _scroll,
                                   itemCount: rows.length,
                                   itemBuilder: (context, index) {
@@ -166,8 +175,11 @@ class _ConfigFormState extends State<ConfigForm> {
           selected: selected,
           tooltip: label,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          border: selected
+              ? theme.colorScheme.primary.withValues(alpha: .35)
+              : null,
           fill: selected
-              ? theme.colorScheme.primary.withValues(alpha: .12)
+              ? theme.colorScheme.primary.withValues(alpha: .10)
               : null,
           onPressed: () => _filterRows(() => _section = item),
           child: Row(
@@ -200,10 +212,35 @@ class _ConfigFormState extends State<ConfigForm> {
 
   Widget _toolbar(BuildContext context, bool indexed) {
     final colorScheme = Arcane.of(context).colorScheme;
+    final file = widget.fileName;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= MediaQuery.textScalerOf(context).scale(960);
+    final location = ArcaneHint(
+      message: widget.path ?? '',
+      child: Row(
+        children: [
+          Icon(LucideIcons.fileText, size: 17, color: colorScheme.brass),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              file ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Arcane.of(context).textTheme.titleSmall,
+            ),
+          ),
+        ],
+      ),
+    );
     return Column(
       children: [
+        if (!wide && file != null) ...[location, const SizedBox(height: 10)],
         Row(
           children: [
+            if (wide && file != null) ...[
+              Expanded(child: location),
+              const SizedBox(width: 20),
+            ],
             Expanded(
               child: ArcaneInput(
                 controller: _search,
@@ -255,6 +292,7 @@ class _ConfigFormState extends State<ConfigForm> {
                     const SizedBox(width: 10),
                     ArcaneButton(
                       tone: ButtonTone.primary,
+                      tooltip: 'Ctrl+S',
                       onPressed: changed == 0 || _saving || _invalid.isNotEmpty
                           ? null
                           : _save,

@@ -19,20 +19,26 @@ class ArcaneSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
     final cs = theme.colorScheme;
-    final fill = value ? cs.primary : cs.surfaceContainerHighest;
+    final fill = value ? cs.primary : cs.field;
     final control = AnimatedContainer(
       duration: feedbackTime(context),
-      width: checkbox ? 17 : 35,
-      height: checkbox ? 17 : 21,
+      width: checkbox ? 18 : 38,
+      height: checkbox ? 18 : 22,
       padding: EdgeInsets.all(checkbox ? 0 : 2),
       decoration: BoxDecoration(
-        color: checkbox && !value ? ArcanePalette.transparent : fill,
+        color: onChanged == null ? cs.surfaceContainerHigh : fill,
         borderRadius: BorderRadius.circular(checkbox ? 4 : 12),
-        border: Border.all(color: checkbox && !value ? cs.outline : fill),
+        border: Border.all(
+          color: !value || onChanged == null ? cs.outline : fill,
+        ),
       ),
       child: checkbox
           ? value
-                ? Icon(LucideIcons.check, size: 14, color: cs.onPrimary)
+                ? Icon(
+                    LucideIcons.check,
+                    size: 14,
+                    color: onChanged == null ? cs.outline : cs.onPrimary,
+                  )
                 : null
           : AnimatedAlign(
               duration: feedbackTime(context),
@@ -41,9 +47,13 @@ class ArcaneSwitch extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: value ? cs.onPrimary : cs.onSurfaceVariant,
+                  color: onChanged == null
+                      ? cs.outline
+                      : value
+                      ? cs.onPrimary
+                      : cs.onSurfaceVariant,
                 ),
-                child: const SizedBox.square(dimension: 15),
+                child: const SizedBox.square(dimension: 16),
               ),
             ),
     );

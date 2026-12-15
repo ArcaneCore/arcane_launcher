@@ -68,52 +68,114 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
     };
     return ListView(
       children: [
-        PageHeading(
-          LauncherSection.instance.title(server),
-          subtitle: server.name,
-          action: ArcaneButton(
-            onPressed: () => showServerEditor(context, server: server),
-            icon: const Icon(LucideIcons.pencil, size: 16),
-            child: const Text('Edit instance'),
-          ),
-        ),
+        PageHeading(LauncherSection.instance.title(server)),
         LayoutBuilder(
           builder: (context, box) {
+            final name = ArcaneHint(
+              message: server.name,
+              child: Text(
+                server.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Arcane.display(26)
+                    .copyWith(color: Arcane.of(context).colorScheme.onSurface),
+              ),
+            );
+            final edit = ArcaneButton(
+              tone: supportsBuild(server)
+                  ? ButtonTone.secondary
+                  : ButtonTone.primary,
+              onPressed: () => showServerEditor(context, server: server),
+              icon: const Icon(LucideIcons.pencil, size: 16),
+              child: const Text('Edit instance'),
+            );
+            final mode = Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  server.local ? server.displayAdapter : 'Game client',
+                  style: Arcane.of(context).textTheme.titleMedium,
+                ),
+                ArcaneTag(
+                  label: server.displayMode,
+                  color: Arcane.of(context).colorScheme.primary,
+                ),
+                if (server.version.isNotEmpty)
+                  Text(
+                    server.version,
+                    style: Arcane.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            );
+            final identifiers = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (server.local && !server.hasSource)
+                  Text(
+                    'User-supplied installation',
+                    style: Arcane.of(context).textTheme.bodySmall,
+                  ),
+                DetailRow('Instance ID', '${server.id}', mono: true),
+                if (server.realmList.isNotEmpty)
+                  DetailRow('Realm', server.realmList, mono: true),
+                if (server.hasSource)
+                  DetailRow('Source policy', server.sourcePolicy),
+              ],
+            );
             final summary = ArcaneCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        server.local ? server.displayAdapter : 'Game client',
-                        style: Arcane.of(context).textTheme.titleLarge,
-                      ),
-                      ArcaneTag(
-                        label: server.displayMode,
-                        color: Arcane.of(context).colorScheme.primary,
-                      ),
-                      if (server.version.isNotEmpty)
-                        Text(
-                          server.version,
-                          style: Arcane.of(context).textTheme.bodySmall,
-                        ),
-                    ],
+                  LayoutBuilder(
+                    builder: (context, area) {
+                      final scale = MediaQuery.textScalerOf(context).scale(1);
+                      if (area.maxWidth >= scale * 910) {
+                        return Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  name,
+                                  const SizedBox(height: 10),
+                                  mode,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 24),
+                            Expanded(flex: 6, child: identifiers),
+                            const SizedBox(width: 24),
+                            edit,
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (area.maxWidth >= scale * 315)
+                            Row(
+                              children: [
+                                Expanded(child: name),
+                                const SizedBox(width: 12),
+                                edit,
+                              ],
+                            )
+                          else ...[
+                            name,
+                            const SizedBox(height: 10),
+                            edit,
+                          ],
+                          const SizedBox(height: 10),
+                          mode,
+                          const Hairline(height: 28),
+                          identifiers,
+                        ],
+                      );
+                    },
                   ),
-                  const SizedBox(height: 10),
-                  if (server.local && !server.hasSource)
-                    Text(
-                      'User-supplied installation',
-                      style: Arcane.of(context).textTheme.bodySmall,
-                    ),
-                  DetailRow('Instance ID', '${server.id}', mono: true),
-                  if (server.realmList.isNotEmpty)
-                    DetailRow('Realm', server.realmList, mono: true),
-                  if (server.hasSource)
-                    DetailRow('Source policy', server.sourcePolicy),
                   FutureBuilder<SourceEvidence>(
                     future: _evidence,
                     builder: (context, snapshot) {
@@ -160,21 +222,21 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
             );
           },
         ),
-        const SizedBox(height: 24),
-        SectionTitle(
-          'Paths',
-          action: ArcaneButton(
-            tone: ButtonTone.quiet,
-            icon: const Icon(LucideIcons.refreshCw, size: 16),
-            onPressed: () => setState(() => _evidence = _inspect()),
-            child: const Text('Recheck paths'),
-          ),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 18),
         ArcaneCard(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
           child: Column(
             children: [
+              SectionTitle(
+                'Paths',
+                action: ArcaneButton(
+                  tone: ButtonTone.quiet,
+                  icon: const Icon(LucideIcons.refreshCw, size: 16),
+                  onPressed: () => setState(() => _evidence = _inspect()),
+                  child: const Text('Recheck paths'),
+                ),
+              ),
+              const Hairline(height: 14),
               for (final (index, entry) in paths.entries.indexed) ...[
                 if (index != 0) const Hairline(),
                 _PathRow(
@@ -302,7 +364,7 @@ class _PathRowState extends State<_PathRow> {
                 width: 145 * scale,
                 child: Align(alignment: Alignment.centerLeft, child: tag),
               ),
-              if (empty) const SizedBox(width: 96) else actions,
+              if (empty) const SizedBox(width: 72) else actions,
             ],
           );
         },

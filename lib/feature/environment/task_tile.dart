@@ -27,6 +27,7 @@ Future<void> reviewInstall(
     context: context,
     builder: (context) => ReviewPanel(
       scrollable: true,
+      width: 680,
       title: Text('${task.operation} ${def.version}'),
       content: SizedBox(
         width: 550,
@@ -164,11 +165,12 @@ class _TaskTileState extends State<TaskTile> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
         Text(
           '${task.operation} · ${task.instanceName}',
-          style: theme.textTheme.titleMedium,
+          style: theme.textTheme.titleLarge,
         ),
+        const SizedBox(height: 5),
         CopyText(
           '#${task.id}  ·  ${task.instanceId}',
           style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
@@ -203,15 +205,17 @@ class _TaskTileState extends State<TaskTile> {
                 : 'Service files are unchanged. Check the log and retry.',
           ),
         ],
+        const SizedBox(height: 14),
         Wrap(
           spacing: 6,
+          runSpacing: 8,
           children: [
             ArcaneButton(
-              tone: ButtonTone.quiet,
               onPressed: () => showPanel<void>(
                 context: context,
                 builder: (context) => ReviewPanel(
                   scrollable: true,
+                  width: 760,
                   title: Text('${task.operation} · ${task.instanceName}'),
                   content: SizedBox(
                     width: 700,

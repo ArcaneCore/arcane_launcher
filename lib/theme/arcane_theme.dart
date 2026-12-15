@@ -11,20 +11,42 @@ class ArcanePalette {
   Brightness get brightness => dark ? Brightness.dark : Brightness.light;
   final Color primary;
   Color get onPrimary => dark ? black : white;
-  Color get surface => Color(dark ? 0xff1b2431 : 0xffffffff);
-  Color get surfaceContainerLowest => Color(dark ? 0xff0e141e : 0xfff6f6f5);
-  Color get surfaceContainerLow => Color(dark ? 0xff141c28 : 0xfffbfbfa);
-  Color get surfaceContainerHigh => Color(dark ? 0xff252f40 : 0xffeaebec);
-  Color get surfaceContainerHighest => Color(dark ? 0xff323e50 : 0xffdfe2e5);
-  Color get onSurface => Color(dark ? 0xfff5f6fa : 0xff171a21);
-  Color get onSurfaceVariant => Color(dark ? 0xffacb9cb : 0xff565d65);
-  Color get outline => Color(dark ? 0xff8d97a8 : 0xff687286);
-  Color get outlineVariant => Color(dark ? 0xff2b3544 : 0xffe2e3e4);
+  Color get surface => Color(dark ? 0xff122238 : 0xffffffff);
+  Color get surfaceContainerLowest => Color(dark ? 0xff071220 : 0xfff6f1e8);
+  Color get surfaceContainerLow => Color(dark ? 0xff0c1a2c : 0xfffbf8f1);
+  Color get surfaceContainerHigh => Color(dark ? 0xff1c3049 : 0xffefe6d8);
+  Color get surfaceContainerHighest => Color(dark ? 0xff30445e : 0xffe1d6c4);
+  Color get onSurface => Color(dark ? 0xfff8f6f0 : 0xff25201b);
+  Color get onSurfaceVariant => Color(dark ? 0xffb6c7da : 0xff62594e);
+  Color get outline => Color(dark ? 0xff8b9fb8 : 0xff817563);
+  Color get outlineVariant => Color(dark ? 0xff2c4059 : 0xffe4dace);
   Color get error => Color(dark ? 0xffff9591 : 0xffb0242a);
   Color get onError => dark ? black : white;
   Color get errorContainer =>
       Color.alphaBlend(error.withValues(alpha: .10), surface);
   Color get onErrorContainer => error;
+
+  Color get field => dark ? surfaceContainerLowest : surface;
+  Color get brass => dark ? Arcane.gold : const Color(0xff814915);
+  Color get edge => dark ? const Color(0x425e92bd) : const Color(0x48876435);
+  String get scene => dark ? 'asset/frost.png' : 'asset/gateway.png';
+
+  /// A quiet reading surface over the scene. Popovers must also work over text.
+  BoxDecoration plate({bool floating = false}) => BoxDecoration(
+    borderRadius: Arcane.panelRadius,
+    border: Border.all(color: floating ? Arcane.stroke(this) : edge),
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        (dark ? surface : surfaceContainerLow).withValues(
+          alpha: floating ? 1 : .965,
+        ),
+        surfaceContainerLowest.withValues(alpha: floating ? 1 : .93),
+      ],
+    ),
+    boxShadow: floating ? null : Arcane.shadow(this),
+  );
 
   static const black = Color(0xff000000);
   static const white = Color(0xffffffff);
@@ -43,6 +65,7 @@ class ArcanePalette {
   }
 
   static const accents = [
+    Color(0xff4877ed),
     Color(0xfff44336),
     Color(0xffe91e63),
     Color(0xff9c27b0),
@@ -69,9 +92,10 @@ class DesktopTheme {
   final ArcanePalette colorScheme;
   Brightness get brightness => colorScheme.brightness;
   late final textTheme = (
-    headlineMedium: _style(28, FontWeight.w700, tracking: -.6),
+    headlineMedium: Arcane.display(34).copyWith(color: colorScheme.onSurface),
     headlineSmall: _style(24, FontWeight.w700, tracking: -.4),
-    titleLarge: _style(18, FontWeight.w600, tracking: -.2),
+    titleLarge: Arcane.display(21)
+        .copyWith(color: colorScheme.onSurface, letterSpacing: -.34),
     titleMedium: _style(16, FontWeight.w600),
     titleSmall: _style(14, FontWeight.w600),
     bodyMedium: _style(14, FontWeight.w400),
@@ -115,7 +139,7 @@ class DesktopApp extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) {
-    final data = theme ?? Arcane.theme(const Color(0xff4877ed), dark: true);
+    final data = theme ?? Arcane.theme(Arcane.gold, dark: true);
     final cs = data.colorScheme;
     return CupertinoApp(
       title: title,
@@ -178,8 +202,14 @@ abstract final class Arcane {
     letterSpacing: -size * .035,
     color: ArcanePalette.white,
   );
+  static TextStyle pageTitle(Size size) => display(
+    size.height < 640 || size.width < 800
+        ? 29
+        : (size.width * .034).clamp(34.0, 52.0),
+  );
+  static double sceneInset(double width) => (width * .062).clamp(22.0, 108.0);
   static Color stroke(ArcanePalette cs) =>
-      Color.lerp(cs.outlineVariant, cs.onSurfaceVariant, .20)!;
+      Color.lerp(cs.outlineVariant, cs.onSurfaceVariant, .29)!;
   static double gutter(double width) => width < 600
       ? 16
       : width < 960
@@ -253,13 +283,15 @@ class ArcaneHint extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           constraints: const BoxConstraints(maxWidth: 380),
           decoration: BoxDecoration(
-            color: theme.colorScheme.onSurface,
+            color: theme.colorScheme.surfaceContainerLow,
+            boxShadow: Arcane.shadow(theme.colorScheme),
+            border: Border.all(color: Arcane.stroke(theme.colorScheme)),
             borderRadius: Arcane.controlRadius,
           ),
           child: Text(
             message,
             style: theme.textTheme.bodySmall.copyWith(
-              color: theme.colorScheme.surface,
+              color: theme.colorScheme.onSurface,
             ),
           ),
         ),
@@ -356,7 +388,12 @@ class _FeedbackHostState extends State<_FeedbackHost> {
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      color: error ? cs.error : cs.onSurface,
+                      color: cs.surfaceContainerLow,
+                      border: Border.all(
+                        color: error
+                            ? cs.error
+                            : cs.brass.withValues(alpha: .55),
+                      ),
                       borderRadius: Arcane.controlRadius,
                       boxShadow: Arcane.shadow(cs),
                     ),
@@ -364,7 +401,7 @@ class _FeedbackHostState extends State<_FeedbackHost> {
                       message!,
                       maxLines: 5,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: error ? cs.onError : cs.surface),
+                      style: TextStyle(color: error ? cs.error : cs.onSurface),
                     ),
                   ),
                 ),
@@ -374,4 +411,35 @@ class _FeedbackHostState extends State<_FeedbackHost> {
       ],
     );
   }
+}
+
+/// Angular A drawn on a 32-unit grid to stay sharp at desktop DPI scales.
+class ArcaneMark extends CustomPainter {
+  const ArcaneMark(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 32, size.height / 32);
+    final peak = Path()
+      ..moveTo(0, 29)
+      ..lineTo(14, 2)
+      ..lineTo(18, 2)
+      ..lineTo(32, 29)
+      ..lineTo(25, 29)
+      ..lineTo(16, 11)
+      ..lineTo(7, 29)
+      ..close();
+    final shard = Path()
+      ..moveTo(11, 29)
+      ..lineTo(16, 19)
+      ..lineTo(21, 29)
+      ..lineTo(16, 26)
+      ..close();
+    canvas.drawPath(peak, Paint()..color = color);
+    canvas.drawPath(shard, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(ArcaneMark oldDelegate) => color != oldDelegate.color;
 }

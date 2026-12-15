@@ -1,55 +1,64 @@
 import 'package:arcane_launcher/theme/arcane_theme.dart';
+import 'package:arcane_launcher/widget/controls.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Shared header for desktop management pages. Actions move below the title
-/// when there is no room for a toolbar.
+/// Common title position for every destination in the landscape.
 class PageHeading extends StatelessWidget {
-  const PageHeading(this.title, {super.key, this.subtitle, this.action});
+  const PageHeading(this.title, {super.key});
   final String title;
-  final String? subtitle;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Arcane.of(context);
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: theme.textTheme.headlineMedium),
-        if (subtitle != null) ...[
-          const SizedBox(height: Arcane.space4),
-          Text(
-            subtitle!,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-          ),
-        ],
-      ],
-    );
+    final size = MediaQuery.sizeOf(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: Arcane.space24),
-      child: LayoutBuilder(
-        builder: (context, bounds) {
-          if (action == null) return heading;
-          if (bounds.maxWidth < MediaQuery.textScalerOf(context).scale(580)) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                heading,
-                const SizedBox(height: Arcane.space8),
-                action!,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: heading),
-              const SizedBox(width: 16),
-              action!,
-            ],
-          );
-        },
+      padding: EdgeInsets.only(
+        bottom: size.height < 640 || size.width < 800 ? 12 : 26,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(title, style: Arcane.pageTitle(size)),
+      ),
+    );
+  }
+}
+
+/// Section navigation sits on the painted scene in both appearances.
+class SceneOption extends StatelessWidget {
+  const SceneOption({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.selected,
+    this.tooltip,
+  });
+  final Widget child;
+  final bool? selected;
+  final String? tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = selected == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Pressable(
+        onPressed: onTap,
+        selected: selected,
+        tooltip: tooltip,
+        fill: active ? const Color(0x22ffd590) : const Color(0x33071020),
+        border: active ? const Color(0x85ffd590) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: IconTheme.merge(
+          data: IconThemeData(
+            color: active ? Arcane.gold : const Color(0xffc1d1e2),
+            size: 18,
+          ),
+          child: DefaultTextStyle(
+            style: Arcane.of(context).textTheme.titleMedium
+                .copyWith(color: active ? Arcane.gold : Arcane.imageInk),
+            child: child,
+          ),
+        ),
       ),
     );
   }
@@ -107,6 +116,7 @@ class DetailRow extends StatelessWidget {
           final scale = MediaQuery.textScalerOf(context).scale(1);
           if (box.maxWidth < 460 * scale) {
             return Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [title, const SizedBox(height: 4), content],
             );
@@ -145,12 +155,12 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 28, color: theme.colorScheme.outline),
+            Icon(icon, size: 26, color: theme.colorScheme.brass),
             const SizedBox(height: 10),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleSmall,
+              style: theme.textTheme.titleLarge,
             ),
             if (message != null) ...[
               const SizedBox(height: 6),
@@ -181,6 +191,7 @@ class Notice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .08),
+        border: Border.all(color: color.withValues(alpha: .26)),
         borderRadius: Arcane.controlRadius,
       ),
       child: Row(

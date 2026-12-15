@@ -106,7 +106,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
           ),
         Expanded(
           child: ColoredBox(
-            color: cs.surfaceContainerLow,
+            color: cs.field.withValues(alpha: .46),
             child: SizedBox.expand(
               child: lines.isEmpty
                   ? EmptyState(
@@ -121,7 +121,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                         return false;
                       },
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         child: CopyRegion(
                           child: CupertinoScrollbar(
                             controller: _scroll,
@@ -142,6 +142,8 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                                   final line = lines[lines.length - 1 - index];
                                   final stamp = _clock.firstMatch(line);
                                   final style = Arcane.code.copyWith(
+                                    fontSize: 14,
+                                    height: 1.65,
                                     color: line.contains('[ERROR]')
                                         ? cs.error
                                         : cs.onSurface,
@@ -155,7 +157,10 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
                                         TextSpan(
                                           text: stamp[0],
                                           style: TextStyle(
-                                            color: cs.onSurfaceVariant,
+                                            color: cs.brass,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                         ),
                                         TextSpan(
@@ -177,7 +182,7 @@ class _ArcaneLogViewState extends State<ArcaneLogView>
         ),
         const Hairline(),
         Padding(
-          padding: const EdgeInsets.only(left: 16, right: 8),
+          padding: const EdgeInsets.fromLTRB(18, 4, 10, 4),
           child: Row(
             children: [
               Icon(

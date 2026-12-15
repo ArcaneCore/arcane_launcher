@@ -16,6 +16,7 @@ import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
@@ -70,7 +71,7 @@ class _LauncherShellState extends State<LauncherShell> {
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Close activity',
-      barrierColor: ArcanePalette.black.withValues(alpha: .38),
+      barrierColor: const Color(0x77040b16),
       transitionDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 180),
@@ -81,13 +82,15 @@ class _LauncherShellState extends State<LauncherShell> {
         },
         child: Focus(
           autofocus: true,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: ActivityPanel(
-              onOpen: () {
-                _activityOpen = false;
-                _go(LauncherSection.home);
-              },
+          child: PanelBackdrop(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: ActivityPanel(
+                onOpen: () {
+                  _activityOpen = false;
+                  _go(LauncherSection.home);
+                },
+              ),
             ),
           ),
         ),
@@ -139,7 +142,9 @@ class _LauncherShellState extends State<LauncherShell> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (current == LauncherSection.home) const LaunchArtwork(),
+              RepaintBoundary(
+                child: LaunchArtwork(reading: current != LauncherSection.home),
+              ),
               Column(
                 children: [
                   _Navigation(
@@ -148,7 +153,6 @@ class _LauncherShellState extends State<LauncherShell> {
                     onSelect: _go,
                     openActivity: _activity,
                   ),
-                  if (current != LauncherSection.home) const Hairline(),
                   const PortableNotice(),
                   Expanded(child: _workspace(server, current)),
                 ],
@@ -163,8 +167,10 @@ class _LauncherShellState extends State<LauncherShell> {
   Widget _workspace(ServerEntity server, LauncherSection current) {
     return LayoutBuilder(
       builder: (context, bounds) {
-        final gap = Arcane.gutter(bounds.maxWidth);
-        final vertical = bounds.maxHeight < 720 ? 16.0 : gap;
+        final gap = bounds.maxWidth < 1050
+            ? Arcane.gutter(bounds.maxWidth)
+            : Arcane.sceneInset(bounds.maxWidth);
+        final vertical = (bounds.maxHeight * .065 - 18).clamp(10.0, 60.0);
         return IndexedStack(
           index: current.index,
           sizing: StackFit.expand,
@@ -194,11 +200,7 @@ class _LauncherShellState extends State<LauncherShell> {
                           constraints: BoxConstraints(
                             maxWidth: page == LauncherSection.home
                                 ? double.infinity
-                                : page == LauncherSection.console
-                                ? double.infinity
-                                : page == LauncherSection.settings
-                                ? 1020
-                                : 1100,
+                                : 1440,
                           ),
                           child: _page(page, server),
                         ),
@@ -249,16 +251,15 @@ class _Navigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
-    final cs = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     final width = MediaQuery.sizeOf(context).width;
     final home = current == LauncherSection.home;
     final full = width >= scale * 1000;
     final compact = width < 720 || width < scale * 540;
-    final ink = home ? ArcanePalette.white : cs.onSurface;
-    final muted = home ? const Color(0xffd8e1ec) : cs.onSurfaceVariant;
-    final active = home ? Arcane.gold : cs.primary;
+    const ink = ArcanePalette.white;
+    const muted = Color(0xffd8e1ec);
+    const active = Arcane.gold;
     Widget tab(LauncherSection section) {
       final selected = section == current;
       final title = section.title(server);
@@ -305,7 +306,7 @@ class _Navigation extends StatelessWidget {
     }
 
     return ColoredBox(
-      color: home ? ArcanePalette.transparent : cs.surfaceContainerLow,
+      color: ArcanePalette.transparent,
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 8 : 28,
@@ -316,7 +317,7 @@ class _Navigation extends StatelessWidget {
             if (!compact) ...[
               CustomPaint(
                 size: const Size.square(28),
-                painter: _ArcaneMark(home || dark ? Arcane.gold : cs.onSurface),
+                painter: const ArcaneMark(Arcane.gold),
               ),
               const SizedBox(width: 10),
               Text(
@@ -348,8 +349,8 @@ class _Navigation extends StatelessWidget {
                         child: Pressable(
                           tooltip: 'Switch instance  ·  Ctrl+I',
                           onPressed: () => pickInstance(context),
-                          border: cs.outlineVariant,
-                          fill: cs.surface,
+                          border: const Color(0x50ffffff),
+                          fill: const Color(0x99071020),
                           minHeight: 36,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -372,11 +373,17 @@ class _Navigation extends StatelessWidget {
                                       : server.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelLarge,
+                                  style: theme.textTheme.labelLarge.copyWith(
+                                    color: ink,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 5),
-                              const Icon(LucideIcons.chevronsUpDown, size: 14),
+                              const Icon(
+                                LucideIcons.chevronsUpDown,
+                                size: 14,
+                                color: muted,
+                              ),
                             ],
                           ),
                         ),
@@ -386,11 +393,17 @@ class _Navigation extends StatelessWidget {
             if (!home)
               ArcaneIconButton(
                 tooltip: 'Add instance  ·  Ctrl+N',
+                ink: muted,
                 icon: const Icon(LucideIcons.plus),
                 onPressed: () => showServerEditor(context),
               ),
             if (!home && !compact)
-              const SizedBox(height: 22, child: Hairline.vertical(width: 16)),
+              Container(
+                height: 22,
+                width: 1,
+                margin: const EdgeInsets.symmetric(horizontal: 7),
+                color: const Color(0x44ffffff),
+              ),
             SignalBuilder(
               builder: (context) {
                 final count =
@@ -454,35 +467,4 @@ class _Navigation extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Angular A drawn on a 32-unit grid to stay sharp at desktop DPI scales.
-class _ArcaneMark extends CustomPainter {
-  const _ArcaneMark(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 32, size.height / 32);
-    final peak = Path()
-      ..moveTo(0, 29)
-      ..lineTo(14, 2)
-      ..lineTo(18, 2)
-      ..lineTo(32, 29)
-      ..lineTo(25, 29)
-      ..lineTo(16, 11)
-      ..lineTo(7, 29)
-      ..close();
-    final shard = Path()
-      ..moveTo(11, 29)
-      ..lineTo(16, 19)
-      ..lineTo(21, 29)
-      ..lineTo(16, 26)
-      ..close();
-    canvas.drawPath(peak, Paint()..color = color);
-    canvas.drawPath(shard, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_ArcaneMark oldDelegate) => color != oldDelegate.color;
 }

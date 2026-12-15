@@ -27,15 +27,19 @@ class ActivityPanel extends StatelessWidget {
     final servers = GetIt.instance<ServerViewModel>();
     final theme = Arcane.of(context);
     return SizedBox(
-      width: 424,
-      child: ColoredBox(
-        color: theme.colorScheme.surface,
+      width: 456,
+      child: DecoratedBox(
+        decoration: theme.colorScheme
+            .plate(floating: true)
+            .copyWith(
+              borderRadius: BorderRadius.zero,
+              border: Border(left: BorderSide(color: theme.colorScheme.edge)),
+            ),
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const PanelHeading(Text('Activity')),
-              const Hairline(),
               Expanded(
                 child: SignalBuilder(
                   builder: (context) {
@@ -60,7 +64,8 @@ class ActivityPanel extends StatelessWidget {
                     }
                     return ListView.separated(
                       itemCount: entries.length,
-                      separatorBuilder: (_, _) => const Hairline(),
+                      separatorBuilder: (_, _) =>
+                          const Hairline(indent: 22, endIndent: 22),
                       itemBuilder: (context, index) {
                         final item = entries[index];
                         if (item is String) {
@@ -110,7 +115,7 @@ class ActivityPanel extends StatelessWidget {
                         };
                         return Padding(
                           padding: const EdgeInsets.symmetric(
-                            vertical: 16,
+                            vertical: 22,
                             horizontal: 22,
                           ),
                           child: Column(
@@ -125,26 +130,25 @@ class ActivityPanel extends StatelessWidget {
                                       icon: icon,
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
+                                  const Spacer(),
                                   _Elapsed(
                                     key: ValueKey(entry.id),
                                     entry: entry,
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 14),
                               Text(
                                 entry.action,
-                                style: theme.textTheme.titleMedium,
+                                style: theme.textTheme.titleLarge,
                               ),
+                              const SizedBox(height: 5),
                               if (entry.status != ActivityStatus.succeeded)
                                 Text(entry.step),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 16),
                               Text(
                                 entry.instanceName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: theme.textTheme.titleSmall,
                               ),
                               CopyText(
                                 '#${entry.id}  ·  ${entry.instanceId}',
@@ -152,12 +156,13 @@ class ActivityPanel extends StatelessWidget {
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
+                              const SizedBox(height: 14),
                               Wrap(
                                 spacing: 8,
+                                runSpacing: 8,
                                 children: [
                                   if (target != null)
                                     ArcaneButton(
-                                      tone: ButtonTone.quiet,
                                       onPressed: () async {
                                         if (!target.active &&
                                             !await runAction(
@@ -231,7 +236,8 @@ class _ElapsedState extends State<_Elapsed> {
     final elapsed = widget.entry.elapsed;
     return Text(
       "${elapsed.inMinutes}m ${elapsed.inSeconds % 60}s",
-      style: Arcane.of(context).textTheme.bodySmall,
+      style: Arcane.of(context).textTheme.bodySmall
+          .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
     );
   }
 }

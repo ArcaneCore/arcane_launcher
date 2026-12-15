@@ -11,11 +11,12 @@ class ArcaneTag extends StatelessWidget {
     final ink = color ?? theme.colorScheme.onSurfaceVariant;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: ink.withValues(alpha: .10),
+        color: ink.withValues(alpha: .07),
+        border: Border.all(color: ink.withValues(alpha: .19)),
         borderRadius: BorderRadius.circular(Arcane.radiusTag),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -55,7 +55,7 @@ class _PickerState extends State<_Picker> {
             children: [
               const PanelHeading(Text('Switch instance')),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
                 child: ArcaneInput(
                   placeholder: 'Search instances',
                   icon: LucideIcons.search,
@@ -90,7 +90,7 @@ class _PickerState extends State<_Picker> {
                         return ActionRow(
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 6,
+                            vertical: 11,
                           ),
                           selected: server.active,
 
@@ -110,7 +110,10 @@ class _PickerState extends State<_Picker> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: server.active
-                              ? const Icon(LucideIcons.check)
+                              ? Icon(
+                                  LucideIcons.check,
+                                  color: Arcane.of(context).colorScheme.primary,
+                                )
                               : null,
                           onTap: () => Navigator.pop(context, server),
                         );

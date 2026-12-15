@@ -18,11 +18,17 @@ Future<bool> runAction(
         builder: (context) => ReviewPanel(
           icon: Icon(
             LucideIcons.circleAlert,
-            color: Arcane.of(context).colorScheme.error,
+            color: const Color(0xffffac9e),
             size: 30,
           ),
           title: const Text('Action could not be completed'),
-          content: SingleChildScrollView(child: CopyText(error.toString())),
+          content: SingleChildScrollView(
+            child: CopyText(switch (error) {
+              FormatException(:final message) => message,
+              StateError(:final message) => message,
+              _ => error.toString(),
+            }),
+          ),
           actions: [
             ArcaneButton(
               tone: ButtonTone.quiet,

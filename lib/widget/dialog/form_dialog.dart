@@ -34,11 +34,12 @@ class ArcaneFormDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               PanelHeading(Text(title)),
-              const Hairline(),
               Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
-                  child: child,
+                child: CupertinoScrollbar(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 15),
+                    child: child,
+                  ),
                 ),
               ),
               PanelActions([

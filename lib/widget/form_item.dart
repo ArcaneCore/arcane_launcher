@@ -17,7 +17,7 @@ class ArcaneFormItem extends StatelessWidget {
     final input = Semantics(label: label, child: child);
     final title = Text(label, style: Arcane.of(context).textTheme.titleSmall);
     return Padding(
-      padding: const EdgeInsets.only(bottom: Arcane.space16),
+      padding: const EdgeInsets.only(bottom: 13),
       child: LayoutBuilder(
         builder: (context, box) {
           if (stacked ||

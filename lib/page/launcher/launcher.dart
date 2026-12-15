@@ -16,9 +16,10 @@ import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
 
-/// Render the scene behind the entire Home route, including its navigation.
+/// Keep the scene fixed as pages change. Shade the reading area below the title.
 class LaunchArtwork extends StatelessWidget {
-  const LaunchArtwork({super.key});
+  const LaunchArtwork({super.key, this.reading = false});
+  final bool reading;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +71,22 @@ class LaunchArtwork extends StatelessWidget {
             ),
           ),
         ),
+        if (reading)
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, .14, .56, 1],
+                colors: [
+                  Color(0x5007101e),
+                  Color(0x2607101e),
+                  Color(0x8007101e),
+                  Color(0x3807101e),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -88,7 +105,7 @@ class LauncherPage extends StatelessWidget {
       builder: (context, box) {
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
         final compact = box.maxWidth < 800 * scale;
-        final inset = (box.maxWidth * .062).clamp(22.0, 108.0);
+        final inset = Arcane.sceneInset(box.maxWidth);
         final short = box.maxHeight < 590 * scale;
         final large = (box.maxWidth * .061).clamp(56.0, 94.0);
         final size = compact

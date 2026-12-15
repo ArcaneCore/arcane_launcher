@@ -23,11 +23,7 @@ class ArcaneCard extends StatelessWidget {
       child: SizedBox(
         width: width,
         child: Container(
-          decoration: BoxDecoration(
-            color: cs.surface,
-            border: Border.all(color: cs.outlineVariant),
-            borderRadius: Arcane.panelRadius,
-          ),
+          decoration: cs.plate(),
           clipBehavior: Clip.antiAlias,
           child: Padding(padding: padding, child: child),
         ),

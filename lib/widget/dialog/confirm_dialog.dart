@@ -10,9 +10,10 @@ class ArcaneConfirmDialog extends StatelessWidget {
     required this.title,
     required this.content,
     required this.onConfirm,
+    required this.confirmLabel,
   });
 
-  final String title;
+  final String title, confirmLabel;
   final String content;
   final Future<void> Function() onConfirm;
 
@@ -25,7 +26,6 @@ class ArcaneConfirmDialog extends StatelessWidget {
 
       actions: [
         ArcaneButton(
-          tone: ButtonTone.quiet,
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
@@ -36,7 +36,7 @@ class ArcaneConfirmDialog extends StatelessWidget {
             final ok = await runAction(context, onConfirm);
             if (ok && context.mounted) Navigator.of(context).pop();
           },
-          child: const Text('Confirm'),
+          child: Text(confirmLabel),
         ),
       ],
     );

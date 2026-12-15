@@ -73,31 +73,41 @@ class ServersPage extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ActionRow(
-              leading: Icon(
-                LucideIcons.folderPlus,
-                color: Arcane.of(context).colorScheme.primary,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ArcaneButton(
+                    tone: ButtonTone.primary,
+                    icon: const Icon(LucideIcons.plus),
+                    onPressed: () => showServerEditor(context),
+                    child: const Text('Add instance'),
+                  ),
+                  if (!vm.repository.migrated)
+                    ArcaneButton(
+                      tone: ButtonTone.quiet,
+                      icon: const Icon(LucideIcons.fileInput),
+                      onPressed: () => showMigration(context),
+                      child: const Text('Import legacy settings'),
+                    ),
+                ],
               ),
-              trailing: const Icon(LucideIcons.chevronRight, size: 16),
-              title: const Text('Add instance'),
-              subtitle: const Text(
-                'Import an existing directory or add a client manually',
-              ),
-              onTap: () => showServerEditor(context),
             ),
-            if (!vm.repository.migrated)
-              ActionRow(
-                leading: const Icon(LucideIcons.fileInput),
-                trailing: const Icon(LucideIcons.chevronRight, size: 16),
-                title: const Text('Import legacy settings'),
-                subtitle: const Text(
-                  'Select the folder containing servers.yaml or applications.yaml',
-                ),
-                onTap: () => showMigration(context),
+            const SizedBox(height: 14),
+            if (instances.isEmpty)
+              const EmptyState(
+                LucideIcons.layers,
+                'No instances registered',
+                message:
+                    'Import an existing directory or add a client manually.',
               ),
             for (final s in instances) ...[
-              const Hairline(indent: 18, endIndent: 18),
+              const SizedBox(height: 6),
               ActionRow(
+                selected: s.active,
                 leading: Icon(
                   s.active ? LucideIcons.circleCheck : LucideIcons.server,
                   color: s.active
@@ -132,6 +142,7 @@ class ServersPage extends StatelessWidget {
                     context: context,
                     builder: (context) => ArcaneConfirmDialog(
                       title: 'Unregister ${s.name}?',
+                      confirmLabel: 'Unregister',
                       content: 'Only the registration will be removed. Programs, source, databases, backups, external files and the saved profile will be kept.',
                       onConfirm: () => vm.destroy(s),
                     ),
@@ -172,6 +183,8 @@ class _ServerFormState extends State<_ServerForm> {
   final controllers = <String, TextEditingController>{};
   final selected = <String, String>{};
   final _target = GlobalKey();
+  final _nameFocus = FocusNode();
+  bool _missingName = false;
   late ServerEntity draft;
   late bool expanded;
   bool scanning = false;
@@ -211,6 +224,7 @@ class _ServerFormState extends State<_ServerForm> {
 
   @override
   void dispose() {
+    _nameFocus.dispose();
     debounce?.cancel();
     for (final ctrl in controllers.values) {
       ctrl.dispose();
@@ -227,7 +241,7 @@ class _ServerFormState extends State<_ServerForm> {
       title: widget.server.id == null
           ? 'Add instance'
           : 'Edit ${widget.server.name}',
-      width: 680,
+      width: 736,
       onSave: scanning || saving || error != null ? null : _save,
       action: widget.server.id == null && value('root').isNotEmpty
           ? 'Confirm import'
@@ -236,40 +250,53 @@ class _ServerFormState extends State<_ServerForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, box) {
-              final name = _field('name', 'Name', stacked: true);
-              final version = _field('version', 'Version', stacked: true);
-              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(420)) {
-                return Column(children: [name, version]);
-              }
-              return Row(
-                children: [
-                  Expanded(flex: 2, child: name),
-                  const SizedBox(width: 16),
-                  Expanded(child: version),
-                ],
-              );
-            },
+          _pair(
+            _field('name', 'Name', stacked: true),
+            _field('version', 'Version', stacked: true),
+            left: 2,
           ),
           _field('description', 'Description', stacked: true),
           const Hairline(height: 12),
           ArcaneSwitch(
             title: Text(
               'Local services',
-              style: Arcane.of(context).textTheme.titleMedium,
+              style: Arcane.of(context).textTheme.titleLarge,
             ),
             value: draft.local,
             onChanged: scanning ? null : (v) => setState(() => draft.local = v),
           ),
           const SizedBox(height: 10),
           if (draft.local)
-            _field('root', 'Server Directory', directory: true, scan: true),
-          _field('clientDir', 'Client Directory', directory: true, scan: true),
+            _pair(
+              _field(
+                'root',
+                'Server Directory',
+                directory: true,
+                scan: true,
+                stacked: true,
+              ),
+              _field(
+                'clientDir',
+                'Client Directory',
+                directory: true,
+                scan: true,
+                stacked: true,
+              ),
+            )
+          else
+            _field(
+              'clientDir',
+              'Client Directory',
+              directory: true,
+              scan: true,
+              stacked: true,
+            ),
           if (scanning)
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
-              child: CupertinoActivityIndicator(),
+              child: CupertinoActivityIndicator(
+                color: Arcane.of(context).colorScheme.brass,
+              ),
             ),
           if (error != null) Notice(error!, error: true),
           if (draft.local && value('root').isNotEmpty) ...[
@@ -306,9 +333,14 @@ class _ServerFormState extends State<_ServerForm> {
                   if (source != null)
                     for (final module in source.modules.entries)
                       '${module.key} · ${module.value}',
-                  if (draft.mysqlPort != null) 'MySQL · ${draft.mysqlPort}',
-                  if (draft.authPort != null) 'Auth · ${draft.authPort}',
-                  if (draft.worldPort != null) 'World · ${draft.worldPort}',
+                  if (draft.mysqlPort != null ||
+                      draft.authPort != null ||
+                      draft.worldPort != null)
+                    [
+                      if (draft.mysqlPort != null) 'MySQL · ${draft.mysqlPort}',
+                      if (draft.authPort != null) 'Auth · ${draft.authPort}',
+                      if (draft.worldPort != null) 'World · ${draft.worldPort}',
+                    ].join('    '),
                 ].join('\n'),
                 style: Arcane.code,
               ),
@@ -339,14 +371,19 @@ class _ServerFormState extends State<_ServerForm> {
           for (final warning in preview?.warnings ?? <String>[])
             Align(alignment: Alignment.centerLeft, child: Notice(warning)),
           if (draft.local) ...[
-            const Hairline(height: 16),
-            ActionRow(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                expanded: expanded,
+                child: ArcaneButton(
+                  tone: ButtonTone.quiet,
+                  icon: Icon(
+                    expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  ),
+                  child: const Text('Advanced'),
+                  onPressed: () => setState(() => expanded = !expanded),
+                ),
               ),
-              title: const Text('Advanced'),
-              onTap: () => setState(() => expanded = !expanded),
             ),
             if (expanded) ...[
               Text(
@@ -354,9 +391,23 @@ class _ServerFormState extends State<_ServerForm> {
                 style: Arcane.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 14),
-              _field('mysqlPort', 'MySQL port'),
-              _field('authPort', 'Auth port'),
-              _field('worldPort', 'World port'),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final ports = [
+                    _field('mysqlPort', 'MySQL port', stacked: true),
+                    _field('authPort', 'Auth port', stacked: true),
+                    _field('worldPort', 'World port', stacked: true),
+                  ];
+                  if (box.maxWidth <
+                      MediaQuery.textScalerOf(context).scale(465)) {
+                    return Column(children: ports);
+                  }
+                  return Row(
+                    spacing: 16,
+                    children: [for (final port in ports) Expanded(child: port)],
+                  );
+                },
+              ),
               for (final key in labels.keys.where((k) => k != 'client_path'))
                 _field(
                   key,
@@ -367,10 +418,18 @@ class _ServerFormState extends State<_ServerForm> {
             ],
           ],
           const Hairline(height: 24),
-          Text('Game client', style: Arcane.of(context).textTheme.titleMedium),
+          Text('Game client', style: Arcane.of(context).textTheme.titleLarge),
           const SizedBox(height: 14),
-          _field('realm', 'Realm List'),
-          _field('client_path', 'Client Executable', file: true),
+          _pair(
+            _field('realm', 'Realm List', stacked: true),
+            _field(
+              'client_path',
+              'Client Executable',
+              file: true,
+              stacked: true,
+            ),
+            right: 2,
+          ),
           ArcaneSwitch(
             checkbox: true,
             title: const Text(
@@ -391,6 +450,23 @@ class _ServerFormState extends State<_ServerForm> {
     );
   }
 
+  Widget _pair(Widget first, Widget second, {int left = 1, int right = 1}) =>
+      LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxWidth < MediaQuery.textScalerOf(context).scale(560)) {
+            return Column(children: [first, second]);
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: left, child: first),
+              const SizedBox(width: 16),
+              Expanded(flex: right, child: second),
+            ],
+          );
+        },
+      );
+
   Widget _field(
     String key,
     String label, {
@@ -410,8 +486,23 @@ class _ServerFormState extends State<_ServerForm> {
       label: external ? '$label · External' : label,
       child: ArcaneInput(
         controller: ctrl,
+        placeholder: key == 'description' || key == 'version'
+            ? 'Optional'
+            : null,
         autofocus: key == widget.focus.field,
-        onChanged: scan ? (_) => _schedule(key) : null,
+        focusNode: key == 'name' ? _nameFocus : null,
+        errorText: key == 'name' && _missingName && ctrl.text.trim().isEmpty
+            ? 'Enter an instance name.'
+            : null,
+        onChanged: scan
+            ? (_) => _schedule(key)
+            : key == 'name'
+            ? (text) {
+                if (_missingName && text.trim().isNotEmpty) {
+                  setState(() => _missingName = false);
+                }
+              }
+            : null,
         trailing: !directory && !file && options.length <= 1
             ? null
             : Row(
@@ -559,7 +650,7 @@ class _ServerFormState extends State<_ServerForm> {
           if (mounted && request == generation) {
             setState(() {
               scanning = false;
-              error = e.toString();
+              error = e is StateError ? e.message : e.toString();
             });
           }
         }
@@ -569,10 +660,14 @@ class _ServerFormState extends State<_ServerForm> {
 
   Future<void> _save() async {
     if (scanning || saving || error != null) return;
+    if (value('name').isEmpty) {
+      setState(() => _missingName = true);
+      _nameFocus.requestFocus();
+      return;
+    }
     setState(() => saving = true);
     var committed = false;
     final saved = await runAction(context, () async {
-      if (value('name').isEmpty) throw StateError('Enter an instance name.');
       final server = draft.copyWith(
         root: vm.repository.paths.resolve(value('root')),
         name: value('name'),
