@@ -265,42 +265,6 @@ class Hairline extends StatelessWidget {
   );
 }
 
-class ArcaneHint extends StatelessWidget {
-  const ArcaneHint({super.key, required this.message, required this.child});
-  final String message;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    if (message.isEmpty) return child;
-    final theme = Arcane.of(context);
-    return RawTooltip(
-      hoverDelay: const Duration(milliseconds: 420),
-      ignorePointer: true,
-      semanticsTooltip: message,
-      tooltipBuilder: (context, animation) => FadeTransition(
-        opacity: animation,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          constraints: const BoxConstraints(maxWidth: 380),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLow,
-            boxShadow: Arcane.shadow(theme.colorScheme),
-            border: Border.all(color: Arcane.stroke(theme.colorScheme)),
-            borderRadius: Arcane.controlRadius,
-          ),
-          child: Text(
-            message,
-            style: theme.textTheme.bodySmall.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
-      ),
-      child: child,
-    );
-  }
-}
-
 class CopyRegion extends StatelessWidget {
   const CopyRegion({super.key, required this.child});
   final Widget child;

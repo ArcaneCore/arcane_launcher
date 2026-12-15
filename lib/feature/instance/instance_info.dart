@@ -112,15 +112,12 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
         ),
         LayoutBuilder(
           builder: (context, box) {
-            final name = ArcaneHint(
-              message: server.name,
-              child: Text(
-                server.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Arcane.display(26)
-                    .copyWith(color: Arcane.of(context).colorScheme.onSurface),
-              ),
+            final name = Text(
+              server.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Arcane.display(26)
+                  .copyWith(color: Arcane.of(context).colorScheme.onSurface),
             );
             final edit = ArcaneButton(
               tone: supportsBuild(server)
@@ -350,21 +347,18 @@ class _PathRowState extends State<_PathRow> {
     );
     final file = expanded
         ? CopyText(path, style: Arcane.code)
-        : ArcaneHint(
-            message: path,
-            child: Text(
-              path,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
-            ),
+        : Text(
+            path,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Arcane.code.copyWith(color: cs.onSurfaceVariant),
           );
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!empty) ...[
           ArcaneIconButton(
-            tooltip: expanded ? 'Collapse path' : 'Expand path',
+            semanticLabel: expanded ? 'Collapse path' : 'Expand path',
             onPressed: () => setState(() => expanded = !expanded),
             icon: Icon(
               expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
@@ -372,7 +366,7 @@ class _PathRowState extends State<_PathRow> {
             ),
           ),
           ArcaneIconButton(
-            tooltip: 'Copy ${widget.label}',
+            semanticLabel: 'Copy ${widget.label}',
             icon: const Icon(LucideIcons.copy, size: 16),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: path));

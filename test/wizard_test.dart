@@ -7,12 +7,12 @@ import 'package:arcane_launcher/feature/installation/installation_manager.dart';
 import 'package:arcane_launcher/feature/version/candidate.dart';
 import 'package:arcane_launcher/feature/installation/wizard.dart';
 import 'package:arcane_launcher/feature/installation/wizard_layout.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:archive/archive.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -45,7 +45,9 @@ void main() {
     'full-window source wizard, themes, keyboard, preflight and minimum window',
     (tester) async {
       await app.open(tester, size: const Size(1280, 720));
-      await shortcut(tester, LogicalKeyboardKey.keyN);
+      await openSection(tester, LauncherSection.settings);
+      await tester.tap(byLabel('Add instance'));
+      await tester.pumpAndSettle();
       await app.capture(tester, 'setup');
       await tap(tester, 'Install from source');
       expect(find.byType(DesktopPanel), findsNothing);
@@ -67,14 +69,14 @@ void main() {
       await tap(tester, 'Check environment');
       expect(find.textContaining('3306 is in use'), findsOneWidget);
       expect(app.get<TaskQueue>().tasks, isEmpty);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(byLabel('Close'));
       await tester.pumpAndSettle();
       expect(find.byType(InstallationWizard), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
   testWidgets(
-    'a saved build resumes at the client and never installs on preview or Escape',
+    'a saved build resumes at the client and never installs on preview or close',
     (tester) async {
       final paths = app.get<PortablePaths>();
       final plan = Setup.create(
@@ -126,8 +128,7 @@ void main() {
       await tap(tester, 'Review setup');
       expect(find.text('Confirm installation').hitTestable(), findsOneWidget);
       expect(find.text('127.0.0.1:3750'), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await tap(tester, 'Close');
       expect(app.get<TaskQueue>().tasks, isEmpty);
       expect(Directory(root.inside('database')).existsSync(), isFalse);
       expect(Directory(root.inside('core')).existsSync(), isFalse);
@@ -164,8 +165,7 @@ void main() {
         expect(find.text('Manage source'), findsOneWidget);
         await app.capture(tester, 'report');
         if (cancel) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-          await tester.pumpAndSettle();
+          await tap(tester, 'Close');
           expect(app.servers.servers, isEmpty);
         } else {
           await tester.tap(find.text('Confirm import'));
@@ -229,7 +229,7 @@ void main() {
       expect(app.servers.activeServer.sourcePath, isEmpty);
       expect(app.get<TaskQueue>().tasks.single.operation, 'Unpack local ZIP');
       expect(app.platform.children, isEmpty);
-      await shortcut(tester, LogicalKeyboardKey.digit2, alt: true);
+      await openSection(tester, LauncherSection.instance);
       await until(
         tester,
         () => find.text('Detected modules').evaluate().isNotEmpty,

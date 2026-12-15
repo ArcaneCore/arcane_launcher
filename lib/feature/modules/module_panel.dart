@@ -305,7 +305,7 @@ class _ModulePanelState extends State<ModulePanel> {
             ),
             const SizedBox(width: 8),
             ArcaneMenu<String>(
-              tooltip: 'Filter compatibility',
+              semanticLabel: 'Filter compatibility',
               alignEnd: true,
               width: 300,
               selected: filter,
@@ -410,7 +410,7 @@ class _ModulePanelState extends State<ModulePanel> {
                           : Arcane.of(context).colorScheme.brass,
                     ),
                     trailing: ArcaneIconButton(
-                      tooltip: compared.contains(entry.key)
+                      semanticLabel: compared.contains(entry.key)
                           ? 'Remove comparison'
                           : 'Compare requirements',
                       selected: compared.contains(entry.key),

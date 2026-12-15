@@ -139,7 +139,7 @@ class PanelHeading extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               ArcaneIconButton(
-                tooltip: 'Close',
+                semanticLabel: 'Close',
                 ink: Arcane.imageInk,
                 fill: const Color(0x85071020),
                 icon: const Icon(LucideIcons.x),

@@ -18,7 +18,6 @@ import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
-import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
@@ -95,22 +94,16 @@ class _LauncherShellState extends State<LauncherShell> {
       transitionDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 180),
-      pageBuilder: (context, _, _) => CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () =>
-              Navigator.pop(context),
-        },
-        child: Focus(
-          autofocus: true,
-          child: PanelBackdrop(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ActivityPanel(
-                onOpen: () {
-                  _activityOpen = false;
-                  _go(LauncherSection.home);
-                },
-              ),
+      pageBuilder: (context, _, _) => Focus(
+        autofocus: true,
+        child: PanelBackdrop(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ActivityPanel(
+              onOpen: () {
+                _activityOpen = false;
+                _go(LauncherSection.home);
+              },
             ),
           ),
         ),
@@ -133,53 +126,25 @@ class _LauncherShellState extends State<LauncherShell> {
       final current = _current.visible(server)
           ? _current
           : LauncherSection.home;
-      return CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
-              openWizard(context),
-          const SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
-              pickInstance(context),
-          const SingleActivator(LogicalKeyboardKey.keyJ, control: true):
-              _activity,
-          for (final section in LauncherSection.values)
-            if (section.visible(server))
-              SingleActivator(
-                const [
-                  LogicalKeyboardKey.digit1,
-                  LogicalKeyboardKey.digit2,
-                  LogicalKeyboardKey.digit3,
-                  LogicalKeyboardKey.digit4,
-                  LogicalKeyboardKey.digit5,
-                  LogicalKeyboardKey.digit6,
-                ][section.index],
-                alt: true,
-              ): () =>
-                  _go(section),
-        },
-        child: Focus(
-          autofocus: true,
-          skipTraversal: true,
-          child: Stack(
-            fit: StackFit.expand,
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: LaunchArtwork(reading: current != LauncherSection.home),
+          ),
+          Column(
             children: [
-              RepaintBoundary(
-                child: LaunchArtwork(reading: current != LauncherSection.home),
+              _Navigation(
+                server: server,
+                current: current,
+                onSelect: _go,
+                openActivity: _activity,
               ),
-              Column(
-                children: [
-                  _Navigation(
-                    server: server,
-                    current: current,
-                    onSelect: _go,
-                    openActivity: _activity,
-                  ),
-                  const PortableNotice(),
-                  Expanded(child: _workspace(server, current)),
-                ],
-              ),
+              const PortableNotice(),
+              Expanded(child: _workspace(server, current)),
             ],
           ),
-        ),
+        ],
       );
     },
   );
@@ -287,7 +252,6 @@ class _Navigation extends StatelessWidget {
       final color = selected ? active : muted;
       return Pressable(
         selected: selected,
-        tooltip: '$title  ·  Alt+${section.index + 1}',
         onPressed: () => onSelect(section),
         padding: EdgeInsets.symmetric(
           horizontal: label
@@ -367,7 +331,6 @@ class _Navigation extends StatelessWidget {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 182),
                         child: Pressable(
-                          tooltip: 'Switch instance  ·  Ctrl+I',
                           onPressed: () => pickInstance(context),
                           border: const Color(0x50ffffff),
                           fill: const Color(0x99071020),
@@ -412,7 +375,7 @@ class _Navigation extends StatelessWidget {
             ),
             if (!home)
               ArcaneIconButton(
-                tooltip: 'Add instance  ·  Ctrl+N',
+                semanticLabel: 'Add instance',
                 ink: muted,
                 icon: const Icon(LucideIcons.plus),
                 onPressed: () => openWizard(context),
@@ -434,7 +397,7 @@ class _Navigation extends StatelessWidget {
                         .where((t) => t.active)
                         .length;
                 return Pressable(
-                  tooltip: 'Activity  ·  Ctrl+J',
+                  semanticLabel: full && home ? null : 'Activity',
                   onPressed: openActivity,
                   padding: EdgeInsets.symmetric(
                     horizontal: compact ? 7 : 10,
@@ -474,7 +437,7 @@ class _Navigation extends StatelessWidget {
             ),
             tab(LauncherSection.settings),
             ArcaneIconButton(
-              tooltip: dark ? 'Light mode' : 'Dark mode',
+              semanticLabel: dark ? 'Light mode' : 'Dark mode',
               ink: muted,
               icon: Icon(dark ? LucideIcons.sun : LucideIcons.moon),
               onPressed: () => runAction(

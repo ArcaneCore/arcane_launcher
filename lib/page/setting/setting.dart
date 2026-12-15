@@ -79,11 +79,6 @@ class _SettingPageState extends State<SettingPage> {
         () => showPortablePaths(context),
       ),
       option(
-        LucideIcons.keyboard,
-        'Keyboard shortcuts',
-        () => _shortcuts(context),
-      ),
-      option(
         LucideIcons.info,
         'About',
         () => showPanel<void>(
@@ -233,66 +228,6 @@ class _SettingPageState extends State<SettingPage> {
       ),
     );
   }
-
-  void _shortcuts(BuildContext context) => showPanel<void>(
-    context: context,
-    builder: (context) => ReviewPanel(
-      title: const Text('Keyboard shortcuts'),
-      scrollable: true,
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (label, key) in const [
-              ('Add instance', 'Ctrl + N'),
-              ('Switch instance', 'Ctrl + I'),
-              ('Activity', 'Ctrl + J'),
-              ('Navigate pages', 'Alt + 1–5'),
-              ('Service console', 'Alt + 6'),
-              ('Filter settings or tools', 'Ctrl + F'),
-              ('Save changes', 'Ctrl + S'),
-              ('Close dialog', 'Esc'),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(label)),
-                    const SizedBox(width: 12),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Arcane.of(context)
-                            .colorScheme
-                            .surfaceContainerLow,
-                        borderRadius: Arcane.controlRadius,
-                        border: Border.all(
-                          color: Arcane.of(context).colorScheme.outlineVariant,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 4,
-                          horizontal: 10,
-                        ),
-                        child: Text(key, style: Arcane.code),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        ArcaneButton(
-          tone: ButtonTone.quiet,
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
-    ),
-  );
 }
 
 class _Appearance extends StatefulWidget {
@@ -384,7 +319,7 @@ class _AppearanceState extends State<_Appearance> {
                     index == selected ||
                     const {0, 1, 5, 9, 10, 17, 19}.contains(index))
                   ArcaneIconButton(
-                    tooltip: _colors[index],
+                    semanticLabel: _colors[index],
                     selected: selected == index,
                     icon: Container(
                       width: 30,

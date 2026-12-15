@@ -204,14 +204,11 @@ class _Identity extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ArcaneHint(
-          message: server.name,
-          child: Text(
-            server.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Arcane.display(size),
-          ),
+        Text(
+          server.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Arcane.display(size),
         ),
         const SizedBox(height: 14),
         Text(
@@ -224,14 +221,11 @@ class _Identity extends StatelessWidget {
         ),
         if (info.isNotEmpty) ...[
           const SizedBox(height: 5),
-          ArcaneHint(
-            message: info,
-            child: Text(
-              info,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xffc3d0df), fontSize: 15),
-            ),
+          Text(
+            info,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xffc3d0df), fontSize: 15),
           ),
         ],
         SizedBox(height: size < 48 ? 20 : 34),
@@ -244,7 +238,6 @@ class _Identity extends StatelessWidget {
             _SceneAction(
               label: 'Switch instance',
               icon: LucideIcons.chevronsUpDown,
-              tooltip: 'Switch instance  ·  Ctrl+I',
               action: () => pickInstance(context),
             ),
           ],
@@ -259,17 +252,14 @@ class _SceneAction extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.action,
-    this.tooltip,
   });
   final String label;
-  final String? tooltip;
   final IconData icon;
   final VoidCallback action;
 
   @override
   Widget build(BuildContext context) => Pressable(
     onPressed: action,
-    tooltip: tooltip,
     fill: Arcane.dusk.withValues(alpha: .56),
     border: Arcane.imageInk.withValues(alpha: .35),
     minHeight: 50,
@@ -431,7 +421,6 @@ class _ServiceDock extends StatelessWidget {
             ),
             Pressable(
               onPressed: open,
-              tooltip: 'Open console  ·  Alt+6',
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -458,7 +447,6 @@ class _ServiceDock extends StatelessWidget {
     }
     final console = Pressable(
       onPressed: open,
-      tooltip: 'Open console  ·  Alt+6',
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,

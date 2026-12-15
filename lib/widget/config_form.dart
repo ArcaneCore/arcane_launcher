@@ -9,7 +9,6 @@ import 'package:arcane_launcher/widget/menu.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/switch.dart';
 import 'package:arcane_launcher/widget/tag.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ConfigForm extends StatefulWidget {
@@ -52,7 +51,6 @@ enum _View {
 
 class _ConfigFormState extends State<ConfigForm> {
   final _search = TextEditingController();
-  final _filter = FocusNode();
   final _scroll = ScrollController();
   final _raw = TextEditingController();
   final _sourceFocus = FocusNode();
@@ -74,7 +72,6 @@ class _ConfigFormState extends State<ConfigForm> {
   @override
   void dispose() {
     _search.dispose();
-    _filter.dispose();
     _scroll.dispose();
     _raw.dispose();
     _sourceFocus.dispose();
@@ -166,43 +163,30 @@ class _ConfigFormState extends State<ConfigForm> {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
-          if (_view == _View.source) _select(_View.full);
-          _filter.requestFocus();
+    return AbsorbPointer(
+      absorbing: _saving,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context);
+          final indexed =
+              _view == _View.full &&
+              doc.sections.where((s) => s.entries.isNotEmpty).length > 1 &&
+              box.maxWidth >= scale.scale(855);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _toolbar(context, indexed, box.maxWidth, box.maxHeight),
+              const Hairline(height: 16),
+              Flexible(
+                fit: _view == _View.source ? FlexFit.tight : FlexFit.loose,
+                child: _view == _View.source
+                    ? _source(context)
+                    : _entries(indexed),
+              ),
+            ],
+          );
         },
-        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
-      },
-      child: Focus(
-        autofocus: true,
-        skipTraversal: true,
-        child: AbsorbPointer(
-          absorbing: _saving,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final scale = MediaQuery.textScalerOf(context);
-              final indexed =
-                  _view == _View.full &&
-                  doc.sections.where((s) => s.entries.isNotEmpty).length > 1 &&
-                  box.maxWidth >= scale.scale(855);
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _toolbar(context, indexed, box.maxWidth, box.maxHeight),
-                  const Hairline(height: 16),
-                  Flexible(
-                    fit: _view == _View.source ? FlexFit.tight : FlexFit.loose,
-                    child: _view == _View.source
-                        ? _source(context)
-                        : _entries(indexed),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
       ),
     );
   }
@@ -307,7 +291,6 @@ class _ConfigFormState extends State<ConfigForm> {
         final selected = item == _section;
         return Pressable(
           selected: selected,
-          tooltip: label,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: selected
               ? theme.colorScheme.primary.withValues(alpha: .35)
@@ -371,19 +354,15 @@ class _ConfigFormState extends State<ConfigForm> {
           onSelect: () => _select(view),
         ),
     ];
-    final file = ArcaneHint(
-      message: widget.path ?? '',
-      child: Text(
-        widget.fileName ?? '',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleSmall,
-      ),
+    final file = Text(
+      widget.fileName ?? '',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleSmall,
     );
     final title = widget.warning ?? (raw ? 'Plain text · private' : null);
     final views = compact
         ? ArcaneMenu<_View>(
-            tooltip: 'Change view',
             selected: _view,
             choices: [
               for (final view in _View.values) MenuChoice(view, view.label),
@@ -419,7 +398,6 @@ class _ConfigFormState extends State<ConfigForm> {
               const Spacer(),
             if (!raw)
               ArcaneButton(
-                tooltip: 'Field language',
                 tone: ButtonTone.quiet,
                 onPressed: () => setState(
                   () => _language = _language == 'en_US' ? 'zh_CN' : 'en_US',
@@ -436,13 +414,13 @@ class _ConfigFormState extends State<ConfigForm> {
                 )
               else
                 ArcaneIconButton(
-                  tooltip: 'Templates',
+                  semanticLabel: 'Templates',
                   icon: const Icon(LucideIcons.files),
                   onPressed: widget.onTemplates,
                 ),
             if (widget.onReload != null)
               ArcaneIconButton(
-                tooltip: changed == 0 ? 'Reload' : 'Review draft or reload',
+                semanticLabel: changed == 0 ? 'Reload' : 'Review draft or reload',
                 icon: const Icon(LucideIcons.refreshCw),
                 onPressed: widget.onReload,
               ),
@@ -464,7 +442,6 @@ class _ConfigFormState extends State<ConfigForm> {
               Expanded(
                 child: ArcaneInput(
                   controller: _search,
-                  focusNode: _filter,
                   icon: LucideIcons.search,
                   placeholder: 'Search settings',
                   onChanged: (v) => _filterRows(() => _query = v),
@@ -472,7 +449,7 @@ class _ConfigFormState extends State<ConfigForm> {
               ),
             if (!indexed && _view == _View.full && doc.sections.length > 1)
               ArcaneMenu<ConfigSection>(
-                tooltip: _section?.title ?? 'Filter by section',
+                semanticLabel: _section?.title ?? 'Filter by section',
                 selected: _section,
                 choices: [
                   for (final section in doc.sections)
@@ -508,7 +485,6 @@ class _ConfigFormState extends State<ConfigForm> {
             const SizedBox(width: 8),
             ArcaneButton(
               tone: ButtonTone.primary,
-              tooltip: 'Ctrl+S',
               onPressed: changed == 0 || _saving || issue != null
                   ? null
                   : _save,
@@ -723,14 +699,11 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
         if (description.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 3),
-            child: ArcaneHint(
-              message: description,
-              child: Text(
-                description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
+            child: Text(
+              description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall,
             ),
           ),
         if (meta.isNotEmpty)
@@ -783,7 +756,7 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
                     trailing: choices == null || hidden
                         ? null
                         : ArcaneMenu<String>(
-                            tooltip: 'Choose a value',
+                            semanticLabel: 'Choose a value',
                             alignEnd: true,
                             selected: entry.displayValue,
                             choices: [
@@ -810,7 +783,7 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
         ),
         if (paired != null && !widget.duplicate)
           ArcaneIconButton(
-            tooltip: 'Restore from .conf.dist · ${safeValue(paired)}',
+            semanticLabel: 'Restore from .conf.dist · ${safeValue(paired)}',
             icon: const Icon(LucideIcons.undo2),
             onPressed: paired.value == entry.value
                 ? null
@@ -824,7 +797,6 @@ class _ConfigEntryTileState extends State<_ConfigEntryTile> {
         if (!widget.basic)
           ArcaneButton(
             tone: ButtonTone.quiet,
-            tooltip: 'Locate in Source',
             onPressed: widget.onLocate,
             child: Text('L${entry.number}', style: theme.textTheme.bodySmall),
           ),

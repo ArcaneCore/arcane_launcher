@@ -18,6 +18,8 @@ import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/desktop.dart';
+
 class _Discovery extends ServerDiscovery {
   @override
   Future<ServerDiscoveryResult> discover({
@@ -68,13 +70,13 @@ void main() {
         ),
       );
       await panel('a', 'first');
-      await tester.tap(find.byTooltip('Pause log'));
+      await tester.tap(byLabel('Pause log'));
       await panel('a', 'second');
       expect(find.text('first'), findsOneWidget);
-      await tester.tap(find.byTooltip('Jump to latest'));
+      await tester.tap(byLabel('Jump to latest'));
       await tester.pump();
       expect(find.text('second'), findsOneWidget);
-      await tester.tap(find.byTooltip('Pause log'));
+      await tester.tap(byLabel('Pause log'));
       await panel('b', 'another instance');
       expect(find.text('second'), findsNothing);
       expect(find.text('another instance'), findsOneWidget);
@@ -99,7 +101,7 @@ void main() {
     expect(find.text('line 499'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, 300));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Jump to latest'), findsOneWidget);
+    expect(byLabel('Jump to latest'), findsOneWidget);
     final visible = find.textContaining('line ').hitTestable().first;
     final before = tester.widget<Text>(visible).data;
     final position = tester.getTopLeft(visible);
@@ -107,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(visible).data, before);
     expect(tester.getTopLeft(visible), position);
-    await tester.tap(find.byTooltip('Jump to latest'));
+    await tester.tap(byLabel('Jump to latest'));
     await tester.pumpAndSettle();
     expect(find.text('line 999'), findsOneWidget);
     expect(find.text(before!), findsNothing);

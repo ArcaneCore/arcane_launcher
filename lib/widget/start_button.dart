@@ -72,7 +72,7 @@ class ArcaneStartButton extends StatelessWidget {
         final options = hasServices
             ? ArcaneMenu<_Launch>(
                 enabled: !busy || pending.cancellable,
-                tooltip: 'Launch options',
+                semanticLabel: 'Launch options',
                 fill: Arcane.gold,
                 alignEnd: true,
                 width: 212,

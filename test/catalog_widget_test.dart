@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:arcane_launcher/feature/catalog/catalog.dart';
 import 'package:arcane_launcher/feature/catalog/catalog_manager.dart';
 import 'package:arcane_launcher/feature/catalog/source_editor.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:flutter/services.dart';
@@ -66,7 +67,7 @@ repository:
     (tester) async {
       await tester.runAsync(() => app.register(source: true));
       await app.open(tester, size: const Size(1280, 720));
-      await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+      await openSection(tester, LauncherSection.settings);
       await tap(tester, 'Extension sources');
       expect(find.textContaining('No cached listings'), findsOneWidget);
       await tap(tester, 'Add source');

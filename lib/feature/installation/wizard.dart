@@ -383,7 +383,7 @@ class _InstallationWizardState extends State<InstallationWizard> {
       autofocus: focus,
       trailing: file || directory
           ? ArcaneIconButton(
-              tooltip: 'Choose $label',
+              semanticLabel: 'Choose $label',
               icon: Icon(
                 directory ? LucideIcons.folder : LucideIcons.fileSearch,
               ),

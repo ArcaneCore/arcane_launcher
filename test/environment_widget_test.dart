@@ -5,12 +5,14 @@ import 'package:arcane_launcher/feature/environment/dependencies.dart';
 import 'package:arcane_launcher/feature/environment/dependency_installer.dart';
 import 'package:arcane_launcher/feature/environment/environment_manager.dart';
 import 'package:arcane_launcher/feature/environment/package_cache.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/platform/windows/toolchain.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'support/desktop.dart';
 
@@ -60,7 +62,7 @@ void main() {
       () => environment.choose(environment.target, Component.cmake, missing),
     );
     await app.open(tester);
-    await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+    await openSection(tester, LauncherSection.settings);
     await tester.tap(find.text('Portable paths'));
     await tester.pumpAndSettle();
     final path = find.textContaining('missing-cmake');
@@ -85,7 +87,7 @@ void main() {
     (tester) async {
       await tester.runAsync(() => app.register(source: true));
       await app.open(tester);
-      await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+      await openSection(tester, LauncherSection.settings);
       await tester.tap(find.text('Environment'));
       await tester.pumpAndSettle();
       expect(find.text('Frosthold · Windows x64'), findsOneWidget);
@@ -109,7 +111,8 @@ void main() {
       expect(queue.tasks.first.status, TaskStatus.cancelled);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      await shortcut(tester, LogicalKeyboardKey.keyJ);
+      await tester.tap(find.byIcon(LucideIcons.activity));
+      await tester.pumpAndSettle();
       expect(find.text('Install Git · Frosthold'), findsOneWidget);
       await app.capture(tester, 'task-activity');
       await tester.tap(find.text('Retry'));
@@ -133,7 +136,7 @@ void main() {
     (tester) async {
       await tester.runAsync(() => app.register());
       await app.open(tester, size: const Size(720, 600), ratio: 1.5);
-      await shortcut(tester, LogicalKeyboardKey.digit5, alt: true);
+      await openSection(tester, LauncherSection.settings);
       await tester.ensureVisible(find.text('Environment'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Environment'));

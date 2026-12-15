@@ -3,10 +3,11 @@ import 'dart:io';
 import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/task_queue.dart';
 import 'package:arcane_launcher/feature/service/service_manager.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/version/files.dart';
 import 'package:arcane_launcher/feature/version/version_manager.dart';
 import 'package:arcane_launcher/view_model/world_server_view_model.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desktop.dart';
@@ -29,7 +30,7 @@ void main() {
       final other = app.servers.servers.last;
       expect(() => manager.check(other.id!), throwsStateError);
       await app.open(tester, size: const Size(550, 720));
-      await shortcut(tester, LogicalKeyboardKey.digit2, alt: true);
+      await openSection(tester, LauncherSection.instance);
       expect(find.text('Check updates'), findsOneWidget);
       expect(find.text('Build local code'), findsOneWidget);
       expect(find.text('Review deployment'), findsNothing);

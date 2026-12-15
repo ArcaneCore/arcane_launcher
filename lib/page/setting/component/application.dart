@@ -16,7 +16,6 @@ import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:arcane_launcher/widget/tag.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
@@ -35,120 +34,103 @@ class ApplicationsPage extends StatefulWidget {
 }
 
 class _ApplicationsPageState extends State<ApplicationsPage> {
-  final search = FocusNode();
   String query = '';
-  @override
-  void dispose() {
-    search.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final vm = GetIt.instance<ApplicationViewModel>();
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            search.requestFocus,
-      },
-      child: Focus(
-        autofocus: true,
-        skipTraversal: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const PageHeading('External tools'),
-            Flexible(
-              child: Container(
-                decoration: Arcane.of(context).colorScheme.plate(),
-                clipBehavior: Clip.antiAlias,
-                child: SignalBuilder(
-                  builder: (context) {
-                    final all = vm.applications;
-                    final apps = all
-                        .where(
-                          (app) => '${app.name} ${app.path} ${app.description}'
-                              .toLowerCase()
-                              .contains(query),
-                        )
-                        .toList();
-                    final count = apps.length;
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Row(
-                            children: [
-                              if (MediaQuery.sizeOf(context).width >
-                                  MediaQuery.textScalerOf(context).scale(760))
-                                Expanded(
-                                  child: Text(
-                                    query.isEmpty
-                                        ? '$count ${count == 1 ? "shortcut" : "shortcuts"}'
-                                        : '$count of ${all.length}',
-                                    style: Arcane.of(context)
-                                        .textTheme
-                                        .titleLarge,
-                                  ),
-                                ),
-                              Expanded(
-                                child: ArcaneInput(
-                                  focusNode: search,
-                                  icon: LucideIcons.search,
-                                  placeholder: 'Search tools',
-                                  onChanged: (v) => setState(
-                                    () => query = v.trim().toLowerCase(),
-                                  ),
-                                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PageHeading('External tools'),
+        Flexible(
+          child: Container(
+            decoration: Arcane.of(context).colorScheme.plate(),
+            clipBehavior: Clip.antiAlias,
+            child: SignalBuilder(
+              builder: (context) {
+                final all = vm.applications;
+                final apps = all
+                    .where(
+                      (app) => '${app.name} ${app.path} ${app.description}'
+                          .toLowerCase()
+                          .contains(query),
+                    )
+                    .toList();
+                final count = apps.length;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Row(
+                        children: [
+                          if (MediaQuery.sizeOf(context).width >
+                              MediaQuery.textScalerOf(context).scale(760))
+                            Expanded(
+                              child: Text(
+                                query.isEmpty
+                                    ? '$count ${count == 1 ? "shortcut" : "shortcuts"}'
+                                    : '$count of ${all.length}',
+                                style: Arcane.of(context)
+                                    .textTheme
+                                    .titleLarge,
                               ),
-                              const SizedBox(width: 16),
-                              ArcaneButton(
-                                tone: ButtonTone.primary,
-                                onPressed: () => _edit(context),
-                                icon: const Icon(LucideIcons.plus, size: 17),
-                                child: const Text('Add tool'),
+                            ),
+                          Expanded(
+                            child: ArcaneInput(
+                              icon: LucideIcons.search,
+                              placeholder: 'Search tools',
+                              onChanged: (v) => setState(
+                                () => query = v.trim().toLowerCase(),
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                        const Hairline(),
-                        Flexible(
-                          child: apps.isEmpty
-                              ? ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxHeight: 220,
-                                  ),
-                                  child: EmptyState(
-                                    query.isEmpty
-                                        ? LucideIcons.appWindow
-                                        : LucideIcons.searchX,
-                                    query.isEmpty
-                                        ? 'No tools yet'
-                                        : 'No matching tools',
-                                    message: query.isEmpty
-                                        ? 'Use Add tool to choose a program.'
-                                        : 'Try a different name or path.',
-                                  ),
-                                )
-                              : ListView.separated(
-                                  shrinkWrap: true,
-                                  itemCount: apps.length,
-                                  separatorBuilder: (_, _) =>
-                                      const Hairline(indent: 20, endIndent: 20),
-                                  itemBuilder: (context, index) =>
-                                      _Tool(app: apps[index]),
-                                ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+                          const SizedBox(width: 16),
+                          ArcaneButton(
+                            tone: ButtonTone.primary,
+                            onPressed: () => _edit(context),
+                            icon: const Icon(LucideIcons.plus, size: 17),
+                            child: const Text('Add tool'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Hairline(),
+                    Flexible(
+                      child: apps.isEmpty
+                          ? ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxHeight: 220,
+                              ),
+                              child: EmptyState(
+                                query.isEmpty
+                                    ? LucideIcons.appWindow
+                                    : LucideIcons.searchX,
+                                query.isEmpty
+                                    ? 'No tools yet'
+                                    : 'No matching tools',
+                                message: query.isEmpty
+                                    ? 'Use Add tool to choose a program.'
+                                    : 'Try a different name or path.',
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: apps.length,
+                              separatorBuilder: (_, _) =>
+                                  const Hairline(indent: 20, endIndent: 20),
+                              itemBuilder: (context, index) =>
+                                  _Tool(app: apps[index]),
+                            ),
+                    ),
+                  ],
+                );
+              },
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -203,7 +185,7 @@ class _Tool extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         ArcaneIconButton(
-          tooltip: app.pinned ? 'Unpin from Home' : 'Pin to Home',
+          semanticLabel: app.pinned ? 'Unpin from Home' : 'Pin to Home',
           icon: Icon(
             app.pinned ? LucideIcons.pinOff : LucideIcons.pin,
             size: 18,
@@ -211,12 +193,12 @@ class _Tool extends StatelessWidget {
           onPressed: () => runAction(context, () => vm.togglePin(app)),
         ),
         ArcaneIconButton(
-          tooltip: 'Edit tool',
+          semanticLabel: 'Edit tool',
           onPressed: () => _edit(context, app),
           icon: const Icon(LucideIcons.pencil, size: 18),
         ),
         ArcaneIconButton(
-          tooltip: 'Remove shortcut',
+          semanticLabel: 'Remove shortcut',
           icon: const Icon(LucideIcons.trash2, size: 18),
           onPressed: () => showPanel<void>(
             context: context,
@@ -318,7 +300,6 @@ class PinnedTools extends StatelessWidget {
             for (final app in apps.take(5))
               Pressable(
                 onPressed: () => runAction(context, () => vm.launch(app)),
-                tooltip: '${app.name}\n${app.path}',
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -349,7 +330,6 @@ class PinnedTools extends StatelessWidget {
               ),
             if (apps.length > 5)
               ArcaneMenu<ApplicationEntity>(
-                tooltip: 'More pinned tools',
                 choices: [
                   for (final app in apps.skip(5)) MenuChoice(app, app.name),
                 ],
@@ -434,7 +414,7 @@ class _FormState extends State<_Form> {
                 }
               },
               trailing: ArcaneIconButton(
-                tooltip: 'Choose a program',
+                semanticLabel: 'Choose a program',
                 onPressed: _pickPath,
                 icon: const Icon(LucideIcons.folderOpen),
               ),

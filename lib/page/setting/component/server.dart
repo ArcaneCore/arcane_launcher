@@ -137,7 +137,7 @@ class ServersPage extends StatelessWidget {
                 ),
                 onTap: () => showServerEditor(context, server: s),
                 trailing: ArcaneIconButton(
-                  tooltip: 'Unregister',
+                  semanticLabel: 'Unregister',
                   icon: const Icon(LucideIcons.trash2),
                   onPressed: () => showPanel<void>(
                     context: context,
@@ -529,7 +529,7 @@ class _ServerFormState extends State<ServerForm> {
                 children: [
                   if (options.length > 1)
                     ArcaneMenu<String>(
-                      tooltip: 'Choose from ${options.length} candidates',
+                      semanticLabel: 'Choose from ${options.length} candidates',
                       width: 480,
                       choices: [
                         for (final item in options) MenuChoice(item, item),
@@ -545,7 +545,7 @@ class _ServerFormState extends State<ServerForm> {
                     ),
                   if (directory || file)
                     ArcaneIconButton(
-                      tooltip: 'Choose $label',
+                      semanticLabel: 'Choose $label',
                       icon: Icon(
                         directory ? LucideIcons.folder : LucideIcons.fileSearch,
                       ),

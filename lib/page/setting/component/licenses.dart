@@ -61,7 +61,7 @@ class _PackageLicensesState extends State<PackageLicenses> {
           Row(
             children: [
               ArcaneIconButton(
-                tooltip: 'Back to packages',
+                semanticLabel: 'Back to packages',
                 onPressed: () => setState(() => selected = null),
                 icon: const Icon(LucideIcons.arrowLeft),
               ),

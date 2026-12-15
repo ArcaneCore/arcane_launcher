@@ -122,7 +122,7 @@ class _ArcaneInputState extends State<ArcaneInput> {
                         builder: (_, value, _) => value.text.isEmpty
                             ? const SizedBox.shrink()
                             : ArcaneIconButton(
-                                tooltip: 'Clear search',
+                                semanticLabel: 'Clear search',
                                 icon: const Icon(LucideIcons.x, size: 15),
                                 onPressed: () {
                                   ctrl.clear();

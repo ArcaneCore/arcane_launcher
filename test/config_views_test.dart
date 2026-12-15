@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/widget/config_form.dart';
 import 'package:arcane_launcher/widget/switch.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -36,7 +36,7 @@ void main() {
 
   Future<void> open(WidgetTester t, {bool readOnly = false}) async {
     await app.open(t, size: const Size(1280, 800));
-    await shortcut(t, LogicalKeyboardKey.digit3, alt: true, settle: false);
+    await openSection(t, LauncherSection.config, settle: false);
     await until(
       t,
       () => readOnly
@@ -79,7 +79,7 @@ void main() {
       expect(find.textContaining('L6 · Expected'), findsOneWidget);
       await app.capture(t, 'config-source-problem');
       await tap(t, 'Full');
-      await shortcut(t, LogicalKeyboardKey.keyS);
+      await tap(t, 'Save');
       expect(find.text('Confirm save'), findsNothing);
       await tap(t, 'Source');
       await tap(t, 'Show source');
@@ -90,7 +90,7 @@ void main() {
       await t.enterText(fields, expected);
       await t.pump();
       await tap(t, 'Full');
-      await shortcut(t, LogicalKeyboardKey.keyS);
+      await tap(t, 'Save');
       expect(find.textContaining('1  →  2.5'), findsOneWidget);
       await app.capture(t, 'config-review');
       await tap(t, 'Keep draft');
@@ -110,7 +110,7 @@ void main() {
       File('${world.path}.dist').writeAsStringSync('Rate.XP.Kill = 1');
       await open(t);
       expect(t.widget<EditableText>(fields.at(1)).obscureText, isTrue);
-      await t.tap(find.byTooltip('Restore from .conf.dist · 1'));
+      await t.tap(byLabel('Restore from .conf.dist · 1'));
       await t.pumpAndSettle();
       await tap(t, 'Save');
       expect(find.text('Defaults from worldserver.conf.dist'), findsOneWidget);

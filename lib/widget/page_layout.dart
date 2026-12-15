@@ -29,11 +29,9 @@ class SceneOption extends StatelessWidget {
     required this.child,
     required this.onTap,
     this.selected,
-    this.tooltip,
   });
   final Widget child;
   final bool? selected;
-  final String? tooltip;
   final VoidCallback onTap;
 
   @override
@@ -44,7 +42,6 @@ class SceneOption extends StatelessWidget {
       child: Pressable(
         onPressed: onTap,
         selected: selected,
-        tooltip: tooltip,
         fill: active ? const Color(0x22ffd590) : const Color(0x33071020),
         border: active ? const Color(0x85ffd590) : null,
         padding: const EdgeInsets.symmetric(horizontal: 16),

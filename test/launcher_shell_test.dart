@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:arcane_launcher/feature/service/service_manager.dart';
+import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/model/service_activity.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/util/yaml_store.dart';
@@ -10,6 +11,7 @@ import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/input.dart';
+import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -54,26 +56,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Listening on port 8085'), findsOneWidget);
       await app.capture(tester, 'console');
-      await tester.tap(find.byTooltip('Pause log'));
+      await tester.tap(byLabel('Pause log'));
       await tester.pump();
       tester.view.physicalSize = const Size(680, 520);
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Jump to latest'), findsOneWidget);
+      expect(byLabel('Jump to latest'), findsOneWidget);
       await app.capture(tester, 'console-compact');
       tester.view.physicalSize = const Size(1440, 1000);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Show Auth Server logs'));
+      await tester.tap(find.widgetWithText(SceneOption, 'Auth Server'));
       await tester.pumpAndSettle();
       expect(find.text('Added realm'), findsOneWidget);
       const update = '19:43:31   World state saved';
       app.platform.children.last.stdout.add(utf8.encode('$update\n'));
-      await tester.tap(find.byTooltip('Show World Server logs'));
+      await tester.tap(find.widgetWithText(SceneOption, 'World Server'));
       await tester.pumpAndSettle();
       expect(find.text(update), findsNothing);
-      await tester.tap(find.byTooltip('Jump to latest'));
+      await tester.tap(byLabel('Jump to latest'));
       await tester.pumpAndSettle();
       expect(find.text(update), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.digit1, alt: true);
+      await openSection(tester, LauncherSection.home);
       await tester.tap(find.text('Database client'));
       await until(tester, () => app.programs.launched.isNotEmpty);
       expect(app.programs.launched.single, app.apps.applications.first.path);
@@ -100,9 +102,11 @@ void main() {
     expect(find.text('Configuration'), findsNothing);
     expect(find.text('Play'), findsNothing);
     await app.capture(tester, 'empty');
-    await shortcut(tester, LogicalKeyboardKey.keyN);
+    await openSection(tester, LauncherSection.settings);
+    await tester.tap(byLabel('Add instance'));
+    await tester.pumpAndSettle();
     expect(find.text('Install from source'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(DesktopPanel), findsNothing);
     await tester.tap(find.byIcon(LucideIcons.sun));
@@ -122,7 +126,7 @@ void main() {
       final a = app.servers.activeServer;
       await app.open(tester);
       expect(find.text('Source & paths'), findsNothing);
-      await tester.tap(find.byTooltip('Launch options'));
+      await tester.tap(byLabel('Launch options'));
       await tester.pumpAndSettle();
       expect(find.text('Launch Client'), findsOneWidget);
       expect(find.text('Stop All Services'), findsOneWidget);
@@ -133,7 +137,8 @@ void main() {
       expect(find.text('Waiting for MySQL'), findsOneWidget);
       final activity = manager.activity.single;
       expect(activity.instanceId, a.id);
-      await shortcut(tester, LogicalKeyboardKey.keyI);
+      await tester.tap(find.text('Switch instance'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText).first, '第二');
       await tester.pumpAndSettle();
       expect(find.text('第二个实例'), findsOneWidget);
@@ -142,8 +147,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Source & paths'), findsOneWidget);
       expect(find.text('Waiting for MySQL'), findsNothing);
-      await tester.tap(find.byTooltip('External tools  ·  Alt+4'));
-      await tester.pumpAndSettle();
+      await openSection(tester, LauncherSection.tools);
       expect(manager.loading(a.id), isTrue);
       await tester.tap(find.byIcon(LucideIcons.activity));
       await tester.pumpAndSettle();
@@ -166,7 +170,7 @@ void main() {
   );
 
   testWidgets(
-    'keyboard navigation, config drafts and saves are isolated by instance and file',
+    'config drafts and saves are isolated by instance and file',
     (tester) async {
       await tester.runAsync(() async {
         await app.register();
@@ -175,17 +179,10 @@ void main() {
       final a = app.servers.servers.first;
       final b = app.servers.servers.last;
       await app.open(tester);
-      await shortcut(
-        tester,
-        LogicalKeyboardKey.digit3,
-        alt: true,
-        settle: false,
-      );
+      await openSection(tester, LauncherSection.config, settle: false);
       await until(tester, () => find.text('PlayerLimit').evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      await shortcut(tester, LogicalKeyboardKey.keyF);
-      expect(tester.testTextInput.isVisible, isTrue);
-      tester.testTextInput.enterText('player');
+      await tester.enterText(find.byType(EditableText).first, 'player');
       await tester.pump();
       expect(find.text('DataDir'), findsNothing);
       await tester.enterText(find.byType(EditableText).last, '777');
@@ -197,9 +194,7 @@ void main() {
       await tester.tap(find.widgetWithText(ArcaneSegment, 'World Server'));
       await tester.pumpAndSettle();
       expect(find.text('777'), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.keyF);
-      expect(tester.testTextInput.isVisible, isTrue);
-      expect(tester.testTextInput.editingState?['text'], 'player');
+      expect(find.text('player'), findsOneWidget);
       await tester.runAsync(() => app.servers.activate(b));
       await tester.pump();
       await until(tester, () => find.text('data1').evaluate().isNotEmpty);
@@ -208,8 +203,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('777'), findsOneWidget);
       await app.capture(tester, 'config');
-      await tester.tap(find.text('777'));
-      await shortcut(tester, LogicalKeyboardKey.keyS);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
       expect(
         File(a.worldServerConfig).readAsStringSync(),
         isNot(contains('777')),
@@ -225,15 +220,14 @@ void main() {
   );
 
   testWidgets(
-    'external tools support keyboard save, edit, launch, durable pinning and safe confirmation',
+    'external tools support save, edit, launch, durable pinning and safe confirmation',
     (tester) async {
       await tester.runAsync(app.register);
       final path = (File(
         '${app.root.path}/tool.exe',
       )..createSync()).absolute.path;
       await app.open(tester);
-      await tester.tap(find.byTooltip('External tools  ·  Alt+4'));
-      await tester.pumpAndSettle();
+      await openSection(tester, LauncherSection.tools);
       await tester.tap(find.text('Add tool'));
       await tester.pumpAndSettle();
       final inputs = find.descendant(
@@ -242,15 +236,15 @@ void main() {
       );
       await tester.enterText(inputs.first, 'Editor');
       await tester.enterText(inputs.last, path);
-      await shortcut(tester, LogicalKeyboardKey.keyS);
+      await tester.tap(find.text('Save'));
       await until(tester, () => app.apps.applications.length == 1);
       await tester.pumpAndSettle();
       expect(find.text('Editor'), findsOneWidget);
       await tester.tap(find.text('Launch'));
       await until(tester, () => app.programs.launched.isNotEmpty);
-      await tester.tap(find.byTooltip('Unpin from Home'));
+      await tester.tap(byLabel('Unpin from Home'));
       await until(tester, () => !app.apps.applications.single.pinned);
-      await tester.tap(find.byTooltip('Edit tool'));
+      await tester.tap(byLabel('Edit tool'));
       await tester.pumpAndSettle();
       await app.capture(tester, 'edit-tool');
       await tester.enterText(inputs.first, 'Renamed');
@@ -260,14 +254,13 @@ void main() {
       await tester.runAsync(app.apps.fetch);
       await tester.pumpAndSettle();
       expect(app.apps.applications.single.pinned, isFalse);
-      await tester.tap(find.byTooltip('Home  ·  Alt+1'));
-      await tester.pumpAndSettle();
+      await openSection(tester, LauncherSection.home);
       expect(find.text('Renamed'), findsNothing);
       await tester.tap(find.text('Pin tools to Home'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Pin to Home'));
+      await tester.tap(byLabel('Pin to Home'));
       await until(tester, () => app.apps.applications.single.pinned);
-      await tester.tap(find.byTooltip('Remove shortcut'));
+      await tester.tap(byLabel('Remove shortcut'));
       await tester.pumpAndSettle();
       expect(find.text('Remove shortcut').hitTestable(), findsOneWidget);
       await app.capture(tester, 'remove-tool');
@@ -275,7 +268,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(app.apps.applications.length, 1);
       expect(find.text('Remove shortcut'), findsNothing);
-      await tester.tap(find.byTooltip('Remove shortcut'));
+      await tester.tap(byLabel('Remove shortcut'));
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -309,12 +302,11 @@ void main() {
         await app.capture(tester, 'scale-$ratio');
         if (ratio == 1.25) {
           expect(
-            find.byTooltip('Start World Server').hitTestable(),
+            byLabel('Start World Server').hitTestable(),
             findsOneWidget,
           );
         }
-        await tester.tap(find.byTooltip('Instance info  ·  Alt+2'));
-        await tester.pumpAndSettle();
+        await openSection(tester, LauncherSection.instance);
         if (find.text('Recheck paths').evaluate().isEmpty) {
           await tester.drag(find.byType(ListView).last, const Offset(0, 1000));
           await tester.pumpAndSettle();
@@ -322,20 +314,19 @@ void main() {
         expect(find.text('Recheck paths'), findsOneWidget);
         expect(find.text('Build directory'), findsNothing);
         expect(find.text('Source directory'), findsNothing);
-        final toggle = find.byTooltip('Expand path').first;
+        final toggle = byLabel('Expand path').first;
         await tester.ensureVisible(toggle);
         await tester.pumpAndSettle();
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         await app.capture(tester, 'info-$ratio');
         for (final destination in [
-          'External tools  ·  Alt+4',
-          'Settings  ·  Alt+5',
-          'Home  ·  Alt+1',
+          LauncherSection.tools,
+          LauncherSection.settings,
+          LauncherSection.home,
         ]) {
-          await tester.tap(find.byTooltip(destination));
-          await tester.pumpAndSettle();
-          if (destination.startsWith('Settings')) {
+          await openSection(tester, destination);
+          if (destination == LauncherSection.settings) {
             await app.capture(tester, 'settings-$ratio');
           }
           expect(tester.takeException(), isNull);
@@ -345,11 +336,11 @@ void main() {
   );
 
   testWidgets(
-    'narrow keyboard access to configuration, instance paths and dialogs',
+    'narrow access to configuration, instance paths and dialogs',
     (tester) async {
       await tester.runAsync(() => app.register(name: '测试实例 · Frosthold'));
       await app.open(tester, size: const Size(480, 400));
-      await shortcut(tester, LogicalKeyboardKey.digit2, alt: true);
+      await openSection(tester, LauncherSection.instance);
       String? copied;
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -361,7 +352,7 @@ void main() {
       addTearDown(
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
-      final copy = find.byTooltip('Copy Instance directory');
+      final copy = byLabel('Copy Instance directory');
       await tester.dragUntilVisible(
         copy,
         find.byType(ListView).last,
@@ -371,30 +362,25 @@ void main() {
       await tester.tap(copy);
       await tester.pump();
       expect(copied, app.servers.activeServer.root);
-      await shortcut(
-        tester,
-        LogicalKeyboardKey.digit3,
-        alt: true,
-        settle: false,
-      );
+      await openSection(tester, LauncherSection.config, settle: false);
       await until(
         tester,
         () => find.text('Search settings').evaluate().isNotEmpty,
       );
       await app.capture(tester, 'narrow-config');
-      await shortcut(tester, LogicalKeyboardKey.keyF);
-      expect(tester.testTextInput.isVisible, isTrue);
-      tester.testTextInput.enterText('player');
+      await tester.enterText(find.byType(EditableText).first, 'player');
       await tester.pumpAndSettle();
       expect(find.text('PlayerLimit'), findsOneWidget);
       expect(find.text('DataDir'), findsNothing);
-      await shortcut(tester, LogicalKeyboardKey.keyI);
+      await tester.tap(find.byIcon(LucideIcons.chevronsUpDown).first);
+      await tester.pumpAndSettle();
       expect(find.text('Search instances'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      await shortcut(tester, LogicalKeyboardKey.keyN);
+      await tester.tap(byLabel('Add instance'));
+      await tester.pumpAndSettle();
       expect(find.text('Install from source'), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(byLabel('Close'));
       await tester.pumpAndSettle();
       expect(find.text('player'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -402,7 +388,7 @@ void main() {
   );
 
   testWidgets(
-    'keyboard only opens tools, filters, switches sections, opens activity and registers a client',
+    'opens tools, filters, switches sections, opens activity and registers a client',
     (tester) async {
       await tester.runAsync(app.tools);
       final store = app.get<YamlStore>();
@@ -410,42 +396,36 @@ void main() {
         () => app.get<SettingViewModel>().updateColor(0xff4877ed),
       );
       await app.open(tester);
-      await shortcut(tester, LogicalKeyboardKey.digit4, alt: true);
+      await openSection(tester, LauncherSection.tools);
       expect(find.text('Search tools'), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.keyF);
-      expect(tester.testTextInput.isVisible, isTrue);
-      tester.testTextInput.enterText('map');
+      await tester.enterText(find.byType(EditableText).first, 'map');
       await tester.pump();
       expect(find.text('Database client'), findsNothing);
       expect(find.text('Map viewer'), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.digit1, alt: true);
-      await shortcut(tester, LogicalKeyboardKey.keyJ);
+      await openSection(tester, LauncherSection.home);
+      await tester.tap(find.byIcon(LucideIcons.activity));
+      await tester.pumpAndSettle();
       expect(find.text('No activity this session'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      await shortcut(tester, LogicalKeyboardKey.digit4, alt: true);
-      await shortcut(tester, LogicalKeyboardKey.keyF);
-      expect(tester.testTextInput.isVisible, isTrue);
+      await openSection(tester, LauncherSection.tools);
       expect(find.text('map'), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.keyN);
+      await tester.tap(byLabel('Add instance'));
+      await tester.pumpAndSettle();
       expect(find.text('Enter paths manually'), findsOneWidget);
-      for (var i = 0; i < 7; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-      }
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.tap(find.text('Enter paths manually'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(DesktopPanel, 'Add instance'), findsOneWidget);
       tester.testTextInput.enterText('New instance');
       await tester.pump();
-      await shortcut(tester, LogicalKeyboardKey.keyS);
+      await tester.tap(find.text('Save'));
       await until(
         tester,
         () => app.servers.activeServer.name == 'New instance',
       );
       await tester.pumpAndSettle();
       expect(store.exists(YamlStore.index), isTrue);
-      await shortcut(tester, LogicalKeyboardKey.digit1, alt: true);
+      await openSection(tester, LauncherSection.home);
       expect(find.text('Set up client'), findsOneWidget);
       expect(find.text('0 of 0 ready'), findsNothing);
       expect(find.text('Not configured'), findsNothing);
@@ -458,20 +438,58 @@ void main() {
       await tester.tap(find.text('Service logs'));
       await tester.pumpAndSettle();
       expect(find.text('World Server logs'), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.keyI);
+      await tester.tap(find.byIcon(LucideIcons.chevronsUpDown).first);
+      await tester.pumpAndSettle();
       expect(find.text('Search instances'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      await shortcut(
-        tester,
-        LogicalKeyboardKey.digit3,
-        alt: true,
-        settle: false,
-      );
+      await openSection(tester, LauncherSection.config, settle: false);
       await until(
         tester,
         () => find.text('Edit instance').evaluate().isNotEmpty,
       );
+    },
+  );
+
+  testWidgets(
+    'launcher renders no tooltips and ignores removed custom shortcuts',
+    (tester) async {
+      await tester.runAsync(() async {
+        await app.register();
+        await app.tools();
+      });
+      await app.open(tester);
+      expect(find.byType(RawTooltip), findsNothing);
+      await sendKeyCombo(tester, LogicalKeyboardKey.keyN);
+      expect(find.text('Install from source'), findsNothing);
+      await sendKeyCombo(tester, LogicalKeyboardKey.keyI);
+      expect(find.text('Search instances'), findsNothing);
+      await sendKeyCombo(tester, LogicalKeyboardKey.keyJ);
+      expect(find.text('No activity this session'), findsNothing);
+      await sendKeyCombo(tester, LogicalKeyboardKey.digit2, alt: true);
+      expect(find.text('Recheck paths'), findsNothing);
+      await openSection(tester, LauncherSection.config, settle: false);
+      await until(tester, () => find.text('PlayerLimit').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.byType(RawTooltip), findsNothing);
+      await sendKeyCombo(tester, LogicalKeyboardKey.keyF);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.enterText(find.byType(EditableText).last, '777');
+      await tester.pump();
+      await sendKeyCombo(tester, LogicalKeyboardKey.keyS);
+      expect(find.text('Confirm save'), findsNothing);
+      await openSection(tester, LauncherSection.settings);
+      expect(find.text('Keyboard shortcuts'), findsNothing);
+      expect(find.byType(RawTooltip), findsNothing);
+      await tester.tap(byLabel('Add instance'));
+      await tester.pumpAndSettle();
+      expect(find.text('Install from source'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Install from source'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Install from source'), findsNothing);
     },
   );
 
@@ -494,14 +512,14 @@ void main() {
       );
       await tester.runAsync(() => app.servers.store(s));
       await tester.pumpAndSettle();
-      Future<void> check(Finder action, String tooltip) async {
+      Future<void> check(Finder action, String label) async {
         await tester.ensureVisible(action);
         await tester.pumpAndSettle();
         await tester.tap(action);
         await tester.pumpAndSettle();
-        expect(find.byTooltip(tooltip).hitTestable(), findsOneWidget);
+        expect(byLabel(label).hitTestable(), findsOneWidget);
         final field = find.ancestor(
-          of: find.byTooltip(tooltip),
+          of: byLabel(label),
           matching: find.byType(ArcaneInput),
         );
         final edit = tester.widget<EditableText>(
@@ -514,15 +532,10 @@ void main() {
 
       await check(find.text('Set up client'), 'Choose Client Executable');
       await check(
-        find.byTooltip('Configure World Server'),
+        byLabel('Configure World Server'),
         'Choose World Server',
       );
-      await shortcut(
-        tester,
-        LogicalKeyboardKey.digit3,
-        alt: true,
-        settle: false,
-      );
+      await openSection(tester, LauncherSection.config, settle: false);
       await until(tester, () => find.text('MaxPingTime').evaluate().isNotEmpty);
       await tester.tap(find.widgetWithText(ArcaneSegment, 'World Server'));
       await tester.pumpAndSettle();
@@ -537,18 +550,18 @@ void main() {
       app.platform.autoReady = true;
       final manager = app.get<ServiceManager>();
       await app.open(tester, size: const Size(1280, 720));
-      await tester.tap(find.byTooltip('Start MySQL'));
+      await tester.tap(byLabel('Start MySQL'));
       await until(
         tester,
         () => manager.activity.isNotEmpty && !manager.activity.first.active,
       );
       expect(app.platform.children.length, 1);
-      await tester.tap(find.byTooltip('Stop MySQL'));
+      await tester.tap(byLabel('Stop MySQL'));
       await until(tester, () => app.platform.stops.isNotEmpty);
       await tester.tap(find.text('Play'));
       await until(tester, () => app.programs.launched.isNotEmpty);
       expect(find.text('3 of 3 ready'), findsOneWidget);
-      await tester.tap(find.byTooltip('Launch options'));
+      await tester.tap(byLabel('Launch options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Stop All Services'));
       await until(tester, () => app.platform.stops.length == 4);
@@ -569,7 +582,7 @@ void main() {
     (tester) async {
       await tester.runAsync(app.register);
       await app.open(tester);
-      await tester.tap(find.byTooltip('Start World Server'));
+      await tester.tap(byLabel('Start World Server'));
       await until(tester, () => app.platform.children.isNotEmpty);
       app.platform.children.single.exit(8);
       await tester.pumpAndSettle();
@@ -577,13 +590,13 @@ void main() {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Failed'), findsOneWidget);
-      await shortcut(tester, LogicalKeyboardKey.digit6, alt: true);
+      await openSection(tester, LauncherSection.console);
       expect(find.text('World exited (8).'), findsOneWidget);
       await tester.tap(find.byIcon(LucideIcons.settings));
       await tester.pumpAndSettle();
       await app.capture(tester, 'settings');
       final theme = app.get<SettingViewModel>();
-      await tester.tap(find.byTooltip('Teal'));
+      await tester.tap(byLabel('Teal'));
       await until(
         tester,
         () => theme.setting.color == const Color(0xff009688).toARGB32(),

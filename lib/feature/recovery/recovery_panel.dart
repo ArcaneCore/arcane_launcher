@@ -398,7 +398,7 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
                 ),
                 ArcaneIconButton(
                   icon: const Icon(LucideIcons.refreshCw),
-                  tooltip: 'Refresh history',
+                  semanticLabel: 'Refresh history',
                   onPressed: busy ? null : () => _run(_load),
                 ),
               ],

@@ -15,7 +15,7 @@ Windows x64 · 全应用界面规范
 | [Rana Shazar Sarkhall 的游戏设置页](https://dribbble.com/shots/26558450-Daily-UI-Challenge-007-Game-Settings) | 在同一游戏场景内打开设置，保留方位感 | 导航和风景固定在窗口，次级页面使用独立的阅读面板，弹窗标题延续当前主题的插画 |
 | [VS Code 设置编辑器](https://code.visualstudio.com/docs/configure/settings) | 搜索、范围与实际设置值分层 | 文件选项、章节目录、字段编辑彼此独立。目录从用户的配置文件读取 |
 
-评审时比较过首页同时展示日志和右栏、首页只展示启动与状态这两种结构。前者把日志限制在不足半个窗口中，工具少时右栏会留下整列空白。采用后一种结构后，控制台可以独占工作区，首页仍能直接控制单项服务。代价是看实时输出需打开 **Service logs** 或按 **Alt+6**。
+评审时比较过首页同时展示日志和右栏、首页只展示启动与状态这两种结构。前者把日志限制在不足半个窗口中，工具少时右栏会留下整列空白。采用后一种结构后，控制台可以独占工作区，首页仍能直接控制单项服务。代价是看实时输出需打开 **Service logs** 或顶部 **Console**。
 
 可复用的参考方法见 [Stringers](https://github.com/komako-workshop/stringers)、[awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 和 [extract-taste](https://github.com/ibelick/skills/blob/main/skills/extract-taste/SKILL.md)。设计审查以 [Apple 的布局原则](https://developer.apple.com/design/human-interface-guidelines/layout) 和 [Google 的自适应导航](https://developer.android.com/develop/ui/views/layout/build-responsive-navigation) 为依据。第三方作品只用于比较，项目没有打包这些作品的素材。
 
@@ -26,7 +26,7 @@ Windows x64 · 全应用界面规范
 - **Console** 以服务为选择单位。宽窗用左侧服务列表，窄窗用顶部切换按钮。切换页面、切换服务和窗口缩放时保留暂停快照。实例或日志路径变化时重建对应的日志视图。
 - **Source & paths / Instance info** 区分源码构建和已有安装。源码页并排展示版本操作和实例信息，窄窗顺排。路径支持展开、复制、检查和重新定位。
 - **Configuration** 分开管理世界服和登录服草稿。章节、搜索、修改计数和保存始终可达。无效值不能被其他筛选条件掩盖后误保存。
-- **External tools** 用连续列表显示文件名、路径、可用性和动作。移除快捷方式前确认。**Settings** 将外观和实例登记分开，环境检查、便携路径、快捷键和许可独立打开。
+- **External tools** 用连续列表显示文件名、路径、可用性和动作。移除快捷方式前确认。**Settings** 将外观和实例登记分开，环境检查、便携路径和许可独立打开。
 - **Activity** 从右侧打开。展示服务操作和跨会话任务，保留实际操作目标、进度、重试与取消入口。未知进度只显示当前步骤。
 
 参考 [shadcn/ui 的组件源码](https://github.com/shadcn-ui/ui/tree/main/apps/v4/registry/new-york-v4/ui) 中输入组、按钮组和弹窗的职责划分。项目直接使用 Flutter，文本编辑、选择和系统语义保留平台能力。
@@ -73,7 +73,7 @@ flutter build windows --release --no-pub
 | 登记实例、工具、弹窗与设置 | `instances`、`new-instance`、`new-small`、`tools`、`new-tool`、`settings` |
 | 实例详情、实例表单和路径 | `instance`、`edit-instance`、`advanced`、`missing-name`、`portable-paths` |
 | 工具、移除确认和错误反馈 | `tools-empty`、`missing-program`、`edit-tool`、`remove-tool`、`unregister` |
-| 辅助窗口和两种外观 | `shortcuts`、`about`、`licenses`、`activity-empty`、`settings-light`、`accents` |
+| 辅助窗口和两种外观 | `about`、`licenses`、`activity-empty`、`settings-light`、`accents` |
 | 全窗口安装向导 | `setup`、`source-setup`、`source-light`、`setup-small`、`zip-review`、`directory`、`report`、`extract` |
 | 安装、构建与任务复核 | `review-install`、`review-build`、`environment-check`、`task-activity`、`task-log`、`missing-dependency` |
 

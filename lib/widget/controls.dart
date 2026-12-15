@@ -20,7 +20,7 @@ class Pressable extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.autofocus = false,
     this.selected,
-    this.tooltip,
+    this.semanticLabel,
     this.toggled,
     this.checked,
     this.minHeight = 34,
@@ -32,7 +32,7 @@ class Pressable extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final bool autofocus;
   final bool? selected, toggled, checked;
-  final String? tooltip;
+  final String? semanticLabel;
   final double minHeight;
   @override
   State<Pressable> createState() => _PressableState();
@@ -60,12 +60,13 @@ class _PressableState extends State<Pressable> {
               ? .065
               : 0,
         );
-    final interactive = Semantics(
+    return Semantics(
       button: widget.checked == null && widget.toggled == null,
       selected: widget.selected,
       checked: widget.checked,
       toggled: widget.toggled,
       enabled: enabled,
+      label: widget.semanticLabel,
       onTap: widget.onPressed,
       child: FocusableActionDetector(
         enabled: enabled,
@@ -135,9 +136,6 @@ class _PressableState extends State<Pressable> {
         ),
       ),
     );
-    return widget.tooltip == null
-        ? interactive
-        : ArcaneHint(message: widget.tooltip!, child: interactive);
   }
 }
 
@@ -151,14 +149,12 @@ class ArcaneButton extends StatelessWidget {
     this.icon,
     this.autofocus = false,
     this.tone = ButtonTone.secondary,
-    this.tooltip,
   });
   final VoidCallback? onPressed;
   final Widget child;
   final Widget? icon;
   final bool autofocus;
   final ButtonTone tone;
-  final String? tooltip;
   @override
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
@@ -176,7 +172,6 @@ class ArcaneButton extends StatelessWidget {
     return Pressable(
       onPressed: onPressed,
       autofocus: autofocus,
-      tooltip: tooltip,
       fill: onPressed == null && !quiet ? cs.surfaceContainerHigh : fill,
       minHeight: quiet ? 34 : 39,
       border: switch (tone) {
@@ -217,14 +212,14 @@ class ArcaneIconButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.icon,
-    required this.tooltip,
+    required this.semanticLabel,
     this.selected,
     this.fill,
     this.ink,
     this.size = 36,
   });
   final Widget icon;
-  final String tooltip;
+  final String semanticLabel;
   final VoidCallback? onPressed;
   final bool? selected;
   final Color? fill, ink;
@@ -235,7 +230,7 @@ class ArcaneIconButton extends StatelessWidget {
     return Pressable(
       onPressed: onPressed,
       selected: selected,
-      tooltip: tooltip,
+      semanticLabel: semanticLabel,
       fill: fill,
       minHeight: size,
       child: SizedBox.square(

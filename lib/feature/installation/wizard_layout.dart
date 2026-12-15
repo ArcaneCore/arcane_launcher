@@ -4,7 +4,6 @@ import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
-import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -63,7 +62,7 @@ class WizardLayout extends StatelessWidget {
             ),
           ),
           ArcaneIconButton(
-            tooltip: dark ? 'Light mode' : 'Dark mode',
+            semanticLabel: dark ? 'Light mode' : 'Dark mode',
             ink: Arcane.imageInk,
             icon: Icon(dark ? LucideIcons.sun : LucideIcons.moon),
             onPressed: () => runAction(
@@ -74,7 +73,9 @@ class WizardLayout extends StatelessWidget {
           const SizedBox(width: 14),
           Pressable(
             onPressed: close,
-            tooltip: 'Close wizard  ·  Esc',
+            semanticLabel: size.width > 520 * scale
+                ? null
+                : (busy ? 'Run in background' : 'Close'),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -236,74 +237,67 @@ class WizardLayout extends StatelessWidget {
         ],
       ),
     );
-    return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
-      child: Focus(
-        autofocus: true,
-        skipTraversal: true,
-        child: Stack(
-          fit: StackFit.expand,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const RepaintBoundary(child: LaunchArtwork(reading: true)),
+        Column(
           children: [
-            const RepaintBoundary(child: LaunchArtwork(reading: true)),
-            Column(
-              children: [
-                top,
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      inset,
-                      short ? 0 : 14,
-                      inset,
-                      short ? 10 : 38,
-                    ),
-                    child: Align(
-                      alignment: const Alignment(-1, -.15),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1240),
-                        child: wide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    flex: 4,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: 24,
-                                        right: 24,
-                                      ),
-                                      child: progress,
-                                    ),
+            top,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  short ? 0 : 14,
+                  inset,
+                  short ? 10 : 38,
+                ),
+                child: Align(
+                  alignment: const Alignment(-1, -.15),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1240),
+                    child: wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 4,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 24,
+                                    right: 24,
                                   ),
-                                  Expanded(
-                                    flex: 7,
-                                    child: Align(
-                                      alignment: Alignment.topLeft,
-                                      heightFactor: 1,
-                                      child: panel,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (!short || steps.isEmpty) ...[
-                                    progress,
-                                    SizedBox(height: short ? 8 : 20),
-                                  ],
-                                  Flexible(child: panel),
-                                ],
+                                  child: progress,
+                                ),
                               ),
-                      ),
-                    ),
+                              Expanded(
+                                flex: 7,
+                                child: Align(
+                                  alignment: Alignment.topLeft,
+                                  heightFactor: 1,
+                                  child: panel,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (!short || steps.isEmpty) ...[
+                                progress,
+                                SizedBox(height: short ? 8 : 20),
+                              ],
+                              Flexible(child: panel),
+                            ],
+                          ),
                   ),
                 ),
-              ],
+              ),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
