@@ -4,6 +4,7 @@ import 'package:arcane_launcher/core/portable_paths.dart';
 import 'package:arcane_launcher/core/service_process.dart';
 import 'package:arcane_launcher/emulator/azeroth_core.dart';
 import 'package:arcane_launcher/schema/server.dart';
+import 'package:path/path.dart' as p;
 
 class ServicePlan {
   final services = <ServiceSpec>[];
@@ -90,6 +91,9 @@ class ServicePlan {
         kind,
         port,
         databasePorts: Set.unmodifiable(localPorts),
+        environment: kind == ServiceKind.auth
+            ? _authEnvironment(adapter, server, values)
+            : const {},
       );
       if (spec.resource.isNotEmpty &&
           !resources.add(PortablePaths.key(spec.resource))) {
@@ -124,6 +128,29 @@ class ServicePlan {
       if (mysql == null || !local) plan.external.add(endpoint);
     }
     return plan;
+  }
+
+  // A fast Auth restart can truncate and finish writing Auth.log between
+  // polls. LogTail must treat a replacement snapshot as historical. Ask the
+  // stock appender to append for this child so the new marker follows EOF.
+  static Map<String, String> _authEnvironment(
+    AzerothCore adapter,
+    ServerEntity server,
+    Map<String, String> values,
+  ) {
+    final log = server.authServerLog;
+    if (server.adapter != 'azerothcore' ||
+        values['Appender.Auth'] != '2,5,0,Auth.log,w' ||
+        (values['LogFile'] ?? '').isNotEmpty ||
+        log.isEmpty ||
+        !p.equals(
+          log,
+          adapter.logPath(values, p.dirname(server.authServerPath), 'Auth'),
+        ) ||
+        !File(log).existsSync()) {
+      return const {};
+    }
+    return const {'AC_APPENDER_AUTH': '2,5,0,Auth.log,a'};
   }
 
   static bool _loopback(String host) =>

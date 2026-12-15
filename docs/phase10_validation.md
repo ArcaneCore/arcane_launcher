@@ -34,18 +34,38 @@
 | R01、R04 | [跨盘脚本](../tool/windows_release_drill.ps1)在 D 盘创建带中文、空格和相对路径的 P9 副本。复制至 C 盘临时目录后改名保留原件，解压升级 P10，从不同工作目录启动。验证实例 ID、主题、内部工具、模块配置、数据文件和 P9 恢复点。GUI 子进程限制工具搜索路径，HTTP 和 HTTPS 代理指向不可用的回环端口。[验证进程](../tool/windows_release_smoke.dart)禁用 Dart HTTP 客户端。没有断开整机网络 |
 | R02、R03 | [建档](../test/instance_import_test.dart)、[向导](../test/wizard_test.dart)和[服务管理](../test/service_manager_test.dart)覆盖多实例和预编译能力限制。[原生宿主演练](../tool/windows_service_smoke.dart)检查同名进程、端口、重连、World 倒计时和逆序停止。迁移副本上三个原生回环夹具全部就绪并正常退出 |
 | R05 至 R07 | [环境](../test/environment_test.dart)、[任务](../test/task_queue_test.dart)、[源码](../test/source_test.dart)与[实际 CMake 构建](../test/build_test.dart)覆盖摘要错误、重试、缓存、候选和开发目录保护。没有在本机重新安装编译器 |
-| R08 至 R10 | [安装](../test/installation_test.dart)、[目录](../test/catalog_test.dart)、[模块](../test/module_test.dart)覆盖初装、已有数据保护、独立提取、目录离线快照、官方 HTTPS 接入和多个 C++ 样本的一次构建。完整游戏数据提取成功路径仍使用夹具 |
+| R08 至 R10 | [安装](../test/installation_test.dart)、[目录](../test/catalog_test.dart)、[模块](../test/module_test.dart)覆盖初装、已有数据保护、独立提取、目录离线快照、官方 HTTPS 接入和多个 C++ 样本的一次构建。自动化测试使用夹具，真实客户端结果见下文 |
 | R11 | [配置管理](../test/config_management_test.dart)核对跨实例草稿、文件身份与敏感信息。[恢复测试](../test/recovery_test.dart)验证原始字节、旧备份、损坏配置、占用文件、外部修改、磁盘不足、只清理勾选项及保留用户内容 |
 | R12 | [部署历史](../test/deployment_test.dart)从已完成的部署恢复，注入数据库暂存不全及替换后再次中断，验证保留现场、续接、配套恢复和反向恢复。跨盘脚本在文件替换后令 Dart 进程以 73 退出。新进程识别中断、拦截启动、复核并完成恢复，随后再次打开 Release 窗口。磁盘不足通过注入剩余容量模拟 |
 | R12 真实数据库 | [MySQL 演练](../tool/windows_database_smoke.dart)校验固定版本 8.4.4 归档，独立初始化，关闭 TCP 与 MySQL X，仅使用随机命名共享内存。历史恢复点校验 179 个文件。认证、角色、世界和模块四库主键由 42 改为 99 并增加列。恢复后重新打开，四库均恢复原列和数值 42，程序版本样本、SQL、模块配置和安全副本一致。演练使用程序文件样本和真实 MySQL |
 
+## 本机真实客户端联调
+
+2026-12-15 在提交 `1afaf38` 上使用同一台 Windows x64 电脑。复制用户提供的客户端运行文件和 33 个 MPQ，单独复制配套的 AzerothCore 服务程序、工具、配置模板与 8,019 个 SQL 文件。仅使用本机回环地址和全新 MySQL 8.4.4 数据目录，未导入玩家数据库、账号配置或已有服务端地图。测试副本预先将语言目录和客户端配置指向本机。
+
+| 验证项 | 实测结果 |
+| --- | --- |
+| 客户端版本 | 可执行文件 3.3.5.12340。zhCN、enCN 语言包的组件元数据为 13930，认证库包含两种版本，测试 realm 配置为 12340 |
+| [数据提取](../lib/feature/installation/extraction.dart) | 分三次提交地图、碰撞、寻路任务，五类数据全部通过校验。共 22,553 个文件，3,321,046,966 字节，无空文件。两个语言目录各有 245 个 DBC 和一份组件说明，另有 5,774 个地图文件、14 个镜头文件、12,493 个 VMAP 目录文件、98 个寻路地图头和 3,682 个寻路分块 |
+| [数据库初始化](../lib/feature/installation/database.dart) | AuthServer 注册本地 realm。dbimport 完成后按 `information_schema.tables` 统计认证库 22 张表、角色库 110 张表、世界库 314 张表。初始角色数为 0，生物模板 29,945 条 |
+| WorldServer 预检 | 地图和碰撞文件就位后，WorldServer 首次加载耗时 35 秒。控制台创建普通测试账号，正常停服后重启 MySQL 可查到该账号 |
+| 登录前恢复 | [恢复管理器](../lib/feature/recovery/recovery.dart)备份 8,680 个文件，共 2,189,389,703 字节。新增一张含数值 91 的测试表并修改 World 配置，恢复后标记表消失、配置摘要一致。三个服务重启后测试账号、realm、角色数和生物模板数均符合预期 |
+| 一键启动与登录 | 直接调用首页的 [GameViewModel.startGame](../lib/view_model/game_view_model.dart)，核实启动器持有三个就绪进程并写入根目录 realmlist.wtf，随后启动客户端。用户在客户端登录本地 AzerothCore。创建 1 级侏儒战士 Lumiver，进入寒脊山谷，正常登出返回角色列表。客户端退出码为 0，启动器逆序停止服务 |
+| 数据持久化 | 重启 MySQL，查到角色 GUID 1、在线时长 65 秒、离线状态和 5 条物品记录。客户端语言目录已预设为回环地址，本轮未验证含外部地址的语言目录能否自动切换 |
+| 带角色恢复 | 另建 8,680 个文件、2,189,387,571 字节的完整恢复点。再次新增测试表、修改 World 配置并还原。重启全部服务后通过 SQL 比对角色身份、种族、职业、等级、地图、区域、坐标、在线时长、登出时间，以及 5 条物品的背包、槽位、实例编号、模板编号和数量。与备份前完全一致，配置摘要一致，测试表不存在。恢复后未再次通过客户端登录 |
+| 收尾 | 两次恢复均保留安全副本，回执均为 `verified`，未遗留待恢复标记。停服后确认测试进程数及三个端口的监听数均为 0 |
+
+**快速重启修复**　登录前首次恢复后，Auth 已监听本机 3724 并写出 `Added realm`，启动器仍等待新日志直至超时。默认的 `Appender.Auth=2,5,0,Auth.log,w` 会截断日志。若在两次轮询之间写完，日志读取器会将整段内容视为历史。现在[启动计划](../lib/emulator/service_plan.dart)对已有且与跟踪路径匹配的默认 Auth 日志使用子进程环境变量 `AC_APPENDER_AUTH=2,5,0,Auth.log,a`。历史保留在同一文件中，文件会随启动次数增长。[Windows 宿主](../lib/platform/windows/windows_services.dart)保留已有环境变量，磁盘配置不变。修复后重启和一键启动均通过，旧标记仍无法单独触发就绪。见[服务回归测试](../test/service_manager_test.dart)。
+
 ## 发布包和检查结果
 
-静态分析通过，185 项测试全部通过。共输出 85 张界面截图到 `build/phase10-ui/`，[恢复界面测试](../test/recovery_widget_test.dart)覆盖新建、历史、脱敏恢复、清理、迁移、中断提示和 480 × 400 窗口下 1.5 倍字号。
+联调前的 P10 验收通过静态分析和 185 项测试。共输出 85 张界面截图到 `build/phase10-ui/`，[恢复界面测试](../test/recovery_widget_test.dart)覆盖新建、历史、脱敏恢复、清理、迁移、中断提示和 480 × 400 窗口下 1.5 倍字号。
 
-Windows x64 Release 候选包 `build/ArcaneLauncher-P10-windows-x64.zip` 共 18,773,533 字节。[打包脚本](../tool/package_windows.ps1)按 CMake 安装清单及两个 EXE 收集 24 个文件，逐项 SHA-256 校验通过。归档不含测试服务、用户配置、数据库、备份或截图。
+联调前 Windows x64 Release 候选包共 18,773,533 字节。[打包脚本](../tool/package_windows.ps1)按 CMake 安装清单及两个 EXE 收集 24 个文件，逐项 SHA-256 校验通过。归档不含测试服务、用户配置、数据库、备份或截图。
 
 归档 SHA-256 为 `96810FF76D76862DF7B93229BA8C75FDBB02A133E5507FC18A2F3A2A0823B146`。
+
+本次含 Auth 修复的 `build/ArcaneLauncher-P10-windows-x64.zip` 共 18,773,833 字节，23 个运行文件逐项核对通过。归档 SHA-256 为 `49C440EEB178C5F9031D19EFA9A1949AE915CA9B0E02F54A044C6ED1002A814D`。此包不包含客户端、联调脚本、账号或测试实例。修复后静态分析及 185 项本地测试通过。本轮启用 `ARCANE_BUILD_SMOKE`，新增 Auth 重启用例，未启用在线目录测试或重新生成截图。
 
 ## 复现
 

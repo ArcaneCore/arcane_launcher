@@ -43,6 +43,7 @@ class ServiceSpec {
     this.kind,
     this.port, {
     this.databasePorts = const {},
+    this.environment = const {},
   }) : id = server.id!,
        root = server.root,
        executable = kind.executable(server),
@@ -54,6 +55,7 @@ class ServiceSpec {
   final ServiceKind kind;
   final int port;
   final Set<int> databasePorts;
+  final Map<String, String> environment;
   ServiceKey get key => (id, kind);
   String get resource => data.isNotEmpty ? data : log;
 

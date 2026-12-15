@@ -355,6 +355,34 @@ void main() {
     },
   );
 
+  test('fast Auth restart appends only to the tracked stock log', () async {
+    final log = File(p.join(temp.path, 'Auth.log'));
+    s.authServerLog = log.path;
+    const config = 'RealmServerPort = 3777\nAppender.Auth=2,5,0,Auth.log,w\n';
+    final conf = File(s.authServerConfig)..writeAsStringSync(config);
+    log.writeAsStringSync('Added realm old\n');
+    final pending = manager.start(s, only: auth);
+    final child = await os.child(0);
+    expect(child.spec.environment, {'AC_APPENDER_AUTH': '2,5,0,Auth.log,a'});
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(state(auth).status, ServiceStatus.starting);
+    log.writeAsStringSync('Added realm current\n', mode: FileMode.append);
+    await pending;
+    expect(state(auth).logs, ['Added realm current']);
+    expect(conf.readAsStringSync(), config);
+    await manager.stop(s, only: auth);
+
+    os.autoReady = true;
+    conf.writeAsStringSync(config.replaceFirst(',w', ',w,4096'));
+    await manager.start(s, only: auth);
+    expect(os.children.last.spec.environment, isEmpty);
+    await manager.stop(s, only: auth);
+    conf.writeAsStringSync(config);
+    s.authServerLog = p.join(temp.path, 'other.log');
+    await manager.start(s, only: auth);
+    expect(os.children.last.spec.environment, isEmpty);
+  });
+
   test('history is never readiness, appended log can confirm only the current process', () async {
     final log = File(p.join(temp.path, 'Server.log'))
       ..writeAsStringSync('${world.marker}\n');

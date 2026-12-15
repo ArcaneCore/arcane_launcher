@@ -165,14 +165,23 @@ class WindowsServices extends ServicePlatform {
   @override
   Future<ServiceProcess> launch(ServiceSpec spec) async {
     final key = _digest(spec.identity);
-    final host = await Process.start(paths.inside('arcane_service.exe'), [
-      key,
-      'port.${spec.port}',
-      spec.resource.isEmpty ? '' : _digest(PortablePaths.key(spec.resource)),
-      spec.kind.name,
-      spec.executable,
-      ...spec.arguments,
-    ], workingDirectory: p.dirname(spec.executable));
+    final host = await Process.start(
+      paths.inside('arcane_service.exe'),
+      [
+        key,
+        'port.${spec.port}',
+        spec.resource.isEmpty ? '' : _digest(PortablePaths.key(spec.resource)),
+        spec.kind.name,
+        spec.executable,
+        ...spec.arguments,
+      ],
+      workingDirectory: p.dirname(spec.executable),
+      environment: {
+        for (final entry in spec.environment.entries)
+          if (!Platform.environment.containsKey(entry.key))
+            entry.key: entry.value,
+      },
+    );
     int? exit;
     unawaited(host.exitCode.then((code) => exit = code));
     final clock = Stopwatch()..start();
