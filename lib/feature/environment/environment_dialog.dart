@@ -6,7 +6,6 @@ import 'package:arcane_launcher/feature/environment/task_tile.dart';
 import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/widget/card.dart';
 import 'package:arcane_launcher/widget/controls.dart';
-import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:file_picker/file_picker.dart';
@@ -14,104 +13,84 @@ import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
 
-Future<void> showEnvironment(BuildContext context) {
+class EnvironmentView extends StatefulWidget {
+  const EnvironmentView({super.key});
+
+  @override
+  State<EnvironmentView> createState() => _EnvironmentViewState();
+}
+
+class _EnvironmentViewState extends State<EnvironmentView> {
   final manager = GetIt.instance<EnvironmentManager>();
-  final id = manager.target;
-  final space = manager.space;
-  return showPanel<void>(
-    context: context,
-    builder: (context) => DesktopPanel(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780, maxHeight: 800),
-        child: SignalBuilder(
-          builder: (context) {
-            final busy = manager.busy(id);
-            final latest = manager.queue.tasks
-                .where((t) => t.instanceId == id)
-                .firstOrNull;
-            final theme = Arcane.of(context);
-            return Column(
-              children: [
-                const PanelHeading(Text('Environment')),
-                Expanded(
-                  child: ColoredBox(
-                    color: ArcanePalette.transparent,
-                    child: ListView(
-                      padding: const EdgeInsets.all(24),
-                      children: [
-                        Text(
-                          '${manager.name(id)} · Windows x64',
-                          style: theme.textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        CopyText(
-                          '${manager.store.paths.root} · ${space == null ? "Free space unknown" : "${sizeLabel(space)} free"}',
-                          style: Arcane.code.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Checks run local Git, CMake and Visual Studio tools. Only check trusted folders. Existing services do not need build tools.',
-                        ),
-                        if (manager.warning != null)
-                          Notice(manager.warning!, error: true),
-                        if (!Platform.isWindows)
-                          const Text(
-                            'Detection and installation require Windows.',
-                          ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: ArcaneButton(
-                              tone: ButtonTone.primary,
-                              icon: const Icon(LucideIcons.scanSearch),
-                              onPressed: busy || !Platform.isWindows
-                                  ? null
-                                  : () => runAction(context, () async {
-                                      manager.start(id);
-                                    }),
-                              child: const Text('Check environment'),
-                            ),
-                          ),
-                        ),
-                        if (latest != null)
-                          ArcaneCard(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            child: TaskTile(
-                              key: ValueKey(latest.id),
-                              manager: manager,
-                              task: latest,
-                            ),
-                          ),
-                        ArcaneCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          child: Column(
-                            children: [
-                              for (final c in Component.values) ...[
-                                if (c != Component.values.first)
-                                  const Hairline(),
-                                EnvironmentComponentRow(
-                                  manager: manager,
-                                  id: id,
-                                  component: c,
-                                  enabled: Platform.isWindows && !busy,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    ),
+  late final int? space = manager.space;
+
+  @override
+  Widget build(BuildContext context) => SignalBuilder(
+    builder: (context) {
+      final id = manager.target;
+      final busy = manager.busy(id);
+      final latest = manager.queue.tasks
+          .where((t) => t.instanceId == id)
+          .firstOrNull;
+      final theme = Arcane.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${manager.name(id)} · Windows x64',
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: 4),
+          CopyText(
+            '${manager.store.paths.root} · ${space == null ? "Free space unknown" : "${sizeLabel(space!)} free"}',
+            style: Arcane.code.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Checks run local Git, CMake and Visual Studio tools. Only check trusted folders. Existing services do not need build tools.',
+          ),
+          if (manager.warning != null) Notice(manager.warning!, error: true),
+          if (!Platform.isWindows)
+            const Text('Detection and installation require Windows.'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: ArcaneButton(
+                tone: ButtonTone.primary,
+                icon: const Icon(LucideIcons.scanSearch),
+                onPressed: busy || !Platform.isWindows
+                    ? null
+                    : () => runAction(context, () async {
+                        manager.start(id);
+                      }),
+                child: const Text('Check environment'),
+              ),
+            ),
+          ),
+          if (latest != null)
+            ArcaneCard(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: TaskTile(
+                key: ValueKey(latest.id),
+                manager: manager,
+                task: latest,
+              ),
+            ),
+          for (final c in Component.values) ...[
+            if (c != Component.values.first) const Hairline(),
+            EnvironmentComponentRow(
+              manager: manager,
+              id: id,
+              component: c,
+              enabled: Platform.isWindows && !busy,
+            ),
+          ],
+        ],
+      );
+    },
   );
 }
 

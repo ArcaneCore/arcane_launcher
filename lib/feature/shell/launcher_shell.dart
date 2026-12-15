@@ -1,7 +1,4 @@
-import 'package:arcane_launcher/core/task_queue.dart';
 import 'package:arcane_launcher/feature/instance/instance_info.dart';
-import 'package:arcane_launcher/feature/service/service_manager.dart';
-import 'package:arcane_launcher/feature/shell/activity_panel.dart';
 import 'package:arcane_launcher/feature/shell/instance_picker.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/page/config/config.dart';
@@ -16,7 +13,6 @@ import 'package:arcane_launcher/theme/arcane_theme.dart';
 import 'package:arcane_launcher/view_model/server_view_model.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
 import 'package:arcane_launcher/widget/controls.dart';
-import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:arcane_launcher/widget/run_action.dart';
 import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -52,7 +48,6 @@ class LauncherShell extends StatefulWidget {
 }
 
 class _LauncherShellState extends State<LauncherShell> {
-  bool _activityOpen = false;
   final _visited = {LauncherSection.home};
   LauncherSection _current = LauncherSection.home;
 
@@ -71,7 +66,6 @@ class _LauncherShellState extends State<LauncherShell> {
 
   void _go(LauncherSection page) {
     hideFeedback(context);
-    if (_activityOpen) Navigator.of(context).pop();
     setState(() {
       _current = page;
       _visited.add(page);
@@ -81,42 +75,6 @@ class _LauncherShellState extends State<LauncherShell> {
         _scopes[page]!.requestFocus();
       }
     });
-  }
-
-  Future<void> _activity() async {
-    if (_activityOpen) return;
-    _activityOpen = true;
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Close activity',
-      barrierColor: const Color(0x77040b16),
-      transitionDuration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
-      pageBuilder: (context, _, _) => Focus(
-        autofocus: true,
-        child: PanelBackdrop(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: ActivityPanel(
-              onOpen: () {
-                _activityOpen = false;
-                _go(LauncherSection.home);
-              },
-            ),
-          ),
-        ),
-      ),
-      transitionBuilder: (context, animation, _, child) => SlideTransition(
-        position: Tween(
-          begin: const Offset(1, 0),
-          end: Offset.zero,
-        ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(animation),
-        child: child,
-      ),
-    );
-    _activityOpen = false;
   }
 
   @override
@@ -138,7 +96,6 @@ class _LauncherShellState extends State<LauncherShell> {
                 server: server,
                 current: current,
                 onSelect: _go,
-                openActivity: _activity,
               ),
               const PortableNotice(),
               Expanded(child: _workspace(server, current)),
@@ -226,12 +183,10 @@ class _Navigation extends StatelessWidget {
     required this.server,
     required this.current,
     required this.onSelect,
-    required this.openActivity,
   });
   final ServerEntity server;
   final LauncherSection current;
   final ValueChanged<LauncherSection> onSelect;
-  final VoidCallback openActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -387,54 +342,6 @@ class _Navigation extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 7),
                 color: const Color(0x44ffffff),
               ),
-            SignalBuilder(
-              builder: (context) {
-                final count =
-                    GetIt.instance<ServiceManager>().activity
-                        .where((e) => e.active)
-                        .length +
-                    GetIt.instance<TaskQueue>().tasks
-                        .where((t) => t.active)
-                        .length;
-                return Pressable(
-                  semanticLabel: full && home ? null : 'Activity',
-                  onPressed: openActivity,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 7 : 10,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.activity,
-                        size: 19,
-                        color: count > 0 ? active : muted,
-                      ),
-                      if (full && home) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          'Activity',
-                          style: theme.textTheme.titleSmall.copyWith(
-                            color: ink,
-                          ),
-                        ),
-                      ],
-                      if (count > 0) ...[
-                        const SizedBox(width: 5),
-                        Text(
-                          '$count',
-                          style: theme.textTheme.labelMedium.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: active,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
             tab(LauncherSection.settings),
             ArcaneIconButton(
               semanticLabel: dark ? 'Light mode' : 'Dark mode',

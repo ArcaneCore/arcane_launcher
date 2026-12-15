@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:arcane_launcher/emulator/azeroth_core.dart';
+import 'package:arcane_launcher/feature/environment/environment_manager.dart';
+import 'package:arcane_launcher/feature/environment/task_tile.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/feature/installation/data_panel.dart';
 import 'package:arcane_launcher/feature/modules/module_panel.dart';
@@ -18,7 +20,9 @@ import 'package:arcane_launcher/widget/controls.dart';
 import 'package:arcane_launcher/widget/page_layout.dart';
 import 'package:arcane_launcher/widget/tag.dart';
 import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:signals/signals_flutter.dart';
 
 class InstanceInfoPage extends StatefulWidget {
   const InstanceInfoPage({super.key, required this.server});
@@ -268,6 +272,24 @@ class _InstanceInfoPageState extends State<InstanceInfoPage> {
             );
           },
         ),
+        if (!supportsBuild(server) && server.id != null)
+          SignalBuilder(
+            builder: (context) {
+              final env = GetIt.instance<EnvironmentManager>();
+              final task = env.queue.tasks
+                  .where((t) => t.instanceId == server.id)
+                  .firstOrNull;
+              if (task == null) return const SizedBox.shrink();
+              return ArcaneCard(
+                margin: const EdgeInsets.only(top: 18),
+                child: TaskTile(
+                  key: ValueKey(task.id),
+                  manager: env,
+                  task: task,
+                ),
+              );
+            },
+          ),
         const SizedBox(height: 18),
         ArcaneCard(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),

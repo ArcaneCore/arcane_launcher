@@ -6,6 +6,7 @@ import 'package:arcane_launcher/feature/catalog/source_editor.dart';
 import 'package:arcane_launcher/feature/shell/navigation.dart';
 import 'package:arcane_launcher/schema/server.dart';
 import 'package:arcane_launcher/view_model/setting_view_model.dart';
+import 'package:arcane_launcher/widget/dialog/panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,7 @@ repository:
       await app.open(tester, size: const Size(1280, 720));
       await openSection(tester, LauncherSection.settings);
       await tap(tester, 'Extension sources');
+      expect(find.byType(DesktopPanel), findsNothing);
       expect(find.textContaining('No cached listings'), findsOneWidget);
       await tap(tester, 'Add source');
       await tester.enterText(field('catalog-address'), root.path);

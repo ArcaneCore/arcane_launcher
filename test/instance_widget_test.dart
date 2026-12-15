@@ -170,8 +170,6 @@ void main() {
       await tester.tap(find.text('Portable paths'));
       await tester.pumpAndSettle();
       expect(find.textContaining(temp.path), findsOneWidget);
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Instances'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Test realm · Remote'));

@@ -231,8 +231,9 @@ void main() {
         await openSection(tester, LauncherSection.settings);
         await tester.tap(find.text('Environment'));
         await tester.pumpAndSettle();
+        expect(find.byType(DesktopPanel), findsNothing);
         await app.capture(tester, 'environment');
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.tap(find.text('Appearance'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Light mode').last);
         await until(
@@ -315,30 +316,30 @@ void main() {
 
         await openSection(tester, LauncherSection.settings);
         expect(find.text('Keyboard shortcuts'), findsNothing);
-        for (final (option, screen) in [
-          ('Portable paths', 'portable-paths'),
-          ('About', 'about'),
-        ]) {
-          await tester.tap(find.text(option));
-          await tester.pumpAndSettle();
-          expect(byLabel('Close').hitTestable(), findsOneWidget);
-          await app.capture(tester, screen);
-          if (option == 'About') {
-            expect(
-              tester.getRect(find.text('Licenses')).top -
-                  tester.getRect(find.text('Arcane Launcher')).top,
-              lessThan(200),
-            );
-            await tester.tap(find.text('Licenses'));
-            await tester.pumpAndSettle();
-            expect(find.text('Open source licenses'), findsOneWidget);
-            await app.capture(tester, 'licenses');
-            await dismiss();
-            expect(find.text('Licenses'), findsOneWidget);
-          }
-          await dismiss();
-          expect(find.text('Theme').hitTestable(), findsOneWidget);
-        }
+        await tester.tap(find.text('Portable paths'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DesktopPanel), findsNothing);
+        expect(find.text('Launcher folder'), findsOneWidget);
+        await app.capture(tester, 'portable-paths');
+        await tester.tap(find.text('Appearance'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('About'));
+        await tester.pumpAndSettle();
+        expect(byLabel('Close').hitTestable(), findsOneWidget);
+        await app.capture(tester, 'about');
+        expect(
+          tester.getRect(find.text('Licenses')).top -
+              tester.getRect(find.text('Arcane Launcher')).top,
+          lessThan(200),
+        );
+        await tester.tap(find.text('Licenses'));
+        await tester.pumpAndSettle();
+        expect(find.text('Open source licenses'), findsOneWidget);
+        await app.capture(tester, 'licenses');
+        await dismiss();
+        expect(find.text('Licenses'), findsOneWidget);
+        await dismiss();
+        expect(find.text('Theme').hitTestable(), findsOneWidget);
         await tester.tap(find.text('All colors'));
         await tester.pumpAndSettle();
         expect(byLabel('Arcane blue'), findsOneWidget);
@@ -351,10 +352,6 @@ void main() {
         await app.capture(tester, 'unregister');
         await dismiss();
         expect(app.servers.servers, hasLength(1));
-        await tester.tap(find.byIcon(LucideIcons.activity));
-        await tester.pumpAndSettle();
-        await app.capture(tester, 'activity-empty');
-        await dismiss();
       },
     );
 

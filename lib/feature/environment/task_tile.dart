@@ -76,9 +76,7 @@ Future<void> reviewInstall(
               ),
             ],
             const SizedBox(height: 12),
-            const Text(
-              'Verified cached files are reused. Review progress in Activity.',
-            ),
+            const Text('Verified cached files are reused.'),
           ],
         ),
       ),

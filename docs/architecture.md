@@ -28,7 +28,7 @@ flowchart TD
 
 实例选择由 [ServerViewModel](../lib/view_model/server_view_model.dart) 持有。首页随实例 ID 切换，日志视图按实例、服务和路径隔离。配置页在实例或文件路径变化时重建，[ConfigViewModel](../lib/view_model/config_view_model.dart) 按实例 ID 和路径保存未提交的内存草稿。写入前再次核对当前实例和配置路径。
 
-[ServiceManager](../lib/feature/service/service_manager.dart) 独立于页面生命周期。[Activity](../lib/feature/shell/activity_panel.dart) 同时订阅服务会话记录和 [TaskQueue](../lib/core/task_queue.dart)。服务启动按实例 ID 和操作编号取消，环境任务按任务 ID 取消。切换页面不会重启或停止服务。
+[ServiceManager](../lib/feature/service/service_manager.dart) 独立于页面生命周期。服务启动按实例 ID 和操作编号取消，环境、构建和数据提取任务按任务 ID 在对应页面就地展示与取消。切换页面不会重启或停止服务。
 
 P4 使用每任务一份版本化 JSON 和有界文本日志。启动时检查任务所有权锁，失去所有者的未完成任务标为中断。历史不包含可执行命令或可复用的批准信息。[EnvironmentManager](../lib/feature/environment/environment_manager.dart) 按当前内置定义重新创建重试任务。下载、解包和发布边界见 [P4 验收记录](phase4_validation.md)。
 

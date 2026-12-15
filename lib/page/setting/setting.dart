@@ -16,6 +16,18 @@ import 'package:get_it/get_it.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:signals/signals_flutter.dart';
 
+enum _Section {
+  appearance('Appearance', 'Theme', LucideIcons.palette),
+  instances('Instances', 'Manage instances', LucideIcons.layers),
+  environment('Environment', 'Environment', LucideIcons.wrench),
+  catalog('Extension sources', 'Extension sources', LucideIcons.library),
+  portable('Portable paths', 'Portable paths', LucideIcons.folderOpen);
+
+  const _Section(this.label, this.heading, this.icon);
+  final String label, heading;
+  final IconData icon;
+}
+
 class SettingPage extends StatefulWidget {
   const SettingPage({super.key});
 
@@ -24,7 +36,7 @@ class SettingPage extends StatefulWidget {
 }
 
 class _SettingPageState extends State<SettingPage> {
-  bool instances = false;
+  _Section section = _Section.appearance;
   @override
   Widget build(BuildContext context) {
     final theme = Arcane.of(context);
@@ -49,74 +61,68 @@ class _SettingPageState extends State<SettingPage> {
         ),
       ),
     );
+    final about = option(
+      LucideIcons.info,
+      'About',
+      () => showPanel<void>(
+        context: context,
+        builder: (context) => ReviewPanel(
+          width: 470,
+          icon: const CustomPaint(
+            size: Size.square(28),
+            painter: ArcaneMark(Arcane.gold),
+          ),
+          title: const Text('Arcane Launcher'),
+          content: const DetailRow(
+            'Windows x64',
+            'Version 1.0.0+1',
+            mono: true,
+          ),
+          actions: [
+            ArcaneButton(
+              onPressed: () => _licenses(context),
+              child: const Text('Licenses'),
+            ),
+            ArcaneButton(
+              tone: ButtonTone.primary,
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    );
     final options = [
-      option(
-        LucideIcons.palette,
-        'Appearance',
-        () => setState(() => instances = false),
-        selected: !instances,
-      ),
-      option(
-        LucideIcons.layers,
-        'Instances',
-        () => setState(() => instances = true),
-        selected: instances,
-      ),
+      for (final item in _Section.values)
+        option(
+          item.icon,
+          item.label,
+          () => setState(() => section = item),
+          selected: section == item,
+        ),
       Container(
         height: 1,
         color: const Color(0x38ffffff),
         margin: const EdgeInsets.symmetric(vertical: 16),
       ),
-      option(LucideIcons.wrench, 'Environment', () => showEnvironment(context)),
-      option(
-        LucideIcons.library,
-        'Extension sources',
-        () => showCatalog(context),
-      ),
-      option(
-        LucideIcons.folderOpen,
-        'Portable paths',
-        () => showPortablePaths(context),
-      ),
-      option(
-        LucideIcons.info,
-        'About',
-        () => showPanel<void>(
-          context: context,
-          builder: (context) => ReviewPanel(
-            width: 470,
-            icon: const CustomPaint(
-              size: Size.square(28),
-              painter: ArcaneMark(Arcane.gold),
-            ),
-            title: const Text('Arcane Launcher'),
-            content: const DetailRow(
-              'Windows x64',
-              'Version 1.0.0+1',
-              mono: true,
-            ),
-            actions: [
-              ArcaneButton(
-                onPressed: () => _licenses(context),
-                child: const Text('Licenses'),
-              ),
-              ArcaneButton(
-                tone: ButtonTone.primary,
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
-              ),
-            ],
-          ),
-        ),
-      ),
+      about,
     ];
+    Widget content() => switch (section) {
+      _Section.appearance => const _Appearance(),
+      _Section.instances => const ServersPage(),
+      _Section.environment => const EnvironmentView(),
+      _Section.catalog => const CatalogView(),
+      _Section.portable => const PortablePathsView(),
+    };
     return LayoutBuilder(
       builder: (context, box) {
         final scale = MediaQuery.textScalerOf(context).scale(1);
         final compact = box.maxWidth < scale * 810;
+        final pinned = !compact && section == _Section.catalog;
         final body = ArcaneCard(
           padding: EdgeInsets.all(compact ? 18 : 28),
           child: Column(
+            mainAxisSize: pinned ? MainAxisSize.max : MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (compact)
@@ -124,25 +130,22 @@ class _SettingPageState extends State<SettingPage> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    for (final (title, value) in [
-                      ('Appearance', false),
-                      ('Instances', true),
-                    ])
+                    for (final item in _Section.values)
                       ArcaneSegment(
-                        title,
-                        selected: instances == value,
-                        onSelect: () => setState(() => instances = value),
+                        item.label,
+                        selected: section == item,
+                        onSelect: () => setState(() => section = item),
                       ),
                   ],
                 )
               else
                 Text(
-                  instances ? 'Manage instances' : 'Theme',
+                  section.heading,
                   style: Arcane.display(28)
                       .copyWith(color: theme.colorScheme.onSurface),
                 ),
               const SizedBox(height: 18),
-              if (instances) const ServersPage() else const _Appearance(),
+              if (pinned) Expanded(child: content()) else content(),
             ],
           ),
         );
@@ -154,7 +157,7 @@ class _SettingPageState extends State<SettingPage> {
                 const PageHeading('Settings'),
                 body,
                 const SizedBox(height: 18),
-                ...options.skip(3),
+                about,
               ],
             ),
           );
@@ -165,7 +168,7 @@ class _SettingPageState extends State<SettingPage> {
             const PageHeading('Settings'),
             Expanded(
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
                     width: (box.maxWidth * .25).clamp(252 * scale, 326 * scale),
@@ -177,7 +180,11 @@ class _SettingPageState extends State<SettingPage> {
                     ),
                   ),
                   SizedBox(width: box.maxWidth * .035),
-                  Expanded(child: SingleChildScrollView(child: body)),
+                  Expanded(
+                    child: pinned
+                        ? body
+                        : SingleChildScrollView(child: body),
+                  ),
                 ],
               ),
             ),

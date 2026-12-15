@@ -155,7 +155,7 @@ class _RecoveryPanelState extends State<RecoveryPanel> {
     await _load();
     failed = task.status != TaskStatus.succeeded;
     message = failed
-        ? task.error ?? 'Check Activity before retrying.'
+        ? task.error ?? 'Review the task log before retrying.'
         : task.step;
   }
 

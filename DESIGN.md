@@ -26,8 +26,7 @@ Windows x64 · 全应用界面规范
 - **Console** 以服务为选择单位。宽窗用左侧服务列表，窄窗用顶部切换按钮。切换页面、切换服务和窗口缩放时保留暂停快照。实例或日志路径变化时重建对应的日志视图。
 - **Source & paths / Instance info** 区分源码构建和已有安装。源码页并排展示版本操作和实例信息，窄窗顺排。路径支持展开、复制、检查和重新定位。
 - **Configuration** 分开管理世界服和登录服草稿。章节、搜索、修改计数和保存始终可达。无效值不能被其他筛选条件掩盖后误保存。
-- **External tools** 用连续列表显示文件名、路径、可用性和动作。移除快捷方式前确认。**Settings** 将外观和实例登记分开，环境检查、便携路径和许可独立打开。
-- **Activity** 从右侧打开。展示服务操作和跨会话任务，保留实际操作目标、进度、重试与取消入口。未知进度只显示当前步骤。
+- **External tools** 用连续列表显示文件名、路径、可用性和动作。移除快捷方式前确认。**Settings** 在侧栏集中切换外观、实例登记、环境检查、扩展源和便携路径，仅关于与许可独立打开。
 
 参考 [shadcn/ui 的组件源码](https://github.com/shadcn-ui/ui/tree/main/apps/v4/registry/new-york-v4/ui) 中输入组、按钮组和弹窗的职责划分。项目直接使用 Flutter，文本编辑、选择和系统语义保留平台能力。
 
@@ -73,9 +72,9 @@ flutter build windows --release --no-pub
 | 登记实例、工具、弹窗与设置 | `instances`、`new-instance`、`new-small`、`tools`、`new-tool`、`settings` |
 | 实例详情、实例表单和路径 | `instance`、`edit-instance`、`advanced`、`missing-name`、`portable-paths` |
 | 工具、移除确认和错误反馈 | `tools-empty`、`missing-program`、`edit-tool`、`remove-tool`、`unregister` |
-| 辅助窗口和两种外观 | `about`、`licenses`、`activity-empty`、`settings-light`、`accents` |
+| 辅助窗口和两种外观 | `about`、`licenses`、`settings-light`、`accents` |
 | 全窗口安装向导 | `setup`、`source-setup`、`source-light`、`setup-small`、`zip-review`、`directory`、`report`、`extract` |
-| 安装、构建与任务复核 | `review-install`、`review-build`、`environment-check`、`task-activity`、`task-log`、`missing-dependency` |
+| 安装、构建与任务复核 | `review-install`、`review-build`、`environment-check`、`task-log`、`missing-dependency` |
 
 ### 全应用验收 · 2026-12-15
 

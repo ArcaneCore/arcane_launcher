@@ -117,7 +117,7 @@ class ExtractButton extends StatelessWidget {
       ),
     );
     if (started == true && context.mounted) {
-      showFeedback(context, 'Data task started · See Activity');
+      showFeedback(context, 'Data task started');
     }
   }
 

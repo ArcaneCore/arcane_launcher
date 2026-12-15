@@ -12,7 +12,6 @@ import 'package:arcane_launcher/widget/controls.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'support/desktop.dart';
 
@@ -83,7 +82,7 @@ void main() {
   });
 
   testWidgets(
-    'Settings checks the source instance and Activity retains the review target',
+    'Settings checks the source instance and retains task retry and logs in place',
     (tester) async {
       await tester.runAsync(() => app.register(source: true));
       await app.open(tester);
@@ -109,12 +108,7 @@ void main() {
       await tester.pumpAndSettle();
       final queue = app.get<TaskQueue>();
       expect(queue.tasks.first.status, TaskStatus.cancelled);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(LucideIcons.activity));
-      await tester.pumpAndSettle();
       expect(find.text('Install Git · Frosthold'), findsOneWidget);
-      await app.capture(tester, 'task-activity');
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(queue.tasks.first.status, TaskStatus.waitingForUser);

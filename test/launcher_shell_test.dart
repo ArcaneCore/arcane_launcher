@@ -149,21 +149,19 @@ void main() {
       expect(find.text('Waiting for MySQL'), findsNothing);
       await openSection(tester, LauncherSection.tools);
       expect(manager.loading(a.id), isTrue);
-      await tester.tap(find.byIcon(LucideIcons.activity));
+      await tester.tap(find.byIcon(LucideIcons.chevronsUpDown).first);
       await tester.pumpAndSettle();
-      expect(find.text('Frosthold'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ActionRow, 'Frosthold'));
+      await until(tester, () => app.servers.activeServer.id == a.id);
+      await tester.pumpAndSettle();
+      await openSection(tester, LauncherSection.home);
       expect(find.text('Waiting for MySQL'), findsOneWidget);
-      await app.capture(tester, 'activity');
-      await tester.tap(find.text('Cancel startup'));
+      await tester.tap(find.text('Cancel'));
       await until(tester, () => !manager.loading(a.id));
       await tester.pumpAndSettle();
       expect(manager.activity.single.status, ActivityStatus.cancelled);
-      expect(app.servers.activeServer.name, '第二个实例');
       expect(app.programs.launched, isEmpty);
       expect(app.platform.stops, isEmpty);
-      await tester.tap(find.text('View instance'));
-      await until(tester, () => app.servers.activeServer.id == a.id);
-      await tester.pumpAndSettle();
       expect(find.text('Add a quick tool'), findsOneWidget);
       expect(find.text('Action could not be completed'), findsNothing);
     },
@@ -388,7 +386,7 @@ void main() {
   );
 
   testWidgets(
-    'opens tools, filters, switches sections, opens activity and registers a client',
+    'opens tools, filters, switches sections and registers a client',
     (tester) async {
       await tester.runAsync(app.tools);
       final store = app.get<YamlStore>();
@@ -403,11 +401,6 @@ void main() {
       expect(find.text('Database client'), findsNothing);
       expect(find.text('Map viewer'), findsOneWidget);
       await openSection(tester, LauncherSection.home);
-      await tester.tap(find.byIcon(LucideIcons.activity));
-      await tester.pumpAndSettle();
-      expect(find.text('No activity this session'), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
       await openSection(tester, LauncherSection.tools);
       expect(find.text('map'), findsOneWidget);
       await tester.tap(byLabel('Add instance'));
@@ -460,6 +453,8 @@ void main() {
       });
       await app.open(tester);
       expect(find.byType(RawTooltip), findsNothing);
+      expect(find.byIcon(LucideIcons.activity), findsNothing);
+      expect(find.text('Activity'), findsNothing);
       await sendKeyCombo(tester, LogicalKeyboardKey.keyN);
       expect(find.text('Install from source'), findsNothing);
       await sendKeyCombo(tester, LogicalKeyboardKey.keyI);

@@ -167,7 +167,6 @@ Launcher writes keep the previous revision in `.bak` files. After an interrupted
 2. Use **External tools** to add and pin shortcuts.
 3. Select an instance and press **Play** on Home. The launcher starts configured services in order (MySQL → Auth → World) and launches the client once they are ready.
 4. For a local instance with configured services, the arrow next to Play offers **Start All Services**, **Stop All Services** and **Launch Client**. If the client is missing, use **Set up client** or use the arrow to manage services independently.
-5. Open **Activity** to see operations across instances, including their target, current step and duration. You can cancel startup while waiting for services or return to the corresponding Home. Service history keeps all active and up to 24 completed operations for this session. Environment task history survives restarts.
 
 ### Set up a local instance
 
@@ -175,7 +174,7 @@ Launcher writes keep the previous revision in `.bak` files. After an interrupted
 - **Local ZIP** checks a user-supplied archive and extracts it to a new or empty directory. Verify the programs and select **Register package**. No package scripts run. The launcher treats this instance as prebuilt even when the archive contains source.
 - **Install from source** checks a new location, ports and the shared build environment. Select trusted Git sources and optional modules. Choose **Build instance**, then supply the game executable next to its Data folder. Review the files, private MySQL directory and local ports before **Confirm installation**. After service checks, choose **Register & go home**. Keep the instance private. Its local configuration and database folder contain credentials.
 
-Closing the wizard leaves queued work in **Activity**. Return to **Install from source → Resume** to continue a saved build in the same location. Keep the launcher and instance folders together until registration. To refresh individual sets after registration, stop World and choose **Extract data** in **Instance info** or **Source & paths**. Use only matching tools you trust. See the [Phase 6 validation record](docs/phase6_validation.md) for recovery and limits.
+Closing the wizard leaves queued work running in the background. Return to **Install from source → Resume** to continue a saved build in the same location. Keep the launcher and instance folders together until registration. To refresh individual sets after registration, stop World and choose **Extract data** in **Instance info** or **Source & paths** (task status, logs and cancellation appear in place on the instance page). Use only matching tools you trust. See the [Phase 6 validation record](docs/phase6_validation.md) for recovery and limits.
 
 ### Windows build environment
 
@@ -183,7 +182,7 @@ Open **Settings → Environment**. Select an AzerothCore source instance to incl
 
 For a missing component, use **Review install** or **Local package**. Review the target, source, size and SHA-256. Local files must match the pinned package. For offline Boost extraction, place `innoextract-1.9-windows.zip` beside the Boost installer. Arcane keeps MySQL program files separate from instance databases. Visual Studio uses a separate interactive system installer that may request administrator access and additional downloads.
 
-Use **Activity** to review the current step, cancel at a safe point, inspect logs or retry. Cancel a running Visual Studio installation in its own window. Interrupted work never resumes automatically. Retrying an install requests confirmation again and can reuse a verified archive. See the [Phase 4 validation record](docs/phase4_validation.md) for tested versions, limitations and recovery.
+Use the task card in **Settings → Environment** to review the current step, cancel at a safe point, inspect logs or retry. Cancel a running Visual Studio installation in its own window. Interrupted work never resumes automatically. Retrying an install requests confirmation again and can reuse a verified archive. See the [Phase 4 validation record](docs/phase4_validation.md) for tested versions, limitations and recovery.
 
 ### Source updates and deployment on Windows
 

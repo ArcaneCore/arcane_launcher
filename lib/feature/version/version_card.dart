@@ -319,18 +319,14 @@ class _VersionCardState extends State<VersionCard> {
                 },
               ),
               const Hairline(height: 24),
-              if (task != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    '${task.operation} · ${task.status.name} · ${task.error ?? task.step}',
-                    style: TextStyle(
-                      color: task.error == null
-                          ? Arcane.of(context).colorScheme.primary
-                          : Arcane.of(context).colorScheme.error,
-                    ),
-                  ),
+              if (task != null) ...[
+                TaskTile(
+                  key: ValueKey(task.id),
+                  manager: manager.environment,
+                  task: task,
                 ),
+                const Hairline(height: 24),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
